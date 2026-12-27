@@ -384,14 +384,21 @@ class CaptureService : Service() {
         val hp = number(listOf("(?:生命值|血量|小小英雄)\\s*[:：]?\\s*(\\d{1,3})", "(\\d{1,3})\\s*(?:生命值|血量)"))
         val level = number(listOf("(?:等级|人口)\\s*[:：]?\\s*(\\d{1,2})", "(\\d{1,2})\\s*级"))
             ?.takeIf { it in 1..11 }
-        val gameKeywords = listOf("商店", "刷新", "购买经验", "备战席", "羁绊", "装备", "选秀", "强化符文", "棋子", "弈士", "出售")
+        // Set 10 对局画面常见词条。OCR 经常漏字，因此同时采信羁绊名、
+        // 棋手/赛季专属词和战斗状态；仍要求阶段号，避免大厅误触发。
+        val gameKeywords = listOf(
+            "商店", "刷新", "购买经验", "买经验", "备战席", "羁绊", "装备",
+            "选秀", "强化符文", "棋子", "弈士", "出售", "等待战斗结束",
+            "超级巨星", "K/DA", "古典乐", "护卫", "经纪人", "五杀乐队",
+            "真实伤害", "心之钢", "朋克", "爵士乐", "电子舞曲"
+        )
         val isGameScreen = stage != null && gameKeywords.any { text.contains(it, ignoreCase = true) }
         return GameState(stage, gold, hp, level, text, isGameScreen)
     }
 
     private fun buildBasicAdvice(state: GameState): String {
         if (!state.isGameScreen) {
-            return "金铲铲 AI 棋手 · 第九版\n未确认处于真实对局画面\n已暂停运营建议，避免把大厅/聊天文字误判成棋盘数据\n请回到对局棋盘，等待重新识别"
+            return "金铲铲 AI 棋手 · 第十版\n未确认处于真实对局画面\n已暂停运营建议，避免把大厅/聊天文字误判成棋盘数据\n请回到对局棋盘，等待重新识别"
         }
         val detected = mutableListOf<String>()
         state.stage?.let { detected.add("阶段 $it") }
@@ -405,9 +412,9 @@ class CaptureService : Service() {
         if (state.level == null) missing.add("等级")
         val checklist = listOf("商店买卖：等待商店棋子识别", "棋子管理：等待场上阵容/备战席识别", "经济升级：等待金币、等级与经验识别", "装备分配：等待装备与棋子识别", "阵容规划：等待棋子、羁绊与强化符文识别", "站位调整：默认不侦察；必要时再请求查看指定对手")
         if (missing.isNotEmpty()) {
-            return "金铲铲 AI 棋手 · 第九版\n疑似对局画面：${detected.joinToString(" | ")}\n关键数据缺失：${missing.joinToString("、")}\n暂不编造买牌/升级/D牌指令\n${checklist.joinToString("\n")}"
+            return "金铲铲 AI 棋手 · 第十版\n疑似对局画面：${detected.joinToString(" | ")}\n关键数据缺失：${missing.joinToString("、")}\n暂不编造买牌/升级/D牌指令\n${checklist.joinToString("\n")}"
         }
-        return "金铲铲 AI 棋手 · 第九版\n已识别：${detected.joinToString(" | ")}\n商店、棋盘、装备、强化符文尚未接入，暂不输出具体买卖/升级/D牌指令\n${checklist.joinToString("\n")}"
+        return "金铲铲 AI 棋手 · 第十版\n已识别：${detected.joinToString(" | ")}\n商店、棋盘、装备、强化符文尚未接入，暂不输出具体买卖/升级/D牌指令\n${checklist.joinToString("\n")}"
     }
     private fun imageToSmallBitmap(image: Image): Bitmap {
         val plane = image.planes[0]
