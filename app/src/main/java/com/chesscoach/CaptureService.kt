@@ -28,6 +28,11 @@ import android.widget.TextView
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import java.io.File
+import java.io.FileWriter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.ceil
 import kotlin.math.max
@@ -53,14 +58,18 @@ class CaptureService : Service() {
     private val ocrBusy = AtomicBoolean(false)
     private var lastOcrTime = 0L
     private var frameCount = 0
+    private var recognizerCreated = false
+
+    private val notificationManager by lazy {
+        getSystemService(NotificationManager::class.java)
+    }
 
     override fun onCreate() {
         super.onCreate()
-
-        val manager = getSystemService(NotificationManager::class.java)
+        log("服务创建")
 
         if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(
+            notificationManager.createNotificationChannel(
                 NotificationChannel(
                     "capture",
                     "屏幕采集",
@@ -69,26 +78,16 @@ class CaptureService : Service() {
             )
         }
 
-        val notification = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, "capture")
-        } else {
-            Notification.Builder(this)
-        }
-
-        val builtNotification = notification
-            .setContentTitle("金铲铲 AI 教练")
-            .setContentText("正在准备屏幕采集")
-            .setSmallIcon(android.R.drawable.ic_menu_view)
-            .build()
+        val notification = buildNotification("正在准备屏幕采集")
 
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(
                 1,
-                builtNotification,
+                notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
             )
         } else {
-            startForeground(1, builtNotification)
+            startForeground(1, notification)
         }
 
         captureThread = HandlerThread("ChessCoachCapture").apply {
@@ -97,11 +96,35 @@ class CaptureService : Service() {
         captureHandler = Handler(captureThread!!.looper)
     }
 
+    private fun buildNotification(message: String): Notification {
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(this, "capture")
+        } else {
+            Notification.Builder(this)
+        }
+
+        return builder
+            .setContentTitle("金铲铲 AI 教练")
+            .setContentText(message)
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun updateNotification(message: String) {
+        try {
+            notificationManager.notify(1, buildNotification(message))
+        } catch (e: Exception) {
+            log("通知更新失败：${e.message}")
+        }
+    }
+
     override fun onStartCommand(
         intent: Intent?,
         flags: Int,
         startId: Int
     ): Int {
+        log("收到启动请求")
 
         val resultCode = intent?.getIntExtra(
             "resultCode",
@@ -116,7 +139,9 @@ class CaptureService : Service() {
         }
 
         if (resultCode != Activity.RESULT_OK || data == null) {
+            log("屏幕授权无效")
             showOverlay("屏幕授权无效，请重新授权")
+            updateNotification("屏幕授权无效")
             return START_NOT_STICKY
         }
 
@@ -136,18 +161,30 @@ class CaptureService : Service() {
             newProjection.registerCallback(
                 object : MediaProjection.Callback() {
                     override fun onStop() {
+                        log("系统停止了屏幕共享")
                         projection = null
                         releaseCapture(false)
                         showOverlay("屏幕共享已停止，请重新授权")
+                        updateNotification("屏幕共享已停止")
                     }
                 },
                 captureHandler
             )
 
             val metrics = resources.displayMetrics
-            val width = metrics.widthPixels
-            val height = metrics.heightPixels
+            val originalWidth = metrics.widthPixels
+            val originalHeight = metrics.heightPixels
             val density = metrics.densityDpi
+
+            // 直接以较低分辨率采集，避免先生成全尺寸画面
+            val scale = minOf(
+                1f,
+                640f / max(originalWidth, originalHeight).toFloat()
+            )
+            val width = max(1, (originalWidth * scale).toInt())
+            val height = max(1, (originalHeight * scale).toInt())
+
+            log("采集分辨率：${width}x${height}")
 
             imageReader = ImageReader.newInstance(
                 width,
@@ -160,17 +197,18 @@ class CaptureService : Service() {
                 { reader ->
                     val image = try {
                         reader.acquireLatestImage()
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        log("读取画面失败：${e.message}")
                         null
                     }
 
                     if (image != null) {
                         frameCount++
-
                         val now = SystemClock.elapsedRealtime()
 
+                        // 每5秒最多识别一次，降低CPU负荷
                         if (
-                            now - lastOcrTime >= 2000 &&
+                            now - lastOcrTime >= 5000 &&
                             ocrBusy.compareAndSet(false, true)
                         ) {
                             lastOcrTime = now
@@ -180,9 +218,8 @@ class CaptureService : Service() {
                         }
 
                         if (frameCount == 1) {
-                            showOverlay(
-                                "教练运行中\n屏幕采集正常\n正在识别画面…"
-                            )
+                            showOverlay("教练运行中\n屏幕采集正常\n正在检测画面…")
+                            updateNotification("屏幕采集运行中")
                         }
                     }
                 },
@@ -200,13 +237,15 @@ class CaptureService : Service() {
                 captureHandler
             )
 
-            showOverlay("教练运行中\n低内存识别已启动…")
+            showOverlay("教练运行中\n屏幕采集已启动")
+            updateNotification("屏幕采集运行中")
+            log("屏幕采集启动成功")
 
         } catch (e: Exception) {
+            log("启动异常：${e.stackTraceToString()}")
             releaseCapture(true)
-            showOverlay(
-                "采集启动失败：${e.message ?: "未知错误"}"
-            )
+            showOverlay("启动失败，请重新授权")
+            updateNotification("采集启动失败")
         }
 
         return START_NOT_STICKY
@@ -218,7 +257,7 @@ class CaptureService : Service() {
         try {
             bitmap = imageToSmallBitmap(image)
         } catch (e: Exception) {
-            showOverlay("画面转换失败：${e.message ?: "未知错误"}")
+            log("图片转换失败：${e.message}")
         } finally {
             image.close()
         }
@@ -231,37 +270,22 @@ class CaptureService : Service() {
         }
 
         try {
+            recognizerCreated = true
+
             val inputImage = InputImage.fromBitmap(
                 sourceBitmap,
                 0
             )
 
             recognizer.process(inputImage)
-                .addOnSuccessListener { result ->
-                    val recognizedText = result.text
-                        .lines()
-                        .filter {
-                            it.isNotBlank() &&
-                            !it.contains("教练运行中") &&
-                            !it.contains("屏幕采集正常")
-                        }
-                        .take(12)
-                        .joinToString("\n")
-
-                    val displayText = if (recognizedText.isBlank()) {
-                        "暂未识别到文字"
-                    } else {
-                        recognizedText.take(260)
-                    }
-
-                    showOverlay(
-                        "画面文字识别\n$displayText\n\n已读取：$frameCount 帧"
-                    )
+                .addOnSuccessListener {
+                    // 不显示原始OCR文字，只记录识别状态
+                    log("画面识别成功，帧数：$frameCount")
+                    showOverlay("教练运行中\n画面读取正常\n策略模块测试中")
                 }
                 .addOnFailureListener { error ->
-                    showOverlay(
-                        "文字识别失败：${error.message ?: "未知错误"}"
-                    )
+                    log("识别失败：${error.message}")
+                    showOverlay("教练运行中\n画面识别暂不可用")
                 }
                 .addOnCompleteListener {
                     try {
@@ -272,12 +296,12 @@ class CaptureService : Service() {
                 }
 
         } catch (e: Exception) {
+            log("识别启动异常：${e.message}")
             try {
                 sourceBitmap.recycle()
             } catch (_: Exception) {
             }
             ocrBusy.set(false)
-            showOverlay("识别启动失败：${e.message ?: "未知错误"}")
         }
     }
 
@@ -287,11 +311,10 @@ class CaptureService : Service() {
         val basePosition = buffer.position()
         val rowStride = plane.rowStride
         val pixelStride = plane.pixelStride
-
         val width = image.width
         val height = image.height
 
-        val outputWidth = minOf(width, 720)
+        val outputWidth = minOf(width, 640)
         val scale = width.toFloat() / outputWidth.toFloat()
         val outputHeight = max(
             1,
@@ -301,16 +324,10 @@ class CaptureService : Service() {
         val pixels = IntArray(outputWidth * outputHeight)
 
         for (y in 0 until outputHeight) {
-            val sourceY = minOf(
-                height - 1,
-                (y * scale).toInt()
-            )
+            val sourceY = minOf(height - 1, (y * scale).toInt())
 
             for (x in 0 until outputWidth) {
-                val sourceX = minOf(
-                    width - 1,
-                    (x * scale).toInt()
-                )
+                val sourceX = minOf(width - 1, (x * scale).toInt())
 
                 val offset = basePosition +
                     sourceY * rowStride +
@@ -354,55 +371,91 @@ class CaptureService : Service() {
 
     private fun showOverlay(message: String) {
         mainHandler.post {
-            if (!Settings.canDrawOverlays(this)) return@post
-
-            windowManager = getSystemService(
-                WINDOW_SERVICE
-            ) as WindowManager
-
-            if (overlay == null) {
-                overlay = TextView(this).apply {
-                    textSize = 13f
-                    setTextColor(android.graphics.Color.WHITE)
-                    setBackgroundColor(0xDD222222.toInt())
-                    setPadding(16, 12, 16, 12)
-                }
-
-                val params = WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                    if (Build.VERSION.SDK_INT >= 26) {
-                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                    } else {
-                        @Suppress("DEPRECATION")
-                        WindowManager.LayoutParams.TYPE_PHONE
-                    },
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                    PixelFormat.TRANSLUCENT
-                )
-
-                params.gravity = Gravity.TOP or Gravity.END
-                params.x = 20
-                params.y = 180
-
-                try {
-                    windowManager?.addView(overlay, params)
-                } catch (_: Exception) {
-                    overlay = null
-                    return@post
-                }
+            if (!Settings.canDrawOverlays(this)) {
+                log("悬浮窗权限不可用")
+                return@post
             }
 
-            overlay?.text = message
+            try {
+                windowManager = getSystemService(
+                    WINDOW_SERVICE
+                ) as WindowManager
+
+                // 如果悬浮窗已脱离窗口，重新创建
+                if (overlay == null || overlay?.isAttachedToWindow != true) {
+                    overlay?.let {
+                        try {
+                            windowManager?.removeView(it)
+                        } catch (_: Exception) {
+                        }
+                    }
+
+                    overlay = TextView(this).apply {
+                        textSize = 13f
+                        setTextColor(android.graphics.Color.WHITE)
+                        setBackgroundColor(0xE6222733.toInt())
+                        setPadding(18, 14, 18, 14)
+                    }
+
+                    val params = WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        if (Build.VERSION.SDK_INT >= 26) {
+                            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                        } else {
+                            @Suppress("DEPRECATION")
+                            WindowManager.LayoutParams.TYPE_PHONE
+                        },
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        PixelFormat.TRANSLUCENT
+                    )
+
+                    params.gravity = Gravity.TOP or Gravity.END
+                    params.x = 20
+                    params.y = 180
+
+                    windowManager?.addView(overlay, params)
+                    log("悬浮窗已创建")
+                }
+
+                overlay?.text = message
+
+            } catch (e: Exception) {
+                log("悬浮窗更新失败：${e.message}")
+                overlay = null
+            }
+        }
+    }
+
+    private fun log(message: String) {
+        try {
+            val time = SimpleDateFormat(
+                "MM-dd HH:mm:ss",
+                Locale.getDefault()
+            ).format(Date())
+
+            FileWriter(
+                File(filesDir, "coach.log"),
+                true
+            ).use {
+                it.append("$time  $message\n")
+            }
+        } catch (_: Exception) {
         }
     }
 
     private fun releaseCapture(stopProjection: Boolean) {
-        virtualDisplay?.release()
+        try {
+            virtualDisplay?.release()
+        } catch (_: Exception) {
+        }
         virtualDisplay = null
 
-        imageReader?.setOnImageAvailableListener(null, null)
-        imageReader?.close()
+        try {
+            imageReader?.setOnImageAvailableListener(null, null)
+            imageReader?.close()
+        } catch (_: Exception) {
+        }
         imageReader = null
 
         val oldProjection = projection
@@ -414,14 +467,20 @@ class CaptureService : Service() {
             } catch (_: Exception) {
             }
         }
+
+        log("采集资源已释放")
     }
 
     override fun onDestroy() {
+        log("服务销毁")
+
         releaseCapture(true)
 
-        try {
-            recognizer.close()
-        } catch (_: Exception) {
+        if (recognizerCreated) {
+            try {
+                recognizer.close()
+            } catch (_: Exception) {
+            }
         }
 
         mainHandler.post {
