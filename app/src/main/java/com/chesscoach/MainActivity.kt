@@ -27,7 +27,7 @@ class MainActivity : Activity() {
             setPadding(32, 48, 32, 32)
         }
         layout.addView(TextView(this).apply {
-            text = "金铲铲 AI 棋手 · 第九版\n\n协作方式：AI负责分析与制定每回合完整运营计划，你负责实际操作。\n\n每回合目标：\n1. 商店：明确买谁、买几张、哪些不买\n2. 棋子：上场、留备战席、出售\n3. 经济：是否升级、升几级、是否D牌及金币上限\n4. 装备：合成顺序、装备分配、散件处理\n5. 阵容：目标阵容、转型条件、追三星计划\n6. 站位：具体调整与针对目标\n\n侦察原则：默认专注自己的棋盘；只有确实影响决策时，才请你查看指定对手。\n\n当前版本说明：本版先修正非对局画面误触发建议，并完善诊断。商店、棋盘、装备和强化符文的完整识别及真正的逐回合策略尚未完成；数据不足时不会假装给出精确指令。"
+            text = "金铲铲 AI 棋手 · 第十版\n\n协作方式：AI负责分析与制定每回合完整运营计划，你负责实际操作。\n\n每回合目标：\n1. 商店：明确买谁、买几张、哪些不买\n2. 棋子：上场、留备战席、出售\n3. 经济：是否升级、升几级、是否D牌及金币上限\n4. 装备：合成顺序、装备分配、散件处理\n5. 阵容：目标阵容、转型条件、追三星计划\n6. 站位：具体调整与针对目标\n\n侦察原则：默认专注自己的棋盘；只有确实影响决策时，才请你查看指定对手。\n\n当前版本说明：本版先修正非对局画面误触发建议，并完善诊断。商店、棋盘、装备和强化符文的完整识别及真正的逐回合策略尚未完成；数据不足时不会假装给出精确指令。"
             textSize = 16f
         })
         layout.addView(Button(this).apply {
@@ -35,7 +35,7 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
         })
         layout.addView(Button(this).apply {
-            text = "申请屏幕共享并启动第九版"
+            text = "申请屏幕共享并启动第十版"
             setOnClickListener {
                 val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                 startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
@@ -62,6 +62,35 @@ class MainActivity : Activity() {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
                         .putInt("overlay_alpha", progress.coerceIn(20, 100)).apply()
+                    startService(Intent(this@MainActivity, CaptureService::class.java)
+                        .setAction("com.chesscoach.UPDATE_OVERLAY"))
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        })
+        layout.addView(Button(this).apply {
+            text = if (getSharedPreferences("coach_settings", MODE_PRIVATE)
+                    .getBoolean("overlay_locked", false)) "悬浮框位置：已锁定" else "悬浮框位置：可拖动"
+            setOnClickListener {
+                val prefs = getSharedPreferences("coach_settings", MODE_PRIVATE)
+                val locked = !prefs.getBoolean("overlay_locked", false)
+                prefs.edit().putBoolean("overlay_locked", locked).apply()
+                text = if (locked) "悬浮框位置：已锁定" else "悬浮框位置：可拖动"
+            }
+        })
+        layout.addView(TextView(this).apply {
+            text = "悬浮助手字体大小"
+            textSize = 14f
+        })
+        layout.addView(SeekBar(this).apply {
+            max = 12
+            progress = (getSharedPreferences("coach_settings", MODE_PRIVATE)
+                .getInt("overlay_size", 13) - 10).coerceIn(0, 12)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
+                        .putInt("overlay_size", progress + 10).apply()
                     startService(Intent(this@MainActivity, CaptureService::class.java)
                         .setAction("com.chesscoach.UPDATE_OVERLAY"))
                 }
@@ -106,7 +135,7 @@ class MainActivity : Activity() {
             startForegroundService(Intent(this, CaptureService::class.java)
                 .putExtra("resultCode", resultCode)
                 .putExtra("data", data))
-            Toast.makeText(this, "第九版教练已启动，请返回游戏", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "第十版教练已启动，请返回游戏", Toast.LENGTH_SHORT).show()
         }
     }
 }
