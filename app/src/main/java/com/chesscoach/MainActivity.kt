@@ -11,12 +11,14 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import java.io.File
 
 class MainActivity : Activity() {
     private val captureRequest = 1001
+    private var assistantVisible = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,6 +40,34 @@ class MainActivity : Activity() {
                 val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                 startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
             }
+        })
+        layout.addView(Button(this).apply {
+            text = "显示 / 隐藏游戏助手"
+            setOnClickListener {
+                assistantVisible = !assistantVisible
+                startService(Intent(this@MainActivity, CaptureService::class.java)
+                    .setAction("com.chesscoach.TOGGLE_OVERLAY")
+                    .putExtra("visible", assistantVisible))
+                this.text = if (assistantVisible) "隐藏游戏助手" else "显示游戏助手"
+            }
+        })
+        layout.addView(TextView(this).apply {
+            text = "悬浮助手透明度"
+            textSize = 14f
+        })
+        layout.addView(SeekBar(this).apply {
+            max = 100
+            progress = 86
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
+                        .putInt("overlay_alpha", progress.coerceIn(20, 100)).apply()
+                    startService(Intent(this@MainActivity, CaptureService::class.java)
+                        .setAction("com.chesscoach.UPDATE_OVERLAY"))
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
         })
         layout.addView(Button(this).apply {
             text = "复制诊断报告"
