@@ -282,6 +282,12 @@ class CaptureService : Service() {
                     // 只将 OCR 结果用于本地结构化状态提取，不向用户展示原始识别文本
                     val state = parseGameState(visionText.text)
                     log("OCR完成 frame=$frameCount stage=${state.stage ?: "-"} gold=${state.gold ?: -1} hp=${state.hp ?: -1} level=${state.level ?: -1}")
+                    // 诊断信息仅保存在本机日志，记录 OCR 行文本及坐标，供适配游戏 HUD 使用
+                    visionText.textBlocks.flatMap { it.lines }.take(80).forEach { line ->
+                        val b = line.boundingBox
+                        val pos = if (b == null) "?" else "${b.left},${b.top},${b.right},${b.bottom}"
+                        log("OCR_LINE [$pos] ${line.text.take(120)}")
+                    }
                     val advice = buildBasicAdvice(state)
                     showOverlay(advice)
                 }
