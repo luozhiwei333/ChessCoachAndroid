@@ -24,6 +24,7 @@ import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.provider.Settings
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.TextView
 import com.google.mlkit.vision.common.InputImage
@@ -47,6 +48,7 @@ class CaptureService : Service() {
     private var captureHeight = 0
     private var displayListener: DisplayManager.DisplayListener? = null
     private var overlay: TextView? = null
+    private var overlayParams: WindowManager.LayoutParams? = null
     @Volatile private var overlayEnabled = false
     private var windowManager: WindowManager? = null
 
@@ -505,7 +507,8 @@ class CaptureService : Service() {
                     }
 
                     overlay = TextView(this).apply {
-                        textSize = 13f
+                        textSize = getSharedPreferences("coach_settings", MODE_PRIVATE)
+                            .getInt("overlay_size", 13).coerceIn(10, 22).toFloat()
                         setTextColor(android.graphics.Color.WHITE)
                         val alphaPercent = getSharedPreferences("coach_settings", MODE_PRIVATE)
                             .getInt("overlay_alpha", 86).coerceIn(20, 100)
@@ -528,8 +531,41 @@ class CaptureService : Service() {
                     )
 
                     params.gravity = Gravity.TOP or Gravity.END
-                    params.x = 20
-                    params.y = 180
+                    val prefs = getSharedPreferences("coach_settings", MODE_PRIVATE)
+                    params.x = prefs.getInt("overlay_x", 20)
+                    params.y = prefs.getInt("overlay_y", 180)
+                    overlayParams = params
+
+                    overlay?.setOnTouchListener { _, event ->
+                        if (getSharedPreferences("coach_settings", MODE_PRIVATE)
+                                .getBoolean("overlay_locked", false)) {
+                            return@setOnTouchListener false
+                        }
+                        when (event.action) {
+                            MotionEvent.ACTION_DOWN -> {
+                                overlay?.tag = floatArrayOf(event.rawX, event.rawY,
+                                    params.x.toFloat(), params.y.toFloat())
+                                true
+                            }
+                            MotionEvent.ACTION_MOVE -> {
+                                val origin = overlay?.tag as? FloatArray
+                                if (origin != null) {
+                                    params.x = (origin[2] - (event.rawX - origin[0])).toInt().coerceAtLeast(0)
+                                    params.y = (origin[3] + (event.rawY - origin[1])).toInt().coerceAtLeast(0)
+                                    try {
+                                        windowManager?.updateViewLayout(overlay, params)
+                                    } catch (_: Exception) {}
+                                }
+                                true
+                            }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                prefs.edit().putInt("overlay_x", params.x)
+                                    .putInt("overlay_y", params.y).apply()
+                                true
+                            }
+                            else -> true
+                        }
+                    }
 
                     windowManager?.addView(overlay, params)
                     log("悬浮窗已创建")
@@ -538,6 +574,8 @@ class CaptureService : Service() {
                 val alphaPercent = getSharedPreferences("coach_settings", MODE_PRIVATE)
                     .getInt("overlay_alpha", 86).coerceIn(20, 100)
                 overlay?.setBackgroundColor(android.graphics.Color.argb(alphaPercent * 255 / 100, 34, 39, 51))
+                overlay?.textSize = getSharedPreferences("coach_settings", MODE_PRIVATE)
+                    .getInt("overlay_size", 13).coerceIn(10, 22).toFloat()
                 overlay?.text = message
 
             } catch (e: Exception) {
