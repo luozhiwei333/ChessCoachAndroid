@@ -318,7 +318,8 @@ class CaptureService : Service() {
         val gold: Int? = null,
         val hp: Int? = null,
         val level: Int? = null,
-        val rawText: String = ""
+        val rawText: String = "",
+        val isGameScreen: Boolean = false
     )
 
     // OCR文本布局会随版本和分辨率变化，因此只采信带明确标签的数字。
@@ -337,36 +338,31 @@ class CaptureService : Service() {
         val hp = number(listOf("(?:生命值|血量|小小英雄)\\s*[:：]?\\s*(\\d{1,3})", "(\\d{1,3})\\s*(?:生命值|血量)"))
         val level = number(listOf("(?:等级|人口)\\s*[:：]?\\s*(\\d{1,2})", "(\\d{1,2})\\s*级"))
             ?.takeIf { it in 1..11 }
-        return GameState(stage, gold, hp, level, text)
+        val gameKeywords = listOf("商店", "刷新", "购买经验", "备战席", "羁绊", "装备", "选秀", "强化符文", "棋子", "弈士", "出售")
+        val isGameScreen = stage != null && gameKeywords.any { text.contains(it, ignoreCase = true) }
+        return GameState(stage, gold, hp, level, text, isGameScreen)
     }
 
     private fun buildBasicAdvice(state: GameState): String {
+        if (!state.isGameScreen) {
+            return "金铲铲 AI 棋手 · 第九版\n未确认处于真实对局画面\n已暂停运营建议，避免把大厅/聊天文字误判成棋盘数据\n请回到对局棋盘，等待重新识别"
+        }
         val detected = mutableListOf<String>()
         state.stage?.let { detected.add("阶段 $it") }
-        state.gold?.let { detected.add("金币 ${it}") }
-        state.hp?.let { detected.add("血量 ${it}") }
-        state.level?.let { detected.add("等级 ${it}") }
-        if (detected.isEmpty()) {
-            return "金铲铲 AI 教练\n正在识别局势…\n暂未可靠读到关键数据，请勿按猜测操作"
+        state.gold?.let { detected.add("金币 $it") }
+        state.hp?.let { detected.add("血量 $it") }
+        state.level?.let { detected.add("等级 $it") }
+        val missing = mutableListOf<String>()
+        if (state.stage == null) missing.add("阶段")
+        if (state.gold == null) missing.add("金币")
+        if (state.hp == null) missing.add("血量")
+        if (state.level == null) missing.add("等级")
+        val checklist = listOf("商店买卖：等待商店棋子识别", "棋子管理：等待场上阵容/备战席识别", "经济升级：等待金币、等级与经验识别", "装备分配：等待装备与棋子识别", "阵容规划：等待棋子、羁绊与强化符文识别", "站位调整：默认不侦察；必要时再请求查看指定对手")
+        if (missing.isNotEmpty()) {
+            return "金铲铲 AI 棋手 · 第九版\n疑似对局画面：${detected.joinToString(" | ")}\n关键数据缺失：${missing.joinToString("、")}\n暂不编造买牌/升级/D牌指令\n${checklist.joinToString("\n")}"
         }
-
-        val tips = mutableListOf<String>()
-        val gold = state.gold
-        val hp = state.hp
-        val level = state.level
-        if (gold != null) {
-            when {
-                gold >= 50 -> tips.add("经济已到50金币，优先保留利息，除非需要稳血")
-                gold in 30..49 -> tips.add("尽量维持经济，避免无目的刷新商店")
-                gold < 10 && hp != null && hp <= 35 -> tips.add("血量偏低且经济不足，先评估即时战力，避免盲目存钱")
-            }
-        }
-        if (hp != null && hp <= 30) tips.add("血量危险：优先考虑提升当前战力，不要机械贪利息")
-        if (level != null && level <= 5 && gold != null && gold >= 50) tips.add("前期经济较好：根据阵容质量决定是否继续存钱")
-        if (tips.isEmpty()) tips.add("先保持阵容与经济平衡；当前识别信息不足以支持具体升人口或D牌指令")
-        return "金铲铲 AI 教练\n${detected.joinToString("  |  ")}\n建议：${tips.first()}"
+        return "金铲铲 AI 棋手 · 第九版\n已识别：${detected.joinToString(" | ")}\n商店、棋盘、装备、强化符文尚未接入，暂不输出具体买卖/升级/D牌指令\n${checklist.joinToString("\n")}"
     }
-
     private fun imageToSmallBitmap(image: Image): Bitmap {
         val plane = image.planes[0]
         val buffer = plane.buffer
