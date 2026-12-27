@@ -278,10 +278,12 @@ class CaptureService : Service() {
             )
 
             recognizer.process(inputImage)
-                .addOnSuccessListener {
-                    // 不显示原始OCR文字，只记录识别状态
-                    log("画面识别成功，帧数：$frameCount")
-                    showOverlay("教练运行中\n画面读取正常\n策略模块测试中")
+                .addOnSuccessListener { visionText ->
+                    // 只将 OCR 结果用于本地结构化状态提取，不向用户展示原始识别文本
+                    val state = parseGameState(visionText.text)
+                    log("OCR完成 frame=$frameCount stage=${state.stage ?: "-"} gold=${state.gold ?: -1} hp=${state.hp ?: -1} level=${state.level ?: -1}")
+                    val advice = buildBasicAdvice(state)
+                    showOverlay(advice)
                 }
                 .addOnFailureListener { error ->
                     log("识别失败：${error.message}")
@@ -303,6 +305,60 @@ class CaptureService : Service() {
             }
             ocrBusy.set(false)
         }
+    }
+
+    private data class GameState(
+        val stage: String? = null,
+        val gold: Int? = null,
+        val hp: Int? = null,
+        val level: Int? = null,
+        val rawText: String = ""
+    )
+
+    // OCR文本布局会随版本和分辨率变化，因此只采信带明确标签的数字。
+    private fun parseGameState(text: String): GameState {
+        fun number(patterns: List<String>): Int? {
+            for (pattern in patterns) {
+                val match = Regex(pattern, RegexOption.IGNORE_CASE).find(text) ?: continue
+                val value = match.groupValues.lastOrNull()?.toIntOrNull()
+                if (value != null && value in 0..200) return value
+            }
+            return null
+        }
+        val stage = Regex("(?:阶段)?\\s*([1-6]\\s*[-－]\\s*[1-7])").find(text)
+            ?.groupValues?.get(1)?.replace(" ", "")?.replace('－', '-')
+        val gold = number(listOf("(?:金币|金钱)\\s*[:：]?\\s*(\\d{1,3})", "(\\d{1,3})\\s*(?:金币|金钱)"))
+        val hp = number(listOf("(?:生命值|血量|小小英雄)\\s*[:：]?\\s*(\\d{1,3})", "(\\d{1,3})\\s*(?:生命值|血量)"))
+        val level = number(listOf("(?:等级|人口)\\s*[:：]?\\s*(\\d{1,2})", "(\\d{1,2})\\s*级"))
+            ?.takeIf { it in 1..11 }
+        return GameState(stage, gold, hp, level, text)
+    }
+
+    private fun buildBasicAdvice(state: GameState): String {
+        val detected = mutableListOf<String>()
+        state.stage?.let { detected.add("阶段 $it") }
+        state.gold?.let { detected.add("金币 ${it}") }
+        state.hp?.let { detected.add("血量 ${it}") }
+        state.level?.let { detected.add("等级 ${it}") }
+        if (detected.isEmpty()) {
+            return "金铲铲 AI 教练\n正在识别局势…\n暂未可靠读到关键数据，请勿按猜测操作"
+        }
+
+        val tips = mutableListOf<String>()
+        val gold = state.gold
+        val hp = state.hp
+        val level = state.level
+        if (gold != null) {
+            when {
+                gold >= 50 -> tips.add("经济已到50金币，优先保留利息，除非需要稳血")
+                gold in 30..49 -> tips.add("尽量维持经济，避免无目的刷新商店")
+                gold < 10 && hp != null && hp <= 35 -> tips.add("血量偏低且经济不足，先评估即时战力，避免盲目存钱")
+            }
+        }
+        if (hp != null && hp <= 30) tips.add("血量危险：优先考虑提升当前战力，不要机械贪利息")
+        if (level != null && level <= 5 && gold != null && gold >= 50) tips.add("前期经济较好：根据阵容质量决定是否继续存钱")
+        if (tips.isEmpty()) tips.add("先保持阵容与经济平衡；当前识别信息不足以支持具体升人口或D牌指令")
+        return "金铲铲 AI 教练\n${detected.joinToString("  |  ")}\n建议：${tips.first()}"
     }
 
     private fun imageToSmallBitmap(image: Image): Bitmap {
