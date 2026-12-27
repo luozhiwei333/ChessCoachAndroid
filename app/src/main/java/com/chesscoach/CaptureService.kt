@@ -1,3 +1,4 @@
+
 package com.chesscoach
 
 import android.app.Activity
@@ -7,9 +8,11 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -17,10 +20,15 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.TextView
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import java.util.concurrent.atomic.AtomicBoolean
 
 class CaptureService : Service() {
 
@@ -34,6 +42,14 @@ class CaptureService : Service() {
     private var captureHandler: Handler? = null
     private val mainHandler = Handler(android.os.Looper.getMainLooper())
 
+    private val recognizer by lazy {
+        TextRecognition.getClient(
+            ChineseTextRecognizerOptions.Builder().build()
+        )
+    }
+
+    private val ocrBusy = AtomicBoolean(false)
+    private var lastOcrTime = 0L
     private var frameCount = 0
 
     override fun onCreate() {
@@ -133,14 +149,28 @@ class CaptureService : Service() {
 
             imageReader?.setOnImageAvailableListener(
                 { reader ->
-                    val image = reader.acquireLatestImage()
+                    val image = try {
+                        reader.acquireLatestImage()
+                    } catch (_: Exception) {
+                        null
+                    }
+
                     if (image != null) {
                         frameCount++
-                        image.close()
 
-                        if (frameCount == 1 || frameCount % 60 == 0) {
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastOcrTime >= 1200 &&
+                            ocrBusy.compareAndSet(false, true)
+                        ) {
+                            lastOcrTime = now
+                            processImage(image)
+                        } else {
+                            image.close()
+                        }
+
+                        if (frameCount == 1) {
                             showOverlay(
-                                "教练运行中\n屏幕采集正常\n已读取画面：$frameCount 帧"
+                                "教练运行中\n屏幕采集正常\n正在准备文字识别…"
                             )
                         }
                     }
@@ -170,6 +200,112 @@ class CaptureService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun processImage(image: Image) {
+        var bitmap: Bitmap? = null
+
+        try {
+            bitmap = imageToBitmap(image)
+        } catch (e: Exception) {
+            ocrBusy.set(false)
+            showOverlay("画面转换失败：${e.message ?: "未知错误"}")
+        } finally {
+            image.close()
+        }
+
+        val sourceBitmap = bitmap ?: return
+
+        try {
+            val inputImage = InputImage.fromBitmap(sourceBitmap, 0)
+
+            recognizer.process(inputImage)
+                .addOnSuccessListener { result ->
+                    val recognizedText = result.text
+                        .lines()
+                        .filter {
+                            it.isNotBlank() &&
+                            !it.contains("教练运行中") &&
+                            !it.contains("屏幕采集正常")
+                        }
+                        .take(12)
+                        .joinToString("\n")
+
+                    val displayText = if (recognizedText.isBlank()) {
+                        "暂未识别到文字"
+                    } else {
+                        recognizedText.take(260)
+                    }
+
+                    showOverlay(
+                        "画面文字识别\n$displayText\n\n已读取：$frameCount 帧"
+                    )
+                }
+                .addOnFailureListener { error ->
+                    showOverlay(
+                        "文字识别失败：${error.message ?: "未知错误"}"
+                    )
+                }
+                .addOnCompleteListener {
+                    sourceBitmap.recycle()
+                    ocrBusy.set(false)
+                }
+
+        } catch (e: Exception) {
+            sourceBitmap.recycle()
+            ocrBusy.set(false)
+            showOverlay("识别启动失败：${e.message ?: "未知错误"}")
+        }
+    }
+
+    private fun imageToBitmap(image: Image): Bitmap {
+        val plane = image.planes[0]
+        val buffer = plane.buffer
+        val basePosition = buffer.position()
+        val rowStride = plane.rowStride
+        val pixelStride = plane.pixelStride
+
+        val width = image.width
+        val height = image.height
+
+        val pixels = IntArray(width * height)
+
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val offset = basePosition +
+                    y * rowStride +
+                    x * pixelStride
+
+                val red = buffer.get(offset).toInt() and 0xFF
+                val green = buffer.get(offset + 1).toInt() and 0xFF
+                val blue = buffer.get(offset + 2).toInt() and 0xFF
+                val alpha = buffer.get(offset + 3).toInt() and 0xFF
+
+                pixels[y * width + x] =
+                    (alpha shl 24) or
+                    (red shl 16) or
+                    (green shl 8) or
+                    blue
+            }
+        }
+
+        val bitmap = Bitmap.createBitmap(
+            width,
+            height,
+            Bitmap.Config.ARGB_8888
+        )
+
+        bitmap.setPixels(
+            pixels,
+            0,
+            width,
+            0,
+            0,
+            width,
+            height
+        )
+
+        return bitmap
+    }
+
     private fun showOverlay(message: String) {
         mainHandler.post {
             if (!Settings.canDrawOverlays(this)) return@post
@@ -180,10 +316,10 @@ class CaptureService : Service() {
 
             if (overlay == null) {
                 overlay = TextView(this).apply {
-                    textSize = 14f
+                    textSize = 13f
                     setTextColor(android.graphics.Color.WHITE)
                     setBackgroundColor(0xDD222222.toInt())
-                    setPadding(20, 14, 20, 14)
+                    setPadding(16, 12, 16, 12)
                 }
 
                 val params = WindowManager.LayoutParams(
@@ -223,11 +359,21 @@ class CaptureService : Service() {
         imageReader?.close()
         imageReader = null
 
+        projection?.stop()
         projection = null
     }
 
     override fun onDestroy() {
         releaseCapture()
+
+        if (ocrBusy.get()) {
+            // 正在进行的识别任务会在完成回调中释放图片
+        }
+
+        try {
+            recognizer.close()
+        } catch (_: Exception) {
+        }
 
         mainHandler.post {
             overlay?.let {
