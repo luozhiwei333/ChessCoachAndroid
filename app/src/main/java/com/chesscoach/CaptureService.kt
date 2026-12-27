@@ -43,6 +43,7 @@ class CaptureService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var overlay: TextView? = null
+    @Volatile private var overlayEnabled = false
     private var windowManager: WindowManager? = null
 
     private var captureThread: HandlerThread? = null
@@ -125,6 +126,19 @@ class CaptureService : Service() {
         startId: Int
     ): Int {
         log("收到启动请求")
+
+        when (intent?.action) {
+            "com.chesscoach.TOGGLE_OVERLAY" -> {
+                overlayEnabled = intent.getBooleanExtra("visible", false)
+                if (overlayEnabled) showOverlay("助手已开启\\n正在读取当前对局")
+                else hideOverlay()
+                return START_STICKY
+            }
+            "com.chesscoach.UPDATE_OVERLAY" -> {
+                if (overlayEnabled) showOverlay(overlay?.text?.toString() ?: "助手运行中")
+                return START_STICKY
+            }
+        }
 
         val resultCode = intent?.getIntExtra(
             "resultCode",
@@ -427,8 +441,20 @@ class CaptureService : Service() {
         return bitmap
     }
 
-    private fun showOverlay(message: String) {
+    private fun hideOverlay() {
         mainHandler.post {
+            overlay?.let {
+                try { windowManager?.removeView(it) } catch (_: Exception) {}
+            }
+            overlay = null
+            log("用户隐藏了游戏助手")
+        }
+    }
+
+    private fun showOverlay(message: String) {
+        if (!overlayEnabled) return
+        mainHandler.post {
+            if (!overlayEnabled) return@post
             if (!Settings.canDrawOverlays(this)) {
                 log("悬浮窗权限不可用")
                 return@post
@@ -451,7 +477,10 @@ class CaptureService : Service() {
                     overlay = TextView(this).apply {
                         textSize = 13f
                         setTextColor(android.graphics.Color.WHITE)
-                        setBackgroundColor(0xE6222733.toInt())
+                        val alphaPercent = getSharedPreferences("coach_settings", MODE_PRIVATE)
+                            .getInt("overlay_alpha", 86).coerceIn(20, 100)
+                        val alpha = (alphaPercent * 255 / 100)
+                        setBackgroundColor(android.graphics.Color.argb(alpha, 34, 39, 51))
                         setPadding(18, 14, 18, 14)
                     }
 
@@ -476,6 +505,9 @@ class CaptureService : Service() {
                     log("悬浮窗已创建")
                 }
 
+                val alphaPercent = getSharedPreferences("coach_settings", MODE_PRIVATE)
+                    .getInt("overlay_alpha", 86).coerceIn(20, 100)
+                overlay?.setBackgroundColor(android.graphics.Color.argb(alphaPercent * 255 / 100, 34, 39, 51))
                 overlay?.text = message
 
             } catch (e: Exception) {
