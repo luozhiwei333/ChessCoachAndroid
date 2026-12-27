@@ -29,6 +29,8 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.ceil
+import kotlin.math.max
 
 class CaptureService : Service() {
 
@@ -119,17 +121,24 @@ class CaptureService : Service() {
         }
 
         try {
+            releaseCapture(true)
+
             val manager = getSystemService(
                 MEDIA_PROJECTION_SERVICE
             ) as MediaProjectionManager
 
-            projection = manager.getMediaProjection(resultCode, data)
+            val newProjection = manager.getMediaProjection(
+                resultCode,
+                data
+            )
+            projection = newProjection
 
-            projection?.registerCallback(
+            newProjection.registerCallback(
                 object : MediaProjection.Callback() {
                     override fun onStop() {
-                        showOverlay("屏幕共享已停止")
-                        releaseCapture()
+                        projection = null
+                        releaseCapture(false)
+                        showOverlay("屏幕共享已停止，请重新授权")
                     }
                 },
                 captureHandler
@@ -159,7 +168,9 @@ class CaptureService : Service() {
                         frameCount++
 
                         val now = SystemClock.elapsedRealtime()
-                        if (now - lastOcrTime >= 1200 &&
+
+                        if (
+                            now - lastOcrTime >= 2000 &&
                             ocrBusy.compareAndSet(false, true)
                         ) {
                             lastOcrTime = now
@@ -170,7 +181,7 @@ class CaptureService : Service() {
 
                         if (frameCount == 1) {
                             showOverlay(
-                                "教练运行中\n屏幕采集正常\n正在准备文字识别…"
+                                "教练运行中\n屏幕采集正常\n正在识别画面…"
                             )
                         }
                     }
@@ -178,7 +189,7 @@ class CaptureService : Service() {
                 captureHandler
             )
 
-            virtualDisplay = projection?.createVirtualDisplay(
+            virtualDisplay = newProjection.createVirtualDisplay(
                 "ChessCoachScreen",
                 width,
                 height,
@@ -189,9 +200,10 @@ class CaptureService : Service() {
                 captureHandler
             )
 
-            showOverlay("教练运行中\n正在读取游戏画面…")
+            showOverlay("教练运行中\n低内存识别已启动…")
 
         } catch (e: Exception) {
+            releaseCapture(true)
             showOverlay(
                 "采集启动失败：${e.message ?: "未知错误"}"
             )
@@ -204,18 +216,25 @@ class CaptureService : Service() {
         var bitmap: Bitmap? = null
 
         try {
-            bitmap = imageToBitmap(image)
+            bitmap = imageToSmallBitmap(image)
         } catch (e: Exception) {
-            ocrBusy.set(false)
             showOverlay("画面转换失败：${e.message ?: "未知错误"}")
         } finally {
             image.close()
         }
 
-        val sourceBitmap = bitmap ?: return
+        val sourceBitmap = bitmap
+
+        if (sourceBitmap == null) {
+            ocrBusy.set(false)
+            return
+        }
 
         try {
-            val inputImage = InputImage.fromBitmap(sourceBitmap, 0)
+            val inputImage = InputImage.fromBitmap(
+                sourceBitmap,
+                0
+            )
 
             recognizer.process(inputImage)
                 .addOnSuccessListener { result ->
@@ -245,18 +264,24 @@ class CaptureService : Service() {
                     )
                 }
                 .addOnCompleteListener {
-                    sourceBitmap.recycle()
+                    try {
+                        sourceBitmap.recycle()
+                    } catch (_: Exception) {
+                    }
                     ocrBusy.set(false)
                 }
 
         } catch (e: Exception) {
-            sourceBitmap.recycle()
+            try {
+                sourceBitmap.recycle()
+            } catch (_: Exception) {
+            }
             ocrBusy.set(false)
             showOverlay("识别启动失败：${e.message ?: "未知错误"}")
         }
     }
 
-    private fun imageToBitmap(image: Image): Bitmap {
+    private fun imageToSmallBitmap(image: Image): Bitmap {
         val plane = image.planes[0]
         val buffer = plane.buffer
         val basePosition = buffer.position()
@@ -266,20 +291,41 @@ class CaptureService : Service() {
         val width = image.width
         val height = image.height
 
-        val pixels = IntArray(width * height)
+        val outputWidth = minOf(width, 720)
+        val scale = width.toFloat() / outputWidth.toFloat()
+        val outputHeight = max(
+            1,
+            ceil(height / scale).toInt()
+        )
 
-        for (y in 0 until height) {
-            for (x in 0 until width) {
+        val pixels = IntArray(outputWidth * outputHeight)
+
+        for (y in 0 until outputHeight) {
+            val sourceY = minOf(
+                height - 1,
+                (y * scale).toInt()
+            )
+
+            for (x in 0 until outputWidth) {
+                val sourceX = minOf(
+                    width - 1,
+                    (x * scale).toInt()
+                )
+
                 val offset = basePosition +
-                    y * rowStride +
-                    x * pixelStride
+                    sourceY * rowStride +
+                    sourceX * pixelStride
+
+                if (offset < 0 || offset + 3 >= buffer.limit()) {
+                    continue
+                }
 
                 val red = buffer.get(offset).toInt() and 0xFF
                 val green = buffer.get(offset + 1).toInt() and 0xFF
                 val blue = buffer.get(offset + 2).toInt() and 0xFF
                 val alpha = buffer.get(offset + 3).toInt() and 0xFF
 
-                pixels[y * width + x] =
+                pixels[y * outputWidth + x] =
                     (alpha shl 24) or
                     (red shl 16) or
                     (green shl 8) or
@@ -288,19 +334,19 @@ class CaptureService : Service() {
         }
 
         val bitmap = Bitmap.createBitmap(
-            width,
-            height,
+            outputWidth,
+            outputHeight,
             Bitmap.Config.ARGB_8888
         )
 
         bitmap.setPixels(
             pixels,
             0,
-            width,
+            outputWidth,
             0,
             0,
-            width,
-            height
+            outputWidth,
+            outputHeight
         )
 
         return bitmap
@@ -351,7 +397,7 @@ class CaptureService : Service() {
         }
     }
 
-    private fun releaseCapture() {
+    private fun releaseCapture(stopProjection: Boolean) {
         virtualDisplay?.release()
         virtualDisplay = null
 
@@ -359,16 +405,19 @@ class CaptureService : Service() {
         imageReader?.close()
         imageReader = null
 
-        projection?.stop()
+        val oldProjection = projection
         projection = null
+
+        if (stopProjection) {
+            try {
+                oldProjection?.stop()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     override fun onDestroy() {
-        releaseCapture()
-
-        if (ocrBusy.get()) {
-            // 正在进行的识别任务会在完成回调中释放图片
-        }
+        releaseCapture(true)
 
         try {
             recognizer.close()
