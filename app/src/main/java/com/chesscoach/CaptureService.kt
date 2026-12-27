@@ -21,6 +21,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.SystemClock
+import android.util.DisplayMetrics
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
@@ -42,6 +43,9 @@ class CaptureService : Service() {
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
+    private var captureWidth = 0
+    private var captureHeight = 0
+    private var displayListener: DisplayManager.DisplayListener? = null
     private var overlay: TextView? = null
     @Volatile private var overlayEnabled = false
     private var windowManager: WindowManager? = null
@@ -185,65 +189,22 @@ class CaptureService : Service() {
                 captureHandler
             )
 
-            val metrics = resources.displayMetrics
-            val originalWidth = metrics.widthPixels
-            val originalHeight = metrics.heightPixels
-            val density = metrics.densityDpi
+            val displayMetrics = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            val display = (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay
+            @Suppress("DEPRECATION")
+            display.getRealMetrics(displayMetrics)
+            val density = displayMetrics.densityDpi
+            val initialSize = scaledCaptureSize(displayMetrics.widthPixels, displayMetrics.heightPixels)
+            captureWidth = initialSize.first
+            captureHeight = initialSize.second
+            log("采集初始分辨率：${captureWidth}x${captureHeight}")
 
-            // 直接以较低分辨率采集，避免先生成全尺寸画面
-            val scale = minOf(
-                1f,
-                640f / max(originalWidth, originalHeight).toFloat()
-            )
-            val width = max(1, (originalWidth * scale).toInt())
-            val height = max(1, (originalHeight * scale).toInt())
-
-            log("采集分辨率：${width}x${height}")
-
-            imageReader = ImageReader.newInstance(
-                width,
-                height,
-                PixelFormat.RGBA_8888,
-                2
-            )
-
-            imageReader?.setOnImageAvailableListener(
-                { reader ->
-                    val image = try {
-                        reader.acquireLatestImage()
-                    } catch (e: Exception) {
-                        log("读取画面失败：${e.message}")
-                        null
-                    }
-
-                    if (image != null) {
-                        frameCount++
-                        val now = SystemClock.elapsedRealtime()
-
-                        // 每5秒最多识别一次，降低CPU负荷
-                        if (
-                            now - lastOcrTime >= 5000 &&
-                            ocrBusy.compareAndSet(false, true)
-                        ) {
-                            lastOcrTime = now
-                            processImage(image)
-                        } else {
-                            image.close()
-                        }
-
-                        if (frameCount == 1) {
-                            showOverlay("教练运行中\n屏幕采集正常\n正在检测画面…")
-                            updateNotification("屏幕采集运行中")
-                        }
-                    }
-                },
-                captureHandler
-            )
-
+            imageReader = createCaptureReader(captureWidth, captureHeight)
             virtualDisplay = newProjection.createVirtualDisplay(
                 "ChessCoachScreen",
-                width,
-                height,
+                captureWidth,
+                captureHeight,
                 density,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 imageReader?.surface,
@@ -253,6 +214,7 @@ class CaptureService : Service() {
 
             showOverlay("教练运行中\n屏幕采集已启动")
             updateNotification("屏幕采集运行中")
+            registerDisplayRotationListener(density)
             log("屏幕采集启动成功")
 
         } catch (e: Exception) {
@@ -263,6 +225,74 @@ class CaptureService : Service() {
         }
 
         return START_NOT_STICKY
+    }
+
+    private fun scaledCaptureSize(width: Int, height: Int): Pair<Int, Int> {
+        val scale = minOf(1f, 640f / max(width, height).toFloat())
+        return Pair(max(1, (width * scale).toInt()), max(1, (height * scale).toInt()))
+    }
+
+    private fun createCaptureReader(width: Int, height: Int): ImageReader {
+        return ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2).apply {
+            setOnImageAvailableListener({ reader ->
+                val image = try {
+                    reader.acquireLatestImage()
+                } catch (e: Exception) {
+                    log("读取画面失败：${e.message}")
+                    null
+                }
+                if (image != null) {
+                    frameCount++
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastOcrTime >= 5000 && ocrBusy.compareAndSet(false, true)) {
+                        lastOcrTime = now
+                        processImage(image)
+                    } else {
+                        image.close()
+                    }
+                    if (frameCount == 1) {
+                        showOverlay("教练运行中\\n屏幕采集正常\\n正在检测画面…")
+                        updateNotification("屏幕采集运行中")
+                    }
+                }
+            }, captureHandler)
+        }
+    }
+
+    private fun registerDisplayRotationListener(density: Int) {
+        val manager = getSystemService(DISPLAY_SERVICE) as DisplayManager
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = Unit
+            override fun onDisplayRemoved(displayId: Int) = Unit
+            override fun onDisplayChanged(displayId: Int) {
+                if (displayId != android.view.Display.DEFAULT_DISPLAY) return
+                captureHandler?.post {
+                    try {
+                        val metrics = DisplayMetrics()
+                        @Suppress("DEPRECATION")
+                        val display = (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay
+                        @Suppress("DEPRECATION")
+                        display.getRealMetrics(metrics)
+                        val size = scaledCaptureSize(metrics.widthPixels, metrics.heightPixels)
+                        if (size.first == captureWidth && size.second == captureHeight) return@post
+                        val oldReader = imageReader
+                        val newReader = createCaptureReader(size.first, size.second)
+                        virtualDisplay?.resize(size.first, size.second, density)
+                        virtualDisplay?.setSurface(newReader.surface)
+                        imageReader = newReader
+                        captureWidth = size.first
+                        captureHeight = size.second
+                        oldReader?.setOnImageAvailableListener(null, null)
+                        oldReader?.close()
+                        log("屏幕方向/尺寸变化，采集已适配：${captureWidth}x${captureHeight}")
+                    } catch (e: Exception) {
+                        log("屏幕方向适配失败：${e.message}")
+                    }
+                }
+            }
+        }
+        displayListener = listener
+        manager.registerDisplayListener(listener, captureHandler)
     }
 
     private fun processImage(image: Image) {
@@ -541,12 +571,22 @@ class CaptureService : Service() {
         }
         virtualDisplay = null
 
+        displayListener?.let {
+            try {
+                (getSystemService(DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(it)
+            } catch (_: Exception) {
+            }
+        }
+        displayListener = null
+
         try {
             imageReader?.setOnImageAvailableListener(null, null)
             imageReader?.close()
         } catch (_: Exception) {
         }
         imageReader = null
+        captureWidth = 0
+        captureHeight = 0
 
         val oldProjection = projection
         projection = null
