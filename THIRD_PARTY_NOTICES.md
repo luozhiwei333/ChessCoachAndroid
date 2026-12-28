@@ -77,10 +77,14 @@ Third-party notices
    and rewritten in Kotlin for Android MediaProjection ARGB frames. The
    adaptation scales thresholds by frame height and reports UNKNOWN rather than
    assuming board/bench or star level on uncalibrated wide mobile layouts.
-   Equipment boxes are candidates only; equipment-template matching and
-   champion-name recognition are not included.
+   Equipment boxes are candidates only. The three-feature equipment-icon
+   matcher (grayscale NCC + HSV histogram similarity + 3×3 cell similarity)
+   from the same MIT source is also ported in EquipmentIconMatcher.kt; it
+   accepts caller-supplied templates, but no S18 or unverified item artwork is
+   bundled. Champion-name recognition is not included.
    Modified files:
    - app/src/main/java/com/chesscoach/BoardUnitVision.kt
+   - app/src/main/java/com/chesscoach/EquipmentIconMatcher.kt
    - app/src/main/java/com/chesscoach/EconomyPlanner.kt
    EconomyPlanner.kt ports the generic stage/health/gold candidate-action rules
    from core/economy.py. Its timing and thresholds remain configurable defaults;
