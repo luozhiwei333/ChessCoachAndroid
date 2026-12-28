@@ -42,6 +42,24 @@ class FetchS19JccAugmentIconsTest(unittest.TestCase):
         self.assertEqual(".jpg", MODULE.image_extension(b"\xff\xd8\xffrest", ""))
         self.assertEqual(".webp", MODULE.image_extension(b"RIFF0000WEBPrest", ""))
 
+
+    def test_parses_version_pinned_next_flight_stats_page_fallback(self):
+        rows = [
+            {"hexId": "augment_19_a", "name": "四喜临门",
+             "icon": "https://img.dataj.cc/a.png", "sampleCount": 100}
+        ]
+        flight = 'prefix "initialRows":' + json.dumps(rows, ensure_ascii=False) + " suffix"
+        html = "S19 19.2d " + "self.__next_f.push([1," + json.dumps(flight, ensure_ascii=False) + "])"
+        entries = MODULE.entries_from_stats_page(html)
+        self.assertEqual(1, len(entries))
+        self.assertEqual("augment_19_a", entries[0]["id"])
+        self.assertEqual("四喜临门", entries[0]["name"])
+        self.assertEqual("19.2d", entries[0]["sourceVersion"])
+
+    def test_rejects_stats_page_from_wrong_patch(self):
+        with self.assertRaises(ValueError):
+            MODULE.entries_from_stats_page("S19 19.1 no data payload")
+
     def test_rejects_non_image_payload(self):
         self.assertIsNone(MODULE.image_extension(b"<html>blocked</html>", "text/html"))
 
