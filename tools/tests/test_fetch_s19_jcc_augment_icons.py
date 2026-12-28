@@ -26,6 +26,33 @@ class FetchS19JccAugmentIconsTest(unittest.TestCase):
         self.assertEqual("测试符文", entries[0]["name"])
         self.assertEqual("19.2d", entries[0]["sourceVersion"])
 
+
+    def test_reconciles_by_id_and_name_and_attaches_description(self):
+        stats = [{"id": "hex_1", "name": "测试符文", "sourceUrl": "https://img.dataj.cc/a.png"}]
+        api = [{"id": "hex_1", "name": "测试符文", "sourceUrl": "https://img.dataj.cc/a.png",
+                "description": "效果描述", "sourceVersion": "19.19.1", "setId": "19"}]
+        result = MODULE.reconcile_stats_with_catalog(stats, api)[0]
+        self.assertTrue(result["apiMatched"])
+        self.assertEqual("id_and_name", result["apiMatchMethod"])
+        self.assertEqual("效果描述", result["description"])
+        self.assertEqual("19.19.1", result["apiVersion"])
+
+    def test_reconciles_by_name_and_icon_when_ids_differ(self):
+        stats = [{"id": "stats_1", "name": "测试符文", "sourceUrl": "https://img.dataj.cc/a.png"}]
+        api = [{"id": "api_9", "name": "测试符文", "sourceUrl": "https://cdn.example/a.png",
+                "description": "效果", "sourceVersion": "19.19.1", "setId": "19"}]
+        result = MODULE.reconcile_stats_with_catalog(stats, api)[0]
+        self.assertTrue(result["apiMatched"])
+        self.assertEqual("name_and_icon", result["apiMatchMethod"])
+
+    def test_does_not_reconcile_same_name_with_different_icon(self):
+        stats = [{"id": "stats_1", "name": "测试符文", "sourceUrl": "https://img.dataj.cc/a.png"}]
+        api = [{"id": "api_9", "name": "测试符文", "sourceUrl": "https://cdn.example/b.png",
+                "description": "效果", "sourceVersion": "19.19.1", "setId": "19"}]
+        result = MODULE.reconcile_stats_with_catalog(stats, api)[0]
+        self.assertFalse(result["apiMatched"])
+        self.assertEqual("", result["description"])
+
     def test_rejects_missing_or_empty_catalog(self):
         for payload in ({"data": {}}, {"data": {"hex": []}}):
             with self.assertRaises(ValueError):
