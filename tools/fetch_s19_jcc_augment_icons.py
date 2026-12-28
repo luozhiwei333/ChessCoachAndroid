@@ -95,15 +95,19 @@ def parse_catalog(payload: bytes) -> list[dict]:
 
 
 
-def parse_stats_page(html: str) -> list[dict]:
-    """Parse DataJ Next.js Flight initialRows, following the proven S18 extractor."""
+def extract_flight_payload(html: str) -> str:
     parts = []
     for raw in re.findall(r'self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)', html, re.S):
         try:
             parts.append(json.loads(raw))
         except ValueError:
             continue
-    flight = "".join(parts)
+    return "".join(parts)
+
+
+def parse_stats_page(html: str) -> list[dict]:
+    """Parse DataJ Next.js Flight initialRows, following the proven S18 extractor."""
+    flight = extract_flight_payload(html)
     marker = '"initialRows":'
     start_at = flight.find(marker)
     if start_at < 0:
@@ -139,7 +143,8 @@ def parse_stats_page(html: str) -> list[dict]:
 def entries_from_stats_page(html: str) -> list[dict]:
     # The stats page is only accepted while it explicitly identifies the current
     # CN season/patch. Do not silently use a later or older season's icon rows.
-    if "S19" not in html or "19.2d" not in html:
+    identity_text = html + extract_flight_payload(html)
+    if "S19" not in identity_text or "19.2d" not in identity_text:
         raise ValueError("DataJ /hex page does not explicitly identify S19 19.2d")
     rows = parse_stats_page(html)
     entries = []
