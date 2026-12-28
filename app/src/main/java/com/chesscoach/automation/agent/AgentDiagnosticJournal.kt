@@ -40,18 +40,28 @@ class AgentDiagnosticJournal(
         file.exists() && file.length() > 0L ||
             (1..backupCount).any { backup(it).exists() && backup(it).length() > 0L }
 
-    /** Returns oldest retained events first, with a schema header and a strict output cap. */
+    /** Returns the newest whole events that fit, preserving valid JSONL line boundaries. */
     @Synchronized
-    fun exportJsonLines(): String {
-        val output = StringBuilder("{\"schemaVersion\":1,\"kind\":\"header\"}\n")
+    fun exportJsonLines(maxChars: Int = DEFAULT_EXPORT_MAX_CHARS): String {
+        require(maxChars >= MIN_EXPORT_CHARS)
+        val header = "{\"schemaVersion\":1,\"kind\":\"header\"}\n"
         val ordered = (backupCount downTo 1).map { backup(it) }.filter { it.exists() } +
             listOf(file).filter { it.exists() }
-        ordered.forEach { source ->
-            source.readLines(StandardCharsets.UTF_8).forEach { line ->
-                if (line.isNotBlank()) output.append(line).append('\n')
-            }
+        val allLines = ordered.flatMap { source ->
+            source.readLines(StandardCharsets.UTF_8).filter { it.isNotBlank() }
         }
-        return output.toString()
+        val retained = ArrayDeque<String>()
+        var usedChars = header.length
+        for (line in allLines.asReversed()) {
+            val lineChars = line.length + 1
+            if (usedChars + lineChars > maxChars) break
+            retained.addFirst(line)
+            usedChars += lineChars
+        }
+        return buildString(usedChars) {
+            append(header)
+            retained.forEach { append(it).append('\n') }
+        }
     }
 
     @Synchronized
@@ -83,6 +93,8 @@ class AgentDiagnosticJournal(
         const val FILE_NAME = "agent-diagnostics.jsonl"
         const val DEFAULT_MAX_BYTES = 256L * 1024L
         const val DEFAULT_BACKUP_COUNT = 2
+        const val DEFAULT_EXPORT_MAX_CHARS = 24_000
+        const val MIN_EXPORT_CHARS = 64
         const val MAX_BACKUP_COUNT = 5
         const val MIN_MAX_BYTES = 128L
     }
