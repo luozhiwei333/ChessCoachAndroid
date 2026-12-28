@@ -65,3 +65,33 @@ Third-party notices
    The pinned model files and recognition inference.yml are downloaded by
    scripts/download_ppocrv6_models.sh and verified by SHA-256 before APK build.
    Model files are packaged in the APK assets; they are not checked into Git.
+
+
+5. jcc_s18 board-unit vision algorithm
+   Repository: https://github.com/zhansan379/jcc_s18
+   Copyright (c) 2026 zhansan379
+   License: MIT
+   The green-health-bar segmentation, dark-frame validation, player-health-bar
+   rejection, and star-marker color classification approach in
+   BoardUnitVision.kt are adapted and rewritten in Kotlin for Android
+   MediaProjection ARGB frames. The adaptation scales thresholds by frame
+   height and reports UNKNOWN rather than assuming board/bench on uncalibrated
+   wide mobile layouts. Champion-name recognition and equipment-template
+   matching are not included in this first port.
+   Modified file: app/src/main/java/com/chesscoach/BoardUnitVision.kt
+
+   MIT License
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in
+   all copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
