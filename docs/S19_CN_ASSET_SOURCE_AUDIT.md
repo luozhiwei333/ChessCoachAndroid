@@ -64,3 +64,19 @@ Engineering changes:
 - Added unit tests for product/patch rejection, provenance/path checks, redistribution gating and SHA-256.
 
 Remaining gap: the dynamic catalogue's actual image URL mapping and rights terms have not yet been recovered. Do not claim the complete S19 asset library is downloaded or integrated.
+
+### DataJ current-season augment catalogue extraction candidate
+
+A mature upstream script in `zhansan379/jcc_s18/tools/fetch_dataj_hex.py` documents a dataj API shape:
+
+- `GET https://www.dataj.cc/api/web/gamedata?setId=18`
+- `data.hex[]` entries include `id`, `name`, `descText`, `icon`, `level`, `setId`, and `version`.
+- Icon URLs are read from the catalogue's `icon` field, not guessed from TFT filenames.
+
+We adapted this proven extraction approach into `tools/fetch_s19_jcc_augment_icons.py`, changing the requested catalogue to `setId=19`, validating the response shape and duplicate IDs, checking actual PNG/JPEG/WebP signatures, and recording SHA-256 plus source version for each downloaded candidate. It writes to `data/s19_visual_staging/` only.
+
+Important limitations:
+- The S18 script proves the dataj API pattern for setId=18, not that setId=19 currently returns the correct JCC CN catalogue. The S19 endpoint has not yet been successfully queried from this environment; the script is a controlled retrieval probe, not a claim that 19.2d icons have been downloaded.
+- Every staged record is explicitly marked third-party/unverified and `redistributionAllowed=false`; no staging image is packaged into the APK.
+- The current script handles augment icon candidates only. It does not yet retrieve equipment artwork. Equipment assets still require an independently verified JCC CN 19.2d source and rights decision.
+- Added offline Python unit tests and a CI step for catalog schema parsing, duplicate-ID rejection, and image signature checks.
