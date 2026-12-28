@@ -30,13 +30,14 @@ object BoardSynergyEvaluator {
         if (observation.screenState != com.chesscoach.automation.agent.GameScreenState.IN_GAME ||
             observation.board.isEmpty()
         ) return null
+        val knownChampionIds = champions.entries.map { it.id }.toSet()
         val championIds = mutableListOf<String>()
         for (unit in observation.board) {
             val recognized = unit.championId ?: return null
             val id = recognized.value?.takeIf { it.isNotBlank() } ?: return null
             if (recognized.frameId != observation.frame.frameId ||
                 recognized.confidence < minimumConfidence ||
-                id !in champions.entries.map { it.id }
+                id !in knownChampionIds
             ) return null
             championIds.add(id)
         }
