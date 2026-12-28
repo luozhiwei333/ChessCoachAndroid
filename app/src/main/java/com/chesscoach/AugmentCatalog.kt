@@ -39,7 +39,8 @@ object AugmentCatalogLoader {
         null
     }
 
-    internal fun parse(json: String): AugmentCatalog? {\n        return try {
+    internal fun parse(json: String): AugmentCatalog? {
+        return try {
         val root = JSONObject(json)
         if (root.optInt("schemaVersion", -1) != EXPECTED_SCHEMA) return null
         val setId = root.optString("setId")
