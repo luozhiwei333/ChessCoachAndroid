@@ -619,6 +619,13 @@ class CaptureService : Service() {
                         "band=${stableRow.row.verticalBand} y=${"%.3f".format(Locale.US, stableRow.row.normalizedCenterY)} " +
                         "(diagnostic_only=true; shop_not_confirmed=true)"
                 )
+                val rowParse = ShopChampionParser.parseStableCandidateRow(stableRow.row)
+                log(
+                    "SHOP_ROW_SLOT_PARSE complete=${rowParse.complete} " +
+                        "reason=${rowParse.reason} " +
+                        "slots=${rowParse.slots.joinToString(",") { slot -> slot.unitId ?: "?" }} " +
+                        "(diagnostic_only=true; not_sent_to_decision_engine=true)"
+                )
             }
         }
         HudNumericDiagnostics.summarize(lines, imageWidth, imageHeight).forEach { candidate ->

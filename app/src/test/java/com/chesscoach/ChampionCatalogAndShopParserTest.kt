@@ -72,6 +72,50 @@ class ChampionCatalogAndShopParserTest {
         assertEquals(listOf(1, 1, 1, 1, 3), result.slots.map { it.cost })
     }
 
+    @Test fun parsesFiveStableCandidateSlotsButKeepsResultDiagnostic() {
+        val row = ShopChampionDiagnostics.RowHypothesis(
+            candidates = (0..4).map { i ->
+                ShopChampionDiagnostics.Candidate(
+                    championId = "unit_${i}",
+                    championName = "弈子${i}",
+                    cost = i + 1,
+                    normalizedCenterX = 0.08f + i * 0.21f,
+                    normalizedCenterY = 0.82f + (i % 2) * 0.003f,
+                    confidence = 0.94f,
+                    text = "弈子${i}"
+                )
+            },
+            normalizedCenterY = 0.821f,
+            verticalBand = "bottom",
+            spacingCoefficientOfVariation = 0.01f
+        )
+        val result = ShopChampionParser.parseStableCandidateRow(row)
+        assertTrue(result.complete)
+        assertEquals((0..4).map { "unit_${it}" }, result.slots.map { it.unitId })
+        assertEquals((1..5).toList(), result.slots.map { it.cost })
+        assertTrue(result.reason.contains("尚未确认商店"))
+    }
+
+    @Test fun rejectsLowConfidenceAndUnstableCandidateRows() {
+        val lowConfidence = ShopChampionDiagnostics.RowHypothesis(
+            candidates = (0..4).map { i ->
+                ShopChampionDiagnostics.Candidate("unit_${i}", "弈子${i}", 2,
+                    0.08f + i * 0.21f, 0.82f, if (i == 2) 0.50f else 0.95f, "弈子${i}")
+            },
+            normalizedCenterY = 0.82f, verticalBand = "bottom",
+            spacingCoefficientOfVariation = 0.01f
+        )
+        assertFalse(ShopChampionParser.parseStableCandidateRow(lowConfidence).complete)
+        val unstable = lowConfidence.copy(
+            candidates = lowConfidence.candidates.mapIndexed { i, c ->
+                c.copy(normalizedCenterX = 0.08f + i * 0.21f,
+                    normalizedCenterY = if (i == 4) 0.90f else 0.82f,
+                    confidence = 0.95f)
+            }
+        )
+        assertFalse(ShopChampionParser.parseStableCandidateRow(unstable).complete)
+    }
+
     @Test fun refusesTwoDifferentChampionNamesInOneSlot() {
         val catalog = ChampionCatalogLoader.parse(json())!!
         val lines = listOf(

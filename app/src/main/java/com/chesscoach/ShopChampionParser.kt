@@ -60,6 +60,46 @@ object ShopChampionParser {
         return Result(slots, complete, reason)
     }
 
+
+    /**
+     * Converts a geometrically stable five-label row into five diagnostic slots.
+     * This does NOT prove the row is the shop; callers must keep it diagnostic-only
+     * until the actual shop panel/slot borders have been independently confirmed.
+     */
+    fun parseStableCandidateRow(
+        row: ShopChampionDiagnostics.RowHypothesis,
+        minConfidence: Float = 0.85f,
+        maxGapVariation: Float = 0.65f,
+        maxVerticalSpread: Float = 0.04f
+    ): Result {
+        if (minConfidence !in 0f..1f || maxGapVariation < 0f ||
+            maxVerticalSpread <= 0f || row.candidates.size != 5) {
+            return Result(emptyList(), false, "候选行参数无效或不是恰好五个槽位")
+        }
+        val ordered = row.candidates.sortedBy { it.normalizedCenterX }
+        if (ordered.any { it.championId.isBlank() || it.cost !in 1..7 ||
+                it.confidence < minConfidence ||
+                it.normalizedCenterX !in 0f..1f || it.normalizedCenterY !in 0f..1f }) {
+            return Result(emptyList(), false, "候选行包含低置信度或无效弈子")
+        }
+        val gaps = (0 until 4).map { ordered[it + 1].normalizedCenterX - ordered[it].normalizedCenterX }
+        if (gaps.any { it <= 0.045f } ||
+            ordered.last().normalizedCenterX - ordered.first().normalizedCenterX < 0.42f) {
+            return Result(emptyList(), false, "五个候选槽位横向间距或覆盖范围异常")
+        }
+        val meanGap = gaps.average().toFloat()
+        val variance = gaps.map { (it - meanGap) * (it - meanGap) }.average().toFloat()
+        val cv = if (meanGap > 0f) kotlin.math.sqrt(variance) / meanGap else Float.POSITIVE_INFINITY
+        val verticalSpread = ordered.maxOf { it.normalizedCenterY } - ordered.minOf { it.normalizedCenterY }
+        if (cv > maxGapVariation || verticalSpread > maxVerticalSpread) {
+            return Result(emptyList(), false, "五格几何排列不稳定")
+        }
+        val slots = ordered.mapIndexed { index, candidate ->
+            ShopSlotObservation(index, candidate.championId, candidate.cost, candidate.confidence)
+        }
+        return Result(slots, true, "五个候选槽位均匹配；仅为稳定候选行，尚未确认商店")
+    }
+
     private fun normalize(value: String): String =
         value.lowercase().replace(Regex("[\\s\\p{Punct}，。！？、；：‘’“”【】（）《》·]+"), "")
 }
