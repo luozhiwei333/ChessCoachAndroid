@@ -398,14 +398,23 @@ class CaptureService : Service() {
                     val candidates = BoardUnitVision.detect(
                         sourceBitmap.width, sourceBitmap.height, pixels
                     )
-                    val preview = candidates.take(12).joinToString(";") { candidate ->
+                    // Connect geometry to portrait/item matching. The current
+                    // build deliberately supplies no unverified CN image templates.
+                    val analyzed = BoardVisionAnalyzer.analyze(
+                        sourceBitmap.width, sourceBitmap.height, pixels, candidates,
+                        championTemplates = emptyList(),
+                        equipmentTemplates = emptyList()
+                    )
+                    val preview = analyzed.take(12).joinToString(";") { unit ->
+                        val candidate = unit.geometry
                         "x=${"%.3f".format(candidate.left)},y=${"%.3f".format(candidate.top)}," +
                             "w=${"%.3f".format(candidate.right - candidate.left)}," +
                             "h=${"%.3f".format(candidate.bottom - candidate.top)}," +
                             "star=${candidate.starLevel ?: "?"},area=${candidate.area}," +
-                            "items=${candidate.equipmentBoxes.size},conf=${"%.2f".format(candidate.confidence)}"
+                            "portrait=${unit.champion.reason ?: "unknown"}," +
+                            "items=${unit.equipment.size},conf=${"%.2f".format(candidate.confidence)}"
                     }
-                    log("BOARD_CV_META size=${sourceBitmap.width}x${sourceBitmap.height} candidates=${candidates.size} ${preview}")
+                    log("BOARD_CV_META size=${sourceBitmap.width}x${sourceBitmap.height} candidates=${candidates.size} analyzed=${analyzed.size} ${preview}")
                 } catch (visionError: Exception) {
                     log("BOARD_CV_ERROR ${visionError.message}")
                 }
