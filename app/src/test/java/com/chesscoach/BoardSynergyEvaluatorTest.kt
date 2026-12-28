@@ -49,6 +49,23 @@ class BoardSynergyEvaluatorTest {
         assertFalse(result.meetsNineNonUniqueTraitThreshold)
     }
 
+    @Test fun duplicateCopiesOfOneChampionCountAsSeparateBoardUnits() {
+        val championCatalog = champions()
+        val first = championCatalog.entries[0]
+        val synthetic = TraitCatalog(
+            "19", "19.2d", "zh_CN", "test",
+            listOf(
+                TraitCatalogEntry("two", "双人羁绊", "职业羁绊", listOf(2), false, false,
+                    listOf(TraitMember(first.id, first.name, first.cost)), emptyList())
+            )
+        )
+        val result = BoardSynergyEvaluator.evaluate(
+            listOf(first.id, first.id), emptySet(), championCatalog, synthetic
+        )
+        assertEquals(2, result.activeTraits.single().count)
+        assertEquals(1, result.nonUniqueActiveCount)
+    }
+
     @Test fun nineNonUniqueActiveTraitsSatisfyTheCatalogPrerequisiteCounter() {
         val championCatalog = champions()
         val first = championCatalog.entries[0]
