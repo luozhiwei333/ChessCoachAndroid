@@ -378,6 +378,27 @@ class CaptureService : Service() {
         serviceScope.launch {
             var enlargedBitmap: Bitmap? = null
             try {
+                // First Android pipeline hook for the MIT JCC S18 board-unit CV port.
+                // Keep candidates diagnostic-only until real mobile frames validate the ROI.
+                try {
+                    val pixels = IntArray(sourceBitmap.width * sourceBitmap.height)
+                    sourceBitmap.getPixels(
+                        pixels, 0, sourceBitmap.width, 0, 0,
+                        sourceBitmap.width, sourceBitmap.height
+                    )
+                    val candidates = BoardUnitVision.detect(
+                        sourceBitmap.width, sourceBitmap.height, pixels
+                    )
+                    val preview = candidates.take(12).joinToString(";") { candidate ->
+                        "x=${"%.3f".format(candidate.left)},y=${"%.3f".format(candidate.top)}," +
+                            "star=${candidate.starLevel ?: "?"},area=${candidate.area}," +
+                            "conf=${"%.2f".format(candidate.confidence)}"
+                    }
+                    log("BOARD_CV_META size=${sourceBitmap.width}x${sourceBitmap.height} candidates=${candidates.size} ${preview}")
+                } catch (visionError: Exception) {
+                    log("BOARD_CV_ERROR ${visionError.message}")
+                }
+
                 val paddle = paddleOcrEngine
                 var selectedLines: List<OcrLine> = emptyList()
                 var selectedWidth = sourceBitmap.width
