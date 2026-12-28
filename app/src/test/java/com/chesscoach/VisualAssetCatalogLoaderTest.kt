@@ -21,8 +21,9 @@ class VisualAssetCatalogLoaderTest {
     @Test
     fun acceptsExplicitEmptyManifestWithoutInventingTemplates() {
         val source = json()
-        val assetsStart = source.indexOf("\\"assets\\":[")
-        val emptyJson = source.substring(0, assetsStart) + "\\"assets\\":[]\\n}"
+        val quote = 34.toChar()
+        val assetsStart = source.indexOf(quote + "assets" + quote + ":[")
+        val emptyJson = source.substring(0, assetsStart) + quote + "assets" + quote + ":[]\n}"
         val empty = VisualAssetCatalogLoader.parse(emptyJson)!!
         assertTrue(empty.entries.isEmpty())
         assertTrue(empty.entries(VisualAssetKind.CHAMPION_PORTRAIT).isEmpty())
