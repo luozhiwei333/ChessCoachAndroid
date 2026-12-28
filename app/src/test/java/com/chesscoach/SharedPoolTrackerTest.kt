@@ -58,4 +58,29 @@ class SharedPoolTrackerTest {
   assertEquals(setOf("A","LOCKED"),unlocked.predictions.map { it.championId }.toSet())
  }
 
+
+ @Test fun lowObservationQualityCannotProduceExactOdds() {
+  val r = SharedPoolTracker.predict(
+   profile,setOf("me"),
+   listOf(SharedPoolTracker.PlayerSight("me",1000,true,emptyList(),observationConfidence=.4f)),
+   SharedPoolTracker.ShopSight(1000,true,emptyList()),
+   SharedPoolTracker.CostOdds(mapOf(1 to 1f)),setOf("A"),1000
+  )
+  assertFalse(r.isComplete)
+  assertTrue(r.predictions.isEmpty())
+ }
+ @Test fun lockedUnitsDoNotDiluteAvailableTierPool() {
+  val p = SharedPoolTracker.PoolProfile(
+   "TEST_UNLOCK",mapOf(1 to 29),mapOf(1 to setOf("A","B","LOCKED")),setOf("LOCKED")
+  )
+  val r = SharedPoolTracker.predict(
+   p,setOf("me"),
+   listOf(SharedPoolTracker.PlayerSight("me",1000,true,emptyList())),
+   SharedPoolTracker.ShopSight(1000,true,emptyList()),
+   SharedPoolTracker.CostOdds(mapOf(1 to 1f)),setOf("A"),1000,
+   availableChampionIds=setOf("A","B")
+  )
+  assertEquals(58,r.predictions.single().remainingTierPool)
+ }
+
 }
