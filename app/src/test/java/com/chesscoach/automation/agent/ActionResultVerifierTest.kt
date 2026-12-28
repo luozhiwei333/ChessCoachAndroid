@@ -82,6 +82,45 @@ class ActionResultVerifierTest {
         )
     }
 
+    @Test fun xpPurchaseNeedsGoldAndExperienceOrLevelEvidence() {
+        val before = obs("f1", 10).copy(
+            experience = RecognizedValue(2, 0.99f, "test", "f1"),
+            level = RecognizedValue(5, 0.99f, "test", "f1")
+        )
+        val goldOnlyAfter = obs("f2", 8).copy(
+            experience = RecognizedValue(2, 0.99f, "test", "f2"),
+            level = RecognizedValue(5, 0.99f, "test", "f2")
+        )
+        val xpAfter = goldOnlyAfter.copy(experience = RecognizedValue(6, 0.99f, "test", "f2"))
+        val action = PlannedGameAction("xp-1", GameActionType.BUY_XP, rationale = "buy xp", basedOnFrameId = "f1")
+        val report = ActionExecutionReport("xp-1", ActionExecutionStatus.EXECUTED, "f1", "f2", "gesture accepted")
+        assertEquals(
+            VerificationStatus.INCONCLUSIVE,
+            ActionResultVerifier.verify(action, report, before, goldOnlyAfter).status
+        )
+        assertEquals(
+            VerificationStatus.CONFIRMED,
+            ActionResultVerifier.verify(action, report, before, xpAfter).status
+        )
+    }
+
+    @Test fun refreshCannotBeConfirmedFromUncertainShopNames() {
+        val before = obs("f1", 10)
+        val after = obs("f2", 10, listOf("x", "y", "z", "u", "v")).copy(
+            shop = obs("f2", 10, listOf("x", "y", "z", "u", "v")).shop.map { slot ->
+                if (slot.slot == 2) slot.copy(
+                    championId = RecognizedValue("z", 0.55f, "test", "f2")
+                ) else slot
+            }
+        )
+        val action = PlannedGameAction("refresh-1", GameActionType.REFRESH_SHOP, rationale = "refresh", basedOnFrameId = "f1")
+        val report = ActionExecutionReport("refresh-1", ActionExecutionStatus.EXECUTED, "f1", "f2", "gesture accepted")
+        assertEquals(
+            VerificationStatus.INCONCLUSIVE,
+            ActionResultVerifier.verify(action, report, before, after).status
+        )
+    }
+
     @Test fun providerMustBeS19MainlandChina() {
         try {
             CloudDecisionRequest("r1", productId = "tft_cn", gamePatch = "19.2d", frame = FrameDescriptor(1, 1, 0, 1, "f"), frameImage = CloudFramePayload("f", "image/jpeg", "AA==", 1, 1), screenState = GameScreenState.IN_GAME, recentMemory = emptyList(), observation = obs("f", 1), allowedActions = setOf(GameActionType.NO_OP))
