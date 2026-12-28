@@ -1,0 +1,19 @@
+# Board calibration verification
+
+`BoardCalibrationVerifier` is the verification boundary for a manually prepared JCC CN S19 layout draft.
+
+## Input contract
+
+- A draft `BoardLayoutCalibration` must have `verifiedOnDevice=false`.
+- At least three distinct frame samples are required by default.
+- Every sample must carry a nonblank frame ID, positive dimensions, the exact game build, and an aspect ratio within 0.025 of the draft.
+- Every sample must contain exactly one detected center for every configured board and bench anchor.
+- Each configured anchor must be matched within the draft's X/Y tolerances in every sample. Matching consumes detections, preventing one detection from satisfying multiple anchors.
+
+## Output contract
+
+Only a successful verification returns a copy with `verifiedOnDevice=true`. Failure returns no profile and a stable reason code. This verifier does not choose grid coordinates, infer game build identity, or prove that portrait templates are correct; those remain separate responsibilities.
+
+## Remaining integration
+
+The current CaptureService does not yet collect these samples or expose a calibration UI. The verifier is deliberately a pure, deterministic boundary so the future UI can gather selections without bypassing the runtime trust gate. No calibration is bundled or enabled by default.
