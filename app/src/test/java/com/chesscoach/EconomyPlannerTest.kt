@@ -1,0 +1,49 @@
+package com.chesscoach
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EconomyPlannerTest {
+    @Test
+    fun lowHealthPrioritizesStabilizationAndSuppressesSaving() {
+        val actions = EconomyPlanner.plan(EconomyPlanner.State("4-1", 6, 40, 28))
+        assertTrue(actions.any { it.type == EconomyPlanner.ActionType.STABILIZE })
+        assertTrue(actions.any { it.type == EconomyPlanner.ActionType.LEVEL })
+        assertFalse(actions.any { it.type == EconomyPlanner.ActionType.SAVE })
+    }
+
+    @Test
+    fun safeEconomyCalculatesInterestCap() {
+        val actions = EconomyPlanner.plan(EconomyPlanner.State("4-5", 8, 58, 70))
+        val save = actions.single { it.type == EconomyPlanner.ActionType.SAVE }
+        assertTrue(save.explanation.contains("+5"))
+    }
+
+    @Test
+    fun buyAndRollRequireReliableCompositionContext() {
+        val state = EconomyPlanner.State("4-1", 7, 50, 70)
+        val unknown = EconomyPlanner.plan(state)
+        assertFalse(unknown.any { it.type == EconomyPlanner.ActionType.BUY })
+        assertFalse(unknown.any { it.type == EconomyPlanner.ActionType.ROLL })
+        val context = EconomyPlanner.CompositionContext(
+            namedRatio = 1f, missingCore = listOf("核心甲"),
+            shopHits = listOf("核心甲", "补充乙"), coreUnits = setOf("核心甲")
+        )
+        val actions = EconomyPlanner.plan(state, context)
+        assertEquals(1, actions.count { it.type == EconomyPlanner.ActionType.BUY && it.target == "核心甲" })
+        assertTrue(actions.any { it.type == EconomyPlanner.ActionType.ROLL })
+    }
+
+    @Test
+    fun lowNamedRatioBlocksCompositionDependentActions() {
+        val context = EconomyPlanner.CompositionContext(
+            namedRatio = 0.2f, missingCore = listOf("核心甲"),
+            shopHits = listOf("核心甲"), coreUnits = setOf("核心甲")
+        )
+        val actions = EconomyPlanner.plan(EconomyPlanner.State("4-1", 7, 50, 70), context)
+        assertFalse(actions.any { it.type == EconomyPlanner.ActionType.BUY })
+        assertFalse(actions.any { it.type == EconomyPlanner.ActionType.ROLL })
+    }
+}
