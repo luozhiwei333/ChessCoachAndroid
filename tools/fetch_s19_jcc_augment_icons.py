@@ -238,6 +238,7 @@ def main() -> int:
     parser.add_argument("--stats-page-only", action="store_true", help="use the 19.2d stats page, not the season API")
     parser.add_argument("--allow-external-proof", action="store_true", help="allow the separately audited public page version when raw HTML omits it")
     parser.add_argument("--reconcile-api", action="store_true", help="enrich current stats rows only when matched to the season API by ID/name or name/icon")
+    parser.add_argument("--api-manifest", default="", help="reuse a previously fetched season API candidate manifest instead of making a second request")
     parser.add_argument("--limit", type=int, default=0, help="download only the first N entries for a smoke test")
     parser.add_argument("--no-retain", action="store_true", help="verify and hash images, then delete binary files")
     args = parser.parse_args()
@@ -269,10 +270,18 @@ def main() -> int:
             source_url = STATS_PAGE
     if args.stats_page_only and args.reconcile_api:
         try:
-            api_payload, _ = get_bytes(API)
-            api_root = json.loads(api_payload.decode("utf-8"))
-            api_data_keys = sorted(((api_root.get("data") or {}).keys()))
-            api_entries = parse_catalog(api_payload)
+            if args.api_manifest:
+                with open(args.api_manifest, "r", encoding="utf-8") as source:
+                    api_manifest = json.load(source)
+                api_entries = api_manifest.get("entries") or []
+                api_data_keys = api_manifest.get("apiDataKeys") or []
+                if not api_entries:
+                    raise ValueError("provided API manifest contains no entries")
+            else:
+                api_payload, _ = get_bytes(API)
+                api_root = json.loads(api_payload.decode("utf-8"))
+                api_data_keys = sorted(((api_root.get("data") or {}).keys()))
+                api_entries = parse_catalog(api_payload)
             entries = reconcile_stats_with_catalog(entries, api_entries)
         except Exception as exc:
             api_error = str(exc)
