@@ -87,14 +87,25 @@ class FetchS19JccAugmentIconsTest(unittest.TestCase):
 
     def test_rejects_cross_set_catalog_rows(self):
         payload = {"data": {"hex": [
-            {"id": "hex_1", "name": "错误赛季", "setId": 18,
+            {"id": "hex_1", "name": "错误赛季", "setId": 18, "version": "19.2d",
              "icon": "https://img.dataj.cc/hex_1.png"}
         ]}}
         with self.assertRaises(ValueError):
             MODULE.parse_catalog(json.dumps(payload).encode("utf-8"))
 
+    def test_rejects_old_or_missing_patch_identity(self):
+        for row in (
+            {"id": "old", "name": "旧版本", "setId": 19, "version": "19.1"},
+            {"id": "missing", "name": "无版本", "setId": 19},
+            {"id": "no_set", "name": "无赛季", "version": "19.2d"},
+        ):
+            payload = {"data": {"hex": [row]}}
+            with self.assertRaises(ValueError):
+                MODULE.parse_catalog(json.dumps(payload).encode("utf-8"))
+
     def test_rejects_duplicate_ids(self):
-        row = {"id": "same", "name": "符文", "icon": "https://img.dataj.cc/a.png"}
+        row = {"id": "same", "name": "符文", "setId": 19, "version": "19.2d",
+               "icon": "https://img.dataj.cc/a.png"}
         payload = {"data": {"hex": [row, row]}}
         with self.assertRaises(ValueError):
             MODULE.parse_catalog(json.dumps(payload).encode("utf-8"))
