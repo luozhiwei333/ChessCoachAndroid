@@ -1,0 +1,22 @@
+package com.chesscoach
+import org.junit.Assert.*
+import org.junit.Test
+class SharedPoolTrackerTest {
+ private val profile = SharedPoolTracker.PoolProfile("TEST", mapOf(1 to 29, 2 to 22), mapOf(1 to setOf("A", "B"), 2 to setOf("C")))
+ @Test fun countsStarsAndShopCopies() {
+  val r = SharedPoolTracker.predict(profile, setOf("me","opp"), listOf(SharedPoolTracker.PlayerSight("me",1000,true,listOf(SharedPoolTracker.SeenUnit("A",2,.99f))), SharedPoolTracker.PlayerSight("opp",1000,true,listOf(SharedPoolTracker.SeenUnit("A",1,.99f)))), SharedPoolTracker.ShopSight(1000,true,listOf(SharedPoolTracker.SeenUnit("A",1,.99f))), SharedPoolTracker.CostOdds(mapOf(1 to .5f,2 to .5f)), setOf("A"),1000)
+  val p=r.predictions.single(); assertEquals(5,p.observedCopies); assertEquals(24,p.remainingCopies); assertEquals(53,p.remainingTierPool); assertTrue(r.isComplete)
+ }
+ @Test fun missingOpponentSightBlocksPrediction() {
+  val r=SharedPoolTracker.predict(profile,setOf("me","opp"),listOf(SharedPoolTracker.PlayerSight("me",1000,true,emptyList())),SharedPoolTracker.ShopSight(1000,true,emptyList()),SharedPoolTracker.CostOdds(mapOf(1 to 1f)),setOf("A"),1000)
+  assertFalse(r.isComplete); assertEquals(listOf("opp"),r.unknownPlayers); assertTrue(r.predictions.isEmpty())
+ }
+ @Test fun observedCopiesLowerAppearanceProbability() {
+  fun odds(units:List<SharedPoolTracker.SeenUnit>)=SharedPoolTracker.predict(profile,setOf("me","opp"),listOf(SharedPoolTracker.PlayerSight("me",1000,true,emptyList()),SharedPoolTracker.PlayerSight("opp",1000,true,units)),SharedPoolTracker.ShopSight(1000,true,emptyList()),SharedPoolTracker.CostOdds(mapOf(1 to 1f)),setOf("A"),1000).predictions.single().chanceAtLeastOneInFiveSlots
+  assertTrue(odds(emptyList())>odds(listOf(SharedPoolTracker.SeenUnit("A",2,.99f))))
+ }
+ @Test fun unknownChampionIsNotAssignedInventedPoolData() {
+  val r=SharedPoolTracker.predict(profile,setOf("me"),listOf(SharedPoolTracker.PlayerSight("me",1000,true,emptyList())),SharedPoolTracker.ShopSight(1000,true,emptyList()),SharedPoolTracker.CostOdds(mapOf(1 to 1f)),setOf("unknown"),1000)
+  assertTrue(r.isComplete); assertTrue(r.predictions.isEmpty())
+ }
+}
