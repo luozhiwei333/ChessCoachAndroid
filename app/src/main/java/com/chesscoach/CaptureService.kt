@@ -400,6 +400,8 @@ class CaptureService : Service() {
                     )
                     val preview = candidates.take(12).joinToString(";") { candidate ->
                         "x=${"%.3f".format(candidate.left)},y=${"%.3f".format(candidate.top)}," +
+                            "w=${"%.3f".format(candidate.right - candidate.left)}," +
+                            "h=${"%.3f".format(candidate.bottom - candidate.top)}," +
                             "star=${candidate.starLevel ?: "?"},area=${candidate.area}," +
                             "conf=${"%.2f".format(candidate.confidence)}"
                     }
