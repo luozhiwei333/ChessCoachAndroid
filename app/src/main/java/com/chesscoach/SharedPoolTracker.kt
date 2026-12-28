@@ -10,8 +10,19 @@ package com.chesscoach
  * Missing scouting is never treated as an empty board.
  */
 object SharedPoolTracker {
-    data class PoolProfile(val seasonId: String, val copiesPerChampionByCost: Map<Int, Int>, val championIdsByCost: Map<Int, Set<String>>, val unlockableChampionIds: Set<String> = emptySet()) {
+    data class PoolProfile(
+        val seasonId: String,
+        val copiesPerChampionByCost: Map<Int, Int>,
+        val championIdsByCost: Map<Int, Set<String>>,
+        val unlockableChampionIds: Set<String> = emptySet(),
+        val productId: String,
+        val region: String,
+        val gamePatch: String
+    ) {
         init {
+            require(productId == GameDataIdentity.PRODUCT_JCC_CN) { "TFT pool profiles cannot be used for 金铲铲" }
+            require(region == GameDataIdentity.REGION_CN) { "Only CN pool profiles are accepted" }
+            require(gamePatch.isNotBlank())
             require(seasonId.isNotBlank())
             require(copiesPerChampionByCost.keys.all { it in 1..7 } && copiesPerChampionByCost.values.all { it > 0 })
             require(championIdsByCost.keys.all { it in 1..7 })
