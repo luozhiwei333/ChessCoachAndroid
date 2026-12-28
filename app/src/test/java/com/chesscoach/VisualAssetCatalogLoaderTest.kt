@@ -19,6 +19,16 @@ class VisualAssetCatalogLoaderTest {
     }
 
     @Test
+    fun acceptsExplicitEmptyManifestWithoutInventingTemplates() {
+        val empty = VisualAssetCatalogLoader.parse(json().replace(
+            Regex("\\"assets\\":\\[.*?\\]"),
+            "\\"assets\\":[]"
+        ))!!
+        assertTrue(empty.entries.isEmpty())
+        assertTrue(empty.entries(VisualAssetKind.CHAMPION_PORTRAIT).isEmpty())
+    }
+
+    @Test
     fun rejectsTftProductAndStalePatch() {
         assertNull(VisualAssetCatalogLoader.parse(json().replace("jcc_cn", "tft_cn")))
         assertNull(VisualAssetCatalogLoader.parse(json().replace("19.2d", "19.1")))
