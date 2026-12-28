@@ -55,6 +55,26 @@ object ShopChampionDiagnostics {
     }
 
     /**
+     * Candidate rows must overlap one of the broad upper/lower shop search bands.
+     * These are still only search bands, not a confirmed shop classification.
+     */
+    fun keepRowsInCandidateBands(
+        rows: List<RowHypothesis>,
+        upperStart: Float = 0.08f,
+        upperEnd: Float = 0.32f,
+        lowerStart: Float = 0.76f,
+        lowerEnd: Float = 0.99f
+    ): List<RowHypothesis> {
+        if (upperStart !in 0f..1f || upperEnd !in 0f..1f ||
+            lowerStart !in 0f..1f || lowerEnd !in 0f..1f ||
+            upperStart >= upperEnd || lowerStart >= lowerEnd) return emptyList()
+        return rows.filter { row ->
+            row.normalizedCenterY in upperStart..upperEnd ||
+                row.normalizedCenterY in lowerStart..lowerEnd
+        }
+    }
+
+    /**
      * Produces a weak geometric hypothesis for a five-card horizontal row.
      * This is not proof that the row is the shop: board labels and bench OCR
      * can also form rows. Repeated champion IDs are allowed because geometry
