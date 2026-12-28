@@ -15,7 +15,8 @@ data class VisualAssetEntry(
     val assetPath: String,
     val sha256: String,
     val sourceUrl: String,
-    val rightsNote: String
+    val rightsNote: String,
+    val redistributionAllowed: Boolean
 )
 
 data class VisualAssetCatalog(
@@ -66,10 +67,11 @@ object VisualAssetCatalogLoader {
             val hash = item.optString("sha256")
             val url = item.optString("sourceUrl")
             val rights = item.optString("rightsNote")
+            val redistributionAllowed = item.optBoolean("redistributionAllowed", false)
             if (id.isBlank() || name.isBlank() || kind == null ||
                 !path.startsWith("s19_visual/") || path.contains("..") ||
                 !HASH_REGEX.matches(hash) || url.isBlank() || rights.isBlank()
-            ) null else VisualAssetEntry(id, name, kind, path, hash, url, rights)
+            ) null else VisualAssetEntry(id, name, kind, path, hash, url, rights, redistributionAllowed)
         }
         if (entries.size != data.length() ||
             entries.map { it.id }.distinct().size != entries.size ||
@@ -87,7 +89,7 @@ object VisualAssetCatalogLoader {
         assets: AssetManager,
         catalog: VisualAssetCatalog
     ): List<EquipmentIconMatcher.Template> {
-        return catalog.entries(VisualAssetKind.EQUIPMENT).mapNotNull { entry ->
+        return catalog.entries(VisualAssetKind.EQUIPMENT).filter { it.redistributionAllowed }.mapNotNull { entry ->
             val pixels = verifiedBitmapPixels(assets, entry) ?: return@mapNotNull null
             EquipmentIconMatcher.createTemplate(
                 entry.id, entry.name,
@@ -100,7 +102,7 @@ object VisualAssetCatalogLoader {
         assets: AssetManager,
         catalog: VisualAssetCatalog
     ): List<AugmentIconMatcher.Template> {
-        return catalog.entries(VisualAssetKind.AUGMENT).mapNotNull { entry ->
+        return catalog.entries(VisualAssetKind.AUGMENT).filter { it.redistributionAllowed }.mapNotNull { entry ->
             val pixels = verifiedBitmapPixels(assets, entry) ?: return@mapNotNull null
             val mask = AugmentIconMatcher.referenceMask(
                 pixels.first, pixels.second, pixels.third,
