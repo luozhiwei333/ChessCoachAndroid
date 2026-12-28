@@ -1,0 +1,114 @@
+package com.chesscoach.automation.agent
+
+/**
+ * Provider-neutral cloud inference boundary. The Android client packages only the
+ * current frame plus a bounded match history; API credentials must live on the
+ * server side and must never be embedded in the APK.
+ */
+data class MatchMemoryEntry(
+    val stage: String?,
+    val gold: Int?,
+    val level: Int?,
+    val chosenAugments: List<String>,
+    val ownedChampionIds: List<String>,
+    val lastConfirmedActions: List<String>
+)
+
+data class CloudDecisionRequest(
+    val requestId: String,
+    val productId: String = "jcc_cn",
+    val region: String = "CN",
+    val setId: Int = 19,
+    val gamePatch: String,
+    val locale: String = "zh_CN",
+    val frame: FrameDescriptor,
+    val screenState: GameScreenState,
+    val recentMemory: List<MatchMemoryEntry>,
+    val observation: GameObservation,
+    val allowedActions: Set<GameActionType>
+) {
+    init {
+        require(requestId.isNotBlank())
+        require(productId == "jcc_cn" && region == "CN" && setId == 19 && locale == "zh_CN")
+        require(gamePatch.isNotBlank())
+        require(recentMemory.size <= 30)
+        require(frame.frameId == observation.frame.frameId)
+    }
+}
+
+data class CloudDecisionResponse(
+    val requestId: String,
+    val action: PlannedGameAction,
+    val strategicSummary: String,
+    val uncertainty: List<String>,
+    val requiresFreshObservation: Boolean
+)
+
+fun interface CloudDecisionProvider {
+    suspend fun decide(request: CloudDecisionRequest): CloudDecisionResponse
+}
+
+enum class ActionExecutionStatus { EXECUTED, REJECTED, FAILED, UNKNOWN }
+
+data class ActionExecutionReport(
+    val actionId: String,
+    val status: ActionExecutionStatus,
+    val beforeFrameId: String,
+    val afterFrameId: String?,
+    val evidence: String
+)
+
+enum class VerificationStatus { CONFIRMED, NOT_CONFIRMED, INCONCLUSIVE }
+
+data class ActionVerification(
+    val status: VerificationStatus,
+    val reason: String
+)
+
+/** Conservative verifier. An executor acknowledgement alone never proves a game action succeeded. */
+object ActionResultVerifier {
+    fun verify(
+        action: PlannedGameAction,
+        report: ActionExecutionReport,
+        before: GameObservation,
+        after: GameObservation?
+    ): ActionVerification {
+        if (report.actionId != action.actionId) return ActionVerification(VerificationStatus.INCONCLUSIVE, "action_id_mismatch")
+        if (report.status == ActionExecutionStatus.REJECTED || report.status == ActionExecutionStatus.FAILED) {
+            return ActionVerification(VerificationStatus.NOT_CONFIRMED, "executor_did_not_complete")
+        }
+        if (after == null || report.afterFrameId == null) return ActionVerification(VerificationStatus.INCONCLUSIVE, "missing_after_frame")
+        if (after.frame.frameId != report.afterFrameId || after.frame.frameId == before.frame.frameId) {
+            return ActionVerification(VerificationStatus.INCONCLUSIVE, "after_frame_not_fresh")
+        }
+        if (after.screenState != GameScreenState.IN_GAME) return ActionVerification(VerificationStatus.INCONCLUSIVE, "game_state_changed")
+        return when (action.type) {
+            GameActionType.BUY_SHOP_SLOT -> {
+                val oldGold = before.gold?.value
+                val newGold = after.gold?.value
+                if (oldGold == null || newGold == null) ActionVerification(VerificationStatus.INCONCLUSIVE, "gold_delta_unknown")
+                else if (newGold < oldGold) ActionVerification(VerificationStatus.CONFIRMED, "gold_decreased_after_purchase")
+                else ActionVerification(VerificationStatus.NOT_CONFIRMED, "purchase_not_reflected_in_gold")
+            }
+            GameActionType.BUY_XP -> {
+                val oldGold = before.gold?.value
+                val newGold = after.gold?.value
+                if (oldGold == null || newGold == null) ActionVerification(VerificationStatus.INCONCLUSIVE, "gold_delta_unknown")
+                else if (newGold < oldGold) ActionVerification(VerificationStatus.CONFIRMED, "gold_decreased_after_xp_purchase")
+                else ActionVerification(VerificationStatus.NOT_CONFIRMED, "xp_purchase_not_reflected")
+            }
+            GameActionType.REFRESH_SHOP -> {
+                if (before.shop.size != 5 || after.shop.size != 5) ActionVerification(VerificationStatus.INCONCLUSIVE, "shop_not_fully_observed")
+                else if (before.shop.map { it.championId?.value } != after.shop.map { it.championId?.value }) {
+                    ActionVerification(VerificationStatus.CONFIRMED, "shop_contents_changed")
+                } else ActionVerification(VerificationStatus.INCONCLUSIVE, "shop_change_not_observed")
+            }
+            GameActionType.CHOOSE_AUGMENT -> {
+                if (after.augmentChoices.isEmpty()) ActionVerification(VerificationStatus.CONFIRMED, "augment_choice_panel_closed")
+                else ActionVerification(VerificationStatus.INCONCLUSIVE, "augment_choice_panel_still_visible")
+            }
+            GameActionType.NO_OP -> ActionVerification(VerificationStatus.CONFIRMED, "no_op")
+            else -> ActionVerification(VerificationStatus.INCONCLUSIVE, "action_requires_visual_specific_verifier")
+        }
+    }
+}
