@@ -592,6 +592,16 @@ class CaptureService : Service() {
                         "conf=${"%.2f".format(Locale.US, candidate.confidence)} text=${candidate.text.take(50)}"
                 )
             }
+            val rowHypotheses = ShopChampionDiagnostics.findFiveCardRowHypotheses(candidates)
+            log("SHOP_ROW_HYPOTHESES count=${rowHypotheses.size} (diagnostic_only=true)")
+            rowHypotheses.take(3).forEachIndexed { index, row ->
+                log(
+                    "SHOP_ROW_HYPOTHESIS rank=${index + 1} band=${row.verticalBand} " +
+                        "y=${"%.3f".format(Locale.US, row.normalizedCenterY)} " +
+                        "gapCv=${"%.3f".format(Locale.US, row.spacingCoefficientOfVariation)} " +
+                        "units=${row.candidates.joinToString(",") { it.championId }}"
+                )
+            }
         }
         HudNumericDiagnostics.summarize(lines, imageWidth, imageHeight).forEach { candidate ->
             log("HUD_NUMERIC_CANDIDATE $candidate")
