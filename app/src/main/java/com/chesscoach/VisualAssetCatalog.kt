@@ -6,7 +6,7 @@ import android.graphics.BitmapFactory
 import java.security.MessageDigest
 import org.json.JSONObject
 
-enum class VisualAssetKind { EQUIPMENT, AUGMENT }
+enum class VisualAssetKind { EQUIPMENT, AUGMENT, CHAMPION_PORTRAIT }
 
 data class VisualAssetEntry(
     val id: String,
@@ -17,7 +17,9 @@ data class VisualAssetEntry(
     val sourceUrl: String,
     val rightsNote: String,
     val redistributionAllowed: Boolean,
-    val templateMode: String
+    val templateMode: String,
+    val championId: String? = null,
+    val starLevel: Int? = null
 )
 
 data class VisualAssetCatalog(
@@ -71,11 +73,21 @@ object VisualAssetCatalogLoader {
             val rights = item.optString("rightsNote")
             val redistributionAllowed = item.optBoolean("redistributionAllowed", false)
             val templateMode = item.optString("templateMode", "TRANSPARENT_ALPHA")
+            val championId = item.optString("championId").takeIf { it.isNotBlank() && it != "null" }
+            val starLevel = if (item.has("starLevel") && !item.isNull("starLevel"))
+                item.optInt("starLevel", -1) else null
             val validTemplateMode = templateMode in setOf("TRANSPARENT_ALPHA", "IN_GAME_GOLD")
+            val validChampionMetadata = if (kind == VisualAssetKind.CHAMPION_PORTRAIT)
+                championId != null && (starLevel == null || starLevel in 1..3)
+            else championId == null && starLevel == null
             if (id.isBlank() || name.isBlank() || kind == null || !validTemplateMode ||
+                !validChampionMetadata ||
                 !path.startsWith("s19_visual/") || path.contains("..") ||
                 !HASH_REGEX.matches(hash) || url.isBlank() || rights.isBlank()
-            ) null else VisualAssetEntry(id, name, kind, path, hash, url, rights, redistributionAllowed, templateMode)
+            ) null else VisualAssetEntry(
+                id, name, kind, path, hash, url, rights, redistributionAllowed,
+                templateMode, championId, starLevel
+            )
         }
         if (entries.size != data.length() ||
             entries.map { it.id }.distinct().size != entries.size ||
@@ -101,6 +113,37 @@ object VisualAssetCatalogLoader {
                 EquipmentIconMatcher.ImageData(pixels.first, pixels.second, pixels.third)
             )
         }
+    }
+
+    /**
+     * Loads only explicitly redistributable, hash-pinned portraits for the exact
+     * JCC CN S19 champion catalog. Missing or unlicensed templates remain absent.
+     */
+    fun loadChampionPortraitTemplates(
+        assets: AssetManager,
+        catalog: VisualAssetCatalog,
+        champions: ChampionCatalog
+    ): List<ChampionPortraitMatcher.Template> {
+        if (catalog.identity != GameDataIdentity(
+                GameDataIdentity.PRODUCT_JCC_CN, GameDataIdentity.REGION_CN,
+                "19", "19.2d", GameDataIdentity.LOCALE_ZH_CN, catalog.identity.source
+            ) || champions.productId != GameDataIdentity.PRODUCT_JCC_CN ||
+            champions.region != GameDataIdentity.REGION_CN ||
+            champions.setId != "19" || champions.gamePatch != "19.2d" ||
+            champions.locale != GameDataIdentity.LOCALE_ZH_CN
+        ) return emptyList()
+        val byId = champions.entries.associateBy { it.id }
+        return catalog.entries(VisualAssetKind.CHAMPION_PORTRAIT)
+            .filter { it.redistributionAllowed }
+            .mapNotNull { entry ->
+                val champion = byId[entry.championId] ?: return@mapNotNull null
+                val pixels = verifiedBitmapPixels(assets, entry) ?: return@mapNotNull null
+                ChampionPortraitMatcher.createTemplate(
+                    champion.id, champion.name,
+                    ChampionPortraitMatcher.ImageData(pixels.first, pixels.second, pixels.third),
+                    entry.starLevel
+                )
+            }
     }
 
     fun loadAugmentTemplates(
