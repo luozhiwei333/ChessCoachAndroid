@@ -26,7 +26,7 @@ object EquipmentIconMatcher {
         val cellsNormalized: FloatArray
     )
 
-    data class Template internal constructor(
+    class Template internal constructor(
         val id: String,
         val name: String,
         internal val features: Features
