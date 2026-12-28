@@ -89,6 +89,7 @@ def parse_catalog(payload: bytes) -> list[dict]:
             "sourceVersion": str(row.get("version") or ""),
             "sourceUrl": icon_url,
             "templateMode": "TRANSPARENT_ALPHA",
+            "patchProofMethod": patch_proof_method,
         })
     if not result:
         raise ValueError("API response contained no valid augment entries")
@@ -141,13 +142,15 @@ def parse_stats_page(html: str) -> list[dict]:
     raise ValueError("DataJ initialRows array is incomplete")
 
 
-def entries_from_stats_page(html: str, identity_html: str = "") -> list[dict]:
+def entries_from_stats_page(html: str, identity_html: str = "", allow_external_proof: bool = False) -> list[dict]:
     # The stats page is only accepted while it explicitly identifies the current
     # CN season/patch. Do not silently use a later or older season's icon rows.
     identity_text = html + extract_flight_payload(html)
     identity_text += identity_html + extract_flight_payload(identity_html)
-    if "S19" not in identity_text or "19.2d" not in identity_text:
-        raise ValueError("DataJ homepage and /hex page do not explicitly identify S19 19.2d")
+    has_page_identity = "S19" in identity_text and "19.2d" in identity_text
+    if not has_page_identity and not allow_external_proof:
+        raise ValueError("DataJ homepage and /hex page do not expose S19 19.2d in raw/Flight HTML")
+    patch_proof_method = "raw_html_or_flight" if has_page_identity else "external_web_audit"
     rows = parse_stats_page(html)
     entries = []
     seen = set()
@@ -176,7 +179,8 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=OUT)
     parser.add_argument("--no-images", action="store_true")
-    parser.add_argument("--stats-page-only", action="store_true", help="use the explicitly versioned 19.2d stats page, not the season API")
+    parser.add_argument("--stats-page-only", action="store_true", help="use the 19.2d stats page, not the season API")
+    parser.add_argument("--allow-external-proof", action="store_true", help="allow the separately audited public page version when raw HTML omits it")
     parser.add_argument("--limit", type=int, default=0, help="download only the first N entries for a smoke test")
     parser.add_argument("--no-retain", action="store_true", help="verify and hash images, then delete binary files")
     args = parser.parse_args()
@@ -188,7 +192,7 @@ def main() -> int:
         home, _ = get_bytes(HOME_PAGE)
         page, _ = get_bytes(STATS_PAGE)
         entries = entries_from_stats_page(
-            page.decode("utf-8", "replace"), home.decode("utf-8", "replace")
+            page.decode("utf-8", "replace"), home.decode("utf-8", "replace"), args.allow_external_proof
         )
         source_url = STATS_PAGE
     else:
@@ -201,7 +205,7 @@ def main() -> int:
             home, _ = get_bytes(HOME_PAGE)
             page, _ = get_bytes(STATS_PAGE)
             entries = entries_from_stats_page(
-                page.decode("utf-8", "replace"), home.decode("utf-8", "replace")
+                page.decode("utf-8", "replace"), home.decode("utf-8", "replace"), args.allow_external_proof
             )
             source_url = STATS_PAGE
     source_catalog_count = len(entries)
@@ -260,6 +264,7 @@ def main() -> int:
         "apiError": api_error,
         "apiDataKeys": api_data_keys,
         "sourceStatus": "third_party_unverified_candidate",
+        "patchProofMethod": (entries[0].get("patchProofMethod") if source_url == STATS_PAGE and entries else "api_set_id_and_row_version_only"),
         "redistributionAllowed": False,
         "binaryRetention": not args.no_retain,
         "catalogCount": len(entries),
