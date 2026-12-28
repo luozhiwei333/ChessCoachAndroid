@@ -12,8 +12,8 @@ data class ActiveTraitState(
 data class BoardSynergyResult(
     val activeTraits: List<ActiveTraitState>,
     val nonUniqueActiveCount: Int,
-    val missingToSmeechUnlock: Int,
-    val smeechReady: Boolean
+    val missingNonUniqueTraitsToThreshold: Int,
+    val meetsNineNonUniqueTraitThreshold: Boolean
 )
 
 /** Deterministic S19 trait counter. It does not infer board identities or claim game unlock state. */
