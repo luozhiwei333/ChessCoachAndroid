@@ -47,6 +47,34 @@ class ChampionPortraitMatcherTest {
         assertFalse(ChampionPortraitMatcher.match(source, emptyList()).reliable)
     }
 
+
+    private fun smoothImage(seed: Int, shiftX: Int = 0): ChampionPortraitMatcher.ImageData {
+        val w = 96
+        val h = 96
+        val pixels = IntArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            val sx = x - shiftX
+            val r = (120 + 70 * kotlin.math.sin((sx + seed * 4) / 9.0) +
+                45 * kotlin.math.cos((y + seed * 3) / 13.0) +
+                15 * kotlin.math.sin((sx + y) / 17.0)).toInt().coerceIn(0, 255)
+            val g = (120 + 65 * kotlin.math.cos((sx + seed * 2) / 11.0) +
+                40 * kotlin.math.sin((y + seed) / 8.0)).toInt().coerceIn(0, 255)
+            val b = (100 + 75 * kotlin.math.sin((sx - y + seed * 5) / 14.0))
+                .toInt().coerceIn(0, 255)
+            pixels[y * w + x] = (0xff shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        return ChampionPortraitMatcher.ImageData(w, h, pixels)
+    }
+
+    @Test fun toleratesSmallHorizontalCaptureJitterWithTheLanczosGaussianDescriptor() {
+        val reference = smoothImage(seed = 2)
+        val shifted = smoothImage(seed = 2, shiftX = -3)
+        val template = ChampionPortraitMatcher.createTemplate("unit_a", "弈子甲", reference, 1)!!
+        val result = ChampionPortraitMatcher.match(shifted, listOf(template), expectedStarLevel = 1)
+        assertTrue(result.best!!.score >= ChampionPortraitMatcher.DEFAULT_MIN_SCORE)
+        assertTrue(result.reliable)
+    }
+
     @Test fun rejectsUniformImage() {
         val uniform = ChampionPortraitMatcher.ImageData(16, 16, IntArray(256) { 0xff777777.toInt() })
         assertEquals(null, ChampionPortraitMatcher.createTemplate("x", "未知", uniform))

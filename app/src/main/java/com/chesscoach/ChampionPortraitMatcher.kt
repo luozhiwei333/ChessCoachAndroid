@@ -56,36 +56,128 @@ object ChampionPortraitMatcher {
         return Result(ranked, reliable, reason)
     }
 
+    /**
+     * Reproduces the upstream descriptor order: grayscale -> Lanczos 16x16
+     * resize -> Gaussian blur (sigma 1.4) -> zero-mean/unit-variance vector.
+     * The 0.94 cutoff is an upstream starting point, not a JCC CN calibration.
+     */
     private fun describe(image: ImageData): Descriptor? {
-        val n = 16
-        val raw = FloatArray(n * n)
-        for (y in 0 until n) for (x in 0 until n) {
-            val sx = ((x + 0.5f) * image.width / n).toInt().coerceIn(0, image.width - 1)
-            val sy = ((y + 0.5f) * image.height / n).toInt().coerceIn(0, image.height - 1)
-            val p = image.argb[sy * image.width + sx]
-            val a = ((p ushr 24) and 255) / 255f
-            val r = ((p ushr 16) and 255) * a
-            val g = ((p ushr 8) and 255) * a
-            val b = (p and 255) * a
-            raw[y * n + x] = 0.299f * r + 0.587f * g + 0.114f * b
+        val gray = FloatArray(image.width * image.height)
+        for (i in gray.indices) {
+            val p = image.argb[i]
+            val alpha = ((p ushr 24) and 255) / 255f
+            val r = ((p ushr 16) and 255) * alpha
+            val g = ((p ushr 8) and 255) * alpha
+            val b = (p and 255) * alpha
+            gray[i] = 0.299f * r + 0.587f * g + 0.114f * b
         }
-        val blur = FloatArray(raw.size)
-        for (y in 0 until n) for (x in 0 until n) {
+        val resized = resizeLanczos(gray, image.width, image.height, 16, 16)
+        val blurred = gaussianBlur(resized, 16, 16, sigma = 1.4f)
+        val mean = blurred.average().toFloat()
+        var variance = 0f
+        for (value in blurred) {
+            val delta = value - mean
+            variance += delta * delta
+        }
+        val std = kotlin.math.sqrt(variance / blurred.size)
+        if (std < 1e-5f) return null
+        for (i in blurred.indices) blurred[i] = (blurred[i] - mean) / std
+        return Descriptor(blurred)
+    }
+
+    /** Separable Lanczos-3 resampling, including anti-alias widening on downscale. */
+    private fun resizeLanczos(
+        source: FloatArray, sourceWidth: Int, sourceHeight: Int,
+        targetWidth: Int, targetHeight: Int
+    ): FloatArray {
+        val scaleX = sourceWidth.toFloat() / targetWidth
+        val filterScaleX = maxOf(1f, scaleX)
+        val temp = FloatArray(sourceHeight * targetWidth)
+        for (y in 0 until sourceHeight) for (x in 0 until targetWidth) {
+            val center = (x + 0.5f) * scaleX - 0.5f
+            val support = 3f * filterScaleX
+            val first = kotlin.math.floor(center - support).toInt()
+            val last = kotlin.math.ceil(center + support).toInt()
             var sum = 0f
-            var count = 0
-            for (dy in -1..1) for (dx in -1..1) {
-                sum += raw[(y + dy).coerceIn(0, n - 1) * n + (x + dx).coerceIn(0, n - 1)]
-                count++
+            var weightSum = 0f
+            for (sx in first..last) {
+                val distance = (center - sx) / filterScaleX
+                val weight = lanczos(distance)
+                if (weight == 0f) continue
+                val clampedX = sx.coerceIn(0, sourceWidth - 1)
+                sum += source[y * sourceWidth + clampedX] * weight
+                weightSum += weight
             }
-            blur[y * n + x] = sum / count
+            temp[y * targetWidth + x] = if (kotlin.math.abs(weightSum) < 1e-6f) 0f else sum / weightSum
         }
-        val mean = blur.average().toFloat()
-        var norm2 = 0f
-        for (i in blur.indices) { blur[i] -= mean; norm2 += blur[i] * blur[i] }
-        val norm = sqrt(norm2)
-        if (norm < 1e-5f) return null
-        for (i in blur.indices) blur[i] /= norm
-        return Descriptor(blur)
+
+        val scaleY = sourceHeight.toFloat() / targetHeight
+        val filterScaleY = maxOf(1f, scaleY)
+        val output = FloatArray(targetWidth * targetHeight)
+        for (y in 0 until targetHeight) {
+            val center = (y + 0.5f) * scaleY - 0.5f
+            val support = 3f * filterScaleY
+            val first = kotlin.math.floor(center - support).toInt()
+            val last = kotlin.math.ceil(center + support).toInt()
+            for (x in 0 until targetWidth) {
+                var sum = 0f
+                var weightSum = 0f
+                for (sy in first..last) {
+                    val distance = (center - sy) / filterScaleY
+                    val weight = lanczos(distance)
+                    if (weight == 0f) continue
+                    val clampedY = sy.coerceIn(0, sourceHeight - 1)
+                    sum += temp[clampedY * targetWidth + x] * weight
+                    weightSum += weight
+                }
+                output[y * targetWidth + x] =
+                    if (kotlin.math.abs(weightSum) < 1e-6f) 0f else sum / weightSum
+            }
+        }
+        return output
+    }
+
+    private fun lanczos(value: Float): Float {
+        val x = kotlin.math.abs(value)
+        if (x < 1e-6f) return 1f
+        if (x >= 3f) return 0f
+        val pix = Math.PI.toFloat() * x
+        val a = kotlin.math.sin(pix) / pix
+        val b = kotlin.math.sin(pix / 3f) / (pix / 3f)
+        return a * b
+    }
+
+    private fun gaussianBlur(
+        source: FloatArray, width: Int, height: Int, sigma: Float
+    ): FloatArray {
+        val radius = kotlin.math.ceil(3f * sigma).toInt()
+        val kernel = FloatArray(radius * 2 + 1)
+        var total = 0f
+        for (i in -radius..radius) {
+            val weight = kotlin.math.exp(-(i * i) / (2f * sigma * sigma))
+            kernel[i + radius] = weight
+            total += weight
+        }
+        for (i in kernel.indices) kernel[i] /= total
+        val horizontal = FloatArray(source.size)
+        for (y in 0 until height) for (x in 0 until width) {
+            var value = 0f
+            for (k in -radius..radius) {
+                val sx = (x + k).coerceIn(0, width - 1)
+                value += source[y * width + sx] * kernel[k + radius]
+            }
+            horizontal[y * width + x] = value
+        }
+        val output = FloatArray(source.size)
+        for (y in 0 until height) for (x in 0 until width) {
+            var value = 0f
+            for (k in -radius..radius) {
+                val sy = (y + k).coerceIn(0, height - 1)
+                value += horizontal[sy * width + x] * kernel[k + radius]
+            }
+            output[y * width + x] = value
+        }
+        return output
     }
 
     private fun cosine(a: Descriptor, b: Descriptor): Float {
