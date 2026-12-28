@@ -53,13 +53,10 @@ class BoardLayoutCalibrationCodecTest {
         assertFalse(decoded.verifiedOnDevice)
     }
 
-    @Test fun runtimeCalibrationGateRejectsOutOfRangeAnchorCoordinates() {
+    @Test fun runtimeCalibrationGateRejectsDuplicateAnchorCoordinates() {
+        val first = profile().boardAnchors.first()
         val invalid = profile().copy(
-            boardAnchors = listOf(
-                BoardLayoutCalibration.BoardAnchor(
-                    NormalizedPoint(1.2f, 0.4f), NormalizedPoint(0.25f, 0.61f)
-                )
-            )
+            boardAnchors = listOf(first, first.copy(boardPosition = NormalizedPoint(0.50f, 0.61f)))
         )
         assertFalse(invalid.isValidFor(1280, 576, "jcc-cn-s19-build-001"))
     }
