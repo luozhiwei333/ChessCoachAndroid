@@ -46,6 +46,40 @@ class BoardUnitVisionTest {
         assertTrue(BoardUnitVision.detect(width, height, pixels).isEmpty())
     }
 
+    @Test
+    fun portsSilverAndGoldStarMarkerClassificationOnlyOnCalibratedPcLayout() {
+        val width = 1920
+        val height = 1080
+        val silver = frameWithBar(width, height, 700, 500, 85, 6)
+        // Silver-blue marker pixels: hue ~200°, low saturation, high value.
+        for (y in 496 until 505) for (x in 665 until 674) {
+            silver[y * width + x] = 0xffa3becb.toInt()
+        }
+        val silverResult = BoardUnitVision.detect(width, height, silver).single()
+        assertEquals(2, silverResult.starLevel)
+
+        val gold = frameWithBar(width, height, 700, 500, 85, 6)
+        // Gold marker pixels: hue ~35°, high saturation and value.
+        for (y in 496 until 505) for (x in 665 until 674) {
+            gold[y * width + x] = 0xffe68f39.toInt()
+        }
+        val goldResult = BoardUnitVision.detect(width, height, gold).single()
+        assertEquals(3, goldResult.starLevel)
+    }
+
+    @Test
+    fun neverAppliesPcStarMarkerClassifierToWideMobileLayout() {
+        val width = 1280
+        val height = 576
+        val pixels = frameWithBar(width, height, 420, 210, 70, 5)
+        for (y in 206 until 215) for (x in 392 until 401) {
+            pixels[y * width + x] = 0xffa3becb.toInt()
+        }
+        val found = BoardUnitVision.detect(width, height, pixels).single()
+        assertEquals(null, found.starLevel)
+        assertEquals(BoardUnitVision.Area.UNKNOWN, found.area)
+    }
+
     private fun frameWithBar(
         width: Int, height: Int, x: Int, y: Int, barWidth: Int, barHeight: Int
     ): IntArray {
