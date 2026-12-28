@@ -26,7 +26,7 @@ class VisualAssetCatalogLoaderTest {
 
     @Test
     fun rejectsMissingProvenanceAndUnsafePaths() {
-        assertNull(VisualAssetCatalogLoader.parse(json().replace("\"rightsNote\":\"redistribution permission pending\"", "\"rightsNote\":\"\"")))
+        assertNull(VisualAssetCatalogLoader.parse(json().replace("\"rightsNote\":\"authorized test fixture\"", "\"rightsNote\":\"\"")))
         assertNull(VisualAssetCatalogLoader.parse(json().replace("s19_visual/item.png", "s19_visual/../item.png")))
     }
 
@@ -49,7 +49,7 @@ class VisualAssetCatalogLoaderTest {
           "source":"official client asset extraction; pending item-by-item validation",
           "assets":[
             {"id":"item_test","name":"测试装备","kind":"EQUIPMENT","assetPath":"s19_visual/item.png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","sourceUrl":"https://jcc.qq.com/asset","rightsNote":"authorized test fixture","redistributionAllowed":true},
-            {"id":"augment_test","name":"测试符文","kind":"AUGMENT","assetPath":"s19_visual/augment.png","sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","sourceUrl":"https://jcc.qq.com/asset","rightsNote":"authorized test fixture","redistributionAllowed":true}
+            {"id":"augment_test","name":"测试符文","kind":"AUGMENT","assetPath":"s19_visual/augment.png","sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","sourceUrl":"https://jcc.qq.com/asset","rightsNote":"authorized test fixture","redistributionAllowed":false}
           ]
         }
     """.trimIndent()
