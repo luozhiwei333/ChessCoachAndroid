@@ -31,6 +31,15 @@ class FetchS19JccAugmentIconsTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 MODULE.parse_catalog(json.dumps(payload).encode("utf-8"))
 
+
+    def test_rejects_cross_set_catalog_rows(self):
+        payload = {"data": {"hex": [
+            {"id": "hex_1", "name": "错误赛季", "setId": 18,
+             "icon": "https://img.dataj.cc/hex_1.png"}
+        ]}}
+        with self.assertRaises(ValueError):
+            MODULE.parse_catalog(json.dumps(payload).encode("utf-8"))
+
     def test_rejects_duplicate_ids(self):
         row = {"id": "same", "name": "符文", "icon": "https://img.dataj.cc/a.png"}
         payload = {"data": {"hex": [row, row]}}
