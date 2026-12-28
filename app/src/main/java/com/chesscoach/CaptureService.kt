@@ -424,7 +424,8 @@ class CaptureService : Service() {
         state.stage?.let { detected.add("阶段 $it") }
         state.gold?.let { detected.add("金币 $it") }
         state.hp?.let { detected.add("血量 $it") }
-        state.level?.let { detected.add("等级 $it") }\n        state.experience?.let { detected.add("经验 $it") }
+        state.level?.let { detected.add("等级 $it") }
+        state.experience?.let { detected.add("经验 $it") }
         val missing = mutableListOf<String>()
         if (state.stage == null) missing.add("阶段")
         if (state.gold == null) missing.add("金币")
