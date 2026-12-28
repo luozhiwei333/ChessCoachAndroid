@@ -19,11 +19,12 @@ from fetch_s19_jcc_augment_icons import get_bytes, parse_stats_page, extract_fli
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = "https://www.dataj.cc/equip"
+HOME_PAGE = "https://www.dataj.cc/"
 OUT = os.path.join(ROOT, "data", "s19_visual_staging", "equipment")
 
 
-def parse_equipment_page(html: str) -> list[dict]:
-    identity_text = html + extract_flight_payload(html)
+def parse_equipment_page(html: str, identity_html: str = "") -> list[dict]:
+    identity_text = html + extract_flight_payload(html) + identity_html + extract_flight_payload(identity_html)
     if "S19" not in identity_text or "19.2d" not in identity_text:
         raise ValueError("DataJ /equip page does not explicitly identify S19 19.2d")
     rows = parse_stats_page(html)
@@ -69,8 +70,11 @@ def main() -> int:
     parser.add_argument("--out", default=OUT)
     args = parser.parse_args()
 
+    home, _ = get_bytes(HOME_PAGE)
     html, _ = get_bytes(PAGE)
-    entries = parse_equipment_page(html.decode("utf-8", "replace"))
+    entries = parse_equipment_page(
+        html.decode("utf-8", "replace"), home.decode("utf-8", "replace")
+    )
     source_count = len(entries)
     if args.limit > 0:
         entries = entries[:args.limit]
@@ -109,6 +113,7 @@ def main() -> int:
         "gamePatch": "19.2d",
         "locale": "zh_CN",
         "source": PAGE,
+        "sourceVersionProof": HOME_PAGE,
         "sourceStatus": "third_party_unverified_candidate",
         "redistributionAllowed": False,
         "binaryRetention": not args.no_retain,
