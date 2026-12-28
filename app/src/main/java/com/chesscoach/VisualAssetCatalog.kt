@@ -42,7 +42,8 @@ object VisualAssetCatalogLoader {
         null
     }
 
-    internal fun parse(json: String): VisualAssetCatalog? = try {
+    internal fun parse(json: String): VisualAssetCatalog? {
+        return try {
         val root = JSONObject(json)
         if (root.optInt("schemaVersion", -1) != 1) return null
         val product = root.optString("productId")
@@ -81,8 +82,9 @@ object VisualAssetCatalogLoader {
             GameDataIdentity(product, region, setId, patch, locale, source),
             entries
         )
-    } catch (_: Exception) {
-        null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun loadEquipmentTemplates(
@@ -115,17 +117,22 @@ object VisualAssetCatalogLoader {
     private fun verifiedBitmapPixels(
         assets: AssetManager,
         entry: VisualAssetEntry
-    ): Triple<Int, Int, IntArray>? = try {
+    ): Triple<Int, Int, IntArray>? {
+        return try {
         val bytes = assets.open(entry.assetPath).use { it.readBytes() }
         if (sha256(bytes) != entry.sha256) return null
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
         val safe = if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap
-            else bitmap.copy(Bitmap.Config.ARGB_8888, false)
+            else bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return null
         val pixels = IntArray(safe.width * safe.height)
         safe.getPixels(pixels, 0, safe.width, 0, 0, safe.width, safe.height)
-        Triple(safe.width, safe.height, pixels)
-    } catch (_: Exception) {
-        null
+        val result = Triple(safe.width, safe.height, pixels)
+        if (safe !== bitmap) safe.recycle()
+        bitmap.recycle()
+        result
+        } catch (_: Exception) {
+            null
+        }
     }
 
     internal fun sha256(bytes: ByteArray): String =
