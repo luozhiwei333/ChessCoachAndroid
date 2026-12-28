@@ -320,7 +320,7 @@ class CaptureService : Service() {
                         if (shouldRunOcr && ocrBusy.compareAndSet(false, true)) {
                             lastOcrTime = now
                             if (changed) log("画面关键区域发生变化，触发识别 regions=${changedRegions.joinToString(",")}")
-                            processImage(image)
+                            processImage(image, changedRegions.toSet())
                         } else {
                             image.close()
                         }
@@ -370,7 +370,7 @@ class CaptureService : Service() {
         manager.registerDisplayListener(listener, captureHandler)
     }
 
-    private fun processImage(image: Image) {
+    private fun processImage(image: Image, frameChangedRegions: Set<String>) {
         val sourceBitmap = try {
             imageToSmallBitmap(image)
         } catch (e: Exception) {
@@ -626,13 +626,12 @@ class CaptureService : Service() {
             val stableRow = shopRowStabilityTracker.observe(rowHypotheses, SystemClock.elapsedRealtime())
             if (stableRow != null) {
                 val expectedRegion = shopCandidateRegionForBand(stableRow.row.verticalBand)
-                val changedRegions = frameChangeMonitor.changedRegionNames()
-                val bandVisualChange = expectedRegion != null && expectedRegion in changedRegions
+                val bandVisualChange = shopBandHasVisualChange(stableRow.row.verticalBand, frameChangedRegions)
                 log(
                     "SHOP_ROW_STABLE_CANDIDATE support=${stableRow.supportingFrames}/${stableRow.windowSize} " +
                         "band=${stableRow.row.verticalBand} y=${"%.3f".format(Locale.US, stableRow.row.normalizedCenterY)} " +
                         "changedSlots=${stableRow.changedSlotIndices.map { it + 1 }} " +
-                        "sameBandVisualChange=$bandVisualChange region=${expectedRegion ?: "none"} " +
+                        "sameBandVisualChange=$bandVisualChange region=${expectedRegion ?: "none"} frameRegions=${frameChangedRegions.joinToString(",")} " +
                         "(dynamic_text_and_region_evidence_only=true; shop_not_confirmed=true)"
                 )
                 val rowParse = ShopChampionParser.parseStableCandidateRow(stableRow.row)

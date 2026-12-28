@@ -39,6 +39,12 @@ internal fun shopCandidateRegionForBand(band: String): String? = when (band) {
     else -> null
 }
 
+
+internal fun shopBandHasVisualChange(band: String, changedRegions: Set<String>): Boolean {
+    val expected = shopCandidateRegionForBand(band) ?: return false
+    return expected in changedRegions
+}
+
 class FrameChangeMonitor {
     private val previous = mutableMapOf<String, Long>()
     private var lastChangedRegions: Set<String> = emptySet()

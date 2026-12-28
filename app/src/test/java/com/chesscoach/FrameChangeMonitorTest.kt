@@ -5,6 +5,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FrameChangeMonitorTest {
+
+    @Test fun sameFrameRegionSnapshotIsUsedForShopBandEvidence() {
+        val upper = setOf("shop_upper_candidate")
+        val lower = setOf("shop_lower_candidate")
+        assertTrue(shopBandHasVisualChange("top", upper))
+        assertFalse(shopBandHasVisualChange("bottom", upper))
+        assertTrue(shopBandHasVisualChange("bottom", lower))
+        assertFalse(shopBandHasVisualChange("middle", upper))
+        // A later frame's changed regions are a separate immutable snapshot.
+        val laterFrame = setOf("center_popup")
+        assertFalse(shopBandHasVisualChange("top", laterFrame))
+    }
+
     @Test fun mapsCandidateRowsToTheirCorrespondingVisualBands() {
         assertEquals("shop_upper_candidate", shopCandidateRegionForBand("top"))
         assertEquals("shop_lower_candidate", shopCandidateRegionForBand("bottom"))
