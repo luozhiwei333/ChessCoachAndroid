@@ -152,7 +152,7 @@ object EquipmentIconMatcher {
         for (i in a.hsvHistogram.indices) histogram += sqrt(a.hsvHistogram[i] * b.hsvHistogram[i])
         var cells = 0f
         for (i in a.cellsNormalized.indices) cells += a.cellsNormalized[i] * b.cellsNormalized[i]
-        cells = ((cells / a.cellsNormalized.size) + 1f) / 2f
+        cells = (cells + 1f) / 2f
         return (0.42f * ncc + 0.30f * histogram + 0.28f * cells).coerceIn(0f, 1f)
     }
 
