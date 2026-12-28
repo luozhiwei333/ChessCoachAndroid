@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_label">金铲铲 AI 教练操作辅助</string>
+    <string name="accessibility_service_description">仅在金铲铲之战前台运行且用户主动开启自动操作时，执行 AI 已验证的点击和拖动指令。不会读取其他应用的界面内容。</string>
+</resources>
