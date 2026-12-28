@@ -14,6 +14,7 @@ import os
 import re
 import sys
 import time
+from urllib.parse import urlparse
 
 from fetch_s19_jcc_augment_icons import get_bytes, parse_stats_page, extract_flight_payload, image_extension
 
@@ -113,6 +114,11 @@ def main() -> int:
             entry["stagedPath"] = None
         time.sleep(0.08)
 
+    host_counts = {}
+    for entry in entries:
+        host = urlparse(entry.get("sourceUrl") or "").hostname or "(missing)"
+        host_counts[host] = host_counts.get(host, 0) + 1
+
     manifest = {
         "schemaVersion": 1,
         "productId": "jcc_cn",
@@ -127,6 +133,7 @@ def main() -> int:
         "redistributionAllowed": False,
         "binaryRetention": not args.no_retain,
         "sourceCatalogCount": source_count,
+        "sourceHostCounts": host_counts,
         "catalogCount": len(entries),
         "sampleLimit": args.limit if args.limit > 0 else None,
         "downloadedCount": downloaded,
@@ -139,6 +146,7 @@ def main() -> int:
         json.dump(manifest, output, ensure_ascii=False, indent=2)
     print(json.dumps({
         "sourceCatalog": source_count,
+        "sourceHosts": host_counts,
         "sampled": len(entries),
         "downloaded": downloaded,
         "failed": len(failures),
