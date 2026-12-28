@@ -19,7 +19,7 @@ class BoardSynergyEvaluatorTest {
         val target = traitCatalog.entries.first { !it.unique && it.breakpoints.first() == 2 && it.members.size >= 2 }
         val board = target.members.take(2).map { it.championId }.toSet()
 
-        val result = BoardSynergyEvaluator.evaluate(board, emptySet(), championCatalog, traitCatalog)
+        val result = BoardSynergyEvaluator.evaluate(board.toList(), emptySet(), championCatalog, traitCatalog)
         val active = result.activeTraits.firstOrNull { it.traitId == target.id }
         assertNotNull(active)
         assertEquals(2, active!!.count)
@@ -41,7 +41,7 @@ class BoardSynergyEvaluatorTest {
                     listOf(TraitMember(first.id, first.name, first.cost), TraitMember(second.id, second.name, second.cost)), emptyList())
             )
         )
-        val result = BoardSynergyEvaluator.evaluate(setOf(first.id), emptySet(), championCatalog, synthetic)
+        val result = BoardSynergyEvaluator.evaluate(listOf(first.id), emptySet(), championCatalog, synthetic)
         assertEquals(1, result.activeTraits.size)
         assertTrue(result.activeTraits.single().unique)
         assertEquals(0, result.nonUniqueActiveCount)
@@ -66,7 +66,7 @@ class BoardSynergyEvaluatorTest {
                 )
             }
         )
-        val result = BoardSynergyEvaluator.evaluate(setOf(first.id, second.id), emptySet(), championCatalog, synthetic)
+        val result = BoardSynergyEvaluator.evaluate(listOf(first.id, second.id), emptySet(), championCatalog, synthetic)
         assertEquals(9, result.nonUniqueActiveCount)
         assertEquals(0, result.missingNonUniqueTraitsToThreshold)
         assertTrue(result.meetsNineNonUniqueTraitThreshold)
