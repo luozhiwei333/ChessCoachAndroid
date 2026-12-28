@@ -103,3 +103,10 @@
 - 费用档位名单与 AITFT 金铲铲资料页的 94 项清单一致；仍有第三方名单冲突（例如18183五费18名）。因此该资产不是“官方核验版”，后续需继续与国服图鉴、19.2d官方公告逐项对照。
 - 当前 `CaptureService` 尚未调用 `ChampionCatalogLoader` / `ShopChampionParser`；原因是 `ShopChampionParser` 要求输入已校准的商店局部裁剪图，而当前采集链尚未建立可靠的五格商店ROI。不能把整屏OCR文本直接喂给它，否则可能把棋盘、备战席和装备文字误认成商店。
 - 因此本次只落地候选词典，尚未宣称商店五格已接入或可实时识别。下一步先实现适配手机实际宽高比的商店ROI定位与诊断，再接入解析器，并以实机日志确认五格坐标与置信度。
+
+## 2026-12-28 mobile shop-layout calibration note
+
+- Public mobile screenshots and help pages show that shop placement is not a safe universal fixed ROI: some mobile layouts place shop cards along the lower edge, while other descriptions/screens show alternative placements and tablet/emulator layouts. Do not hardcode a top-only or bottom-only shop rectangle.
+- The capture pipeline now records S19 champion-name candidates with normalized screen coordinates. A new diagnostic helper can propose a five-card horizontal row when five distinct champion labels have broad horizontal coverage and approximately regular spacing.
+- These row hypotheses are explicitly diagnostic-only. They can still be confused with board/bench/opponent labels; they must not be passed to ShopChampionParser as a confirmed shop crop or used for purchase advice until independently validated.
+- Next validation target: observe stable row coordinates across several frames/stages and screen aspect ratios, then define an adaptive shop ROI and verify all five slot centers against real captured frames. Keep refusing exact shop actions when this evidence is absent.
