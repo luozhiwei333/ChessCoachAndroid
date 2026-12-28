@@ -9,29 +9,31 @@ import kotlin.math.min
  * jcc-replay-analyst/src/frame_monitor.py by Xu Yunpeng (HuanNan).
  *
  * Samples tiny 9x8 grids directly from MediaProjection RGBA frames. This avoids
- * allocating a full Bitmap for every frame. Shop/HUD/bench/popup changes trigger
- * OCR; board animation alone does not.
+ * allocating a full Bitmap for every frame. Both upper and lower shop candidate
+ * bands are monitored because mobile layouts are not consistent across devices.
  */
+internal data class FrameMonitorRegion(
+    val name: String,
+    val x: Float,
+    val y: Float,
+    val w: Float,
+    val h: Float,
+    val threshold: Int
+)
+
+internal val FRAME_MONITOR_REGIONS = listOf(
+    FrameMonitorRegion("hud_top", 0.00f, 0.00f, 1.00f, 0.07f, 5),
+    FrameMonitorRegion("trait_left", 0.00f, 0.05f, 0.08f, 0.75f, 5),
+    FrameMonitorRegion("bench_row", 0.18f, 0.75f, 0.60f, 0.08f, 6),
+    // Candidate bands only: neither is treated as the confirmed shop ROI.
+    FrameMonitorRegion("shop_upper_candidate", 0.05f, 0.08f, 0.90f, 0.20f, 8),
+    FrameMonitorRegion("shop_lower_candidate", 0.05f, 0.78f, 0.90f, 0.20f, 8),
+    FrameMonitorRegion("center_popup", 0.22f, 0.22f, 0.56f, 0.50f, 10),
+    FrameMonitorRegion("right_panel", 0.90f, 0.05f, 0.10f, 0.80f, 6),
+    FrameMonitorRegion("carry_zone", 0.08f, 0.10f, 0.65f, 0.65f, 22)
+)
+
 class FrameChangeMonitor {
-    private data class Region(
-        val name: String,
-        val x: Float,
-        val y: Float,
-        val w: Float,
-        val h: Float,
-        val threshold: Int
-    )
-
-    private val regions = listOf(
-        Region("hud_top", 0.00f, 0.00f, 1.00f, 0.07f, 5),
-        Region("trait_left", 0.00f, 0.05f, 0.08f, 0.75f, 5),
-        Region("bench_row", 0.18f, 0.75f, 0.60f, 0.08f, 6),
-        Region("shop_bottom", 0.25f, 0.88f, 0.55f, 0.10f, 6),
-        Region("center_popup", 0.22f, 0.22f, 0.56f, 0.50f, 10),
-        Region("right_panel", 0.90f, 0.05f, 0.10f, 0.80f, 6),
-        Region("carry_zone", 0.08f, 0.10f, 0.65f, 0.65f, 22)
-    )
-
     private val previous = mutableMapOf<String, Long>()
 
     @Synchronized
@@ -45,7 +47,7 @@ class FrameChangeMonitor {
         val firstFrame = previous.isEmpty()
         var decisionEvent = false
 
-        for (region in regions) {
+        for (region in FRAME_MONITOR_REGIONS) {
             val left = (region.x * image.width).toInt().coerceIn(0, image.width - 1)
             val top = (region.y * image.height).toInt().coerceIn(0, image.height - 1)
             val right = max(left + 1, min(image.width, ((region.x + region.w) * image.width).toInt()))
