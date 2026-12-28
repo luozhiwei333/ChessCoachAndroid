@@ -117,3 +117,16 @@ Third-party notices
    comply with GPL-3.0 obligations and be evaluated before integration.
    New independent implementation:
    - app/src/main/java/com/chesscoach/SharedPoolTracker.kt
+
+
+7. Public S19 reference data (not code)
+   AITFT 金铲铲赛季资料与概率表:
+   https://jcc.aitft.com/jcc/database
+   https://jcc.aitft.com/jcc/rate
+   These pages are used as research references for the S19 / 19.2d champion
+   catalog, unlock mechanics, and shop-pool concepts only. The probability
+   page explicitly states that shop odds and per-champion copy counts refer
+   to TFT S19 19.2, and that 7-cost copy counts are estimates; cross-region
+   rules are marked as unverified. Those values are NOT treated as verified
+   China-server constants in this project. No AITFT source code or data files
+   are copied into this repository.
