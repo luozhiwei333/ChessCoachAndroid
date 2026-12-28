@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="coach_ink">#0B1220</color>
+    <color name="coach_surface">#121D2E</color>
+    <color name="coach_surface_elevated">#1A2940</color>
+    <color name="coach_accent">#78AFFF</color>
+    <color name="coach_accent_deep">#376FC1</color>
+    <color name="coach_gold">#E7BD70</color>
+    <color name="coach_text_primary">#F3F6FC</color>
+    <color name="coach_text_secondary">#AAB8CC</color>
+</resources>
