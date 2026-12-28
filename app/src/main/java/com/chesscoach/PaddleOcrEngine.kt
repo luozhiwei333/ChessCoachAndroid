@@ -27,6 +27,9 @@ class PaddleOcrEngine(context: Context) {
         engine = PaddleOCR.create(
             context = appContext,
             config = PaddleOCRConfig(
+                detLimitSideLen = 736,
+                detLimitType = "min",
+                detMaxSideLimit = 4000,
                 detThresh = 0.20f,
                 detBoxThresh = 0.45f,
                 detUnclipRatio = 1.4f,
