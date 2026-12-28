@@ -87,6 +87,8 @@ class CaptureService : Service() {
     private val matchMemory = GameSessionMemory()
     private val augmentCatalog by lazy { AugmentCatalogLoader.load(assets) }
     private val championCatalog by lazy { ChampionCatalogLoader.load(assets) }
+    private val patchBalanceCatalog by lazy { PatchBalanceCatalogLoader.load(assets) }
+    @Volatile private var patchBalanceCatalogStatusLogged = false
     @Volatile private var championCatalogWarningLogged = false
     @Volatile private var augmentCatalogWarningLogged = false
     private var lastOcrTime = 0L
@@ -595,6 +597,15 @@ class CaptureService : Service() {
         }
 
         log("OCR_META engine=$engineName bitmap=${imageWidth}x${imageHeight} lines=${lines.size}")
+        if (!patchBalanceCatalogStatusLogged) {
+            val patchData = patchBalanceCatalog
+            if (patchData == null) {
+                log("PATCH_BALANCE_CATALOG_UNAVAILABLE set=19 patch=19.2d locale=zh_CN")
+            } else {
+                log("PATCH_BALANCE_CATALOG_READY set=19 patch=19.2d changes=${patchData.changes.size}; evidence-only, not yet used for strategy scoring")
+            }
+            patchBalanceCatalogStatusLogged = true
+        }
         // Diagnostic-only S19 champion matching. Coordinates are logged in
         // normalized screen space; no line is treated as a shop slot until a
         // reliable mobile shop ROI is calibrated.
