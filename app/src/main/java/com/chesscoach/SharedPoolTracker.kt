@@ -46,7 +46,9 @@ object SharedPoolTracker {
             val sight = latest[id]
             sight == null || !sight.isComplete || nowMs - sight.capturedAtMs > maxAgeMs || sight.observationConfidence < minConfidence || sight.units.any { it.confidence < minConfidence }
         }.sorted()
-        val shopFresh = shopSight != null && shopSight.isComplete && shopSight.capturedAtMs <= nowMs && nowMs - shopSight.capturedAtMs <= maxAgeMs && shopSight.observationConfidence >= minConfidence && shopSight.units.all { it.confidence >= minConfidence }
+        // The currently displayed shop is transient: unpurchased offers return to
+        // the shared pool when the shop is refreshed. Do not count them as owned
+        // copies when estimating the next shop's pool odds.
         val allChampionIds = profile.championIdsByCost.values.flatten().toSet()
         val unlockStateMissing = profile.unlockableChampionIds.isNotEmpty() && availableChampionIds == null
         val activeIds = availableChampionIds ?: allChampionIds
@@ -59,9 +61,6 @@ object SharedPoolTracker {
         latest.values.filter { nowMs - it.capturedAtMs <= maxAgeMs }.forEach { sight ->
             sight.units.filter { it.confidence >= minConfidence }.forEach { u -> seen[u.championId] = (seen[u.championId] ?: 0) + u.copyCount }
         }
-        if (shopSight != null && shopSight.capturedAtMs <= nowMs && nowMs - shopSight.capturedAtMs <= maxAgeMs) {
-            shopSight.units.filter { it.confidence >= minConfidence }.forEach { u -> seen[u.championId] = (seen[u.championId] ?: 0) + u.copyCount }
-        }
         val confirmed = targetChampionIds.mapNotNull { id -> profile.initialCopies(id)?.let { initial -> id to (seen[id] ?: 0).coerceAtMost(initial) } }.toMap()
         val maxRemaining = targetChampionIds.mapNotNull { id -> profile.initialCopies(id)?.let { initial -> id to (initial - (seen[id] ?: 0)).coerceAtLeast(0) } }.toMap()
 
@@ -69,10 +68,9 @@ object SharedPoolTracker {
             val cost = profile.costOf(id) ?: return@mapNotNull null
             if (id in activeIds && levelOdds?.oddsByCost?.containsKey(cost) != true) cost else null
         }.toSet()
-        if (unknown.isNotEmpty() || !shopFresh || levelOdds == null || missingTargetCosts.isNotEmpty() || unlockStateMissing) {
+        if (unknown.isNotEmpty() || levelOdds == null || missingTargetCosts.isNotEmpty() || unlockStateMissing) {
             val missing = mutableListOf<String>()
             if (unknown.isNotEmpty()) missing.add("未完整侦察玩家 " + unknown.joinToString("、"))
-            if (!shopFresh) missing.add("本轮商店识别不完整或已过期")
             if (levelOdds == null) missing.add("缺少当前等级商店概率")
             if (missingTargetCosts.isNotEmpty()) missing.add("缺少目标弈子费用档位概率：" + missingTargetCosts.sorted().joinToString("、"))
             if (unlockStateMissing) missing.add("缺少本局解锁弈子状态")
