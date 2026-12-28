@@ -1,0 +1,188 @@
+package com.chesscoach
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.os.Handler
+import android.os.Looper
+import android.util.DisplayMetrics
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * User-enabled gesture bridge for the official JCC CN Android client.
+ *
+ * This service deliberately does not decide what to do. A separate verified
+ * game-state/action planner must submit one bounded gesture at a time.
+ * A successful callback means Android completed the gesture, not that the
+ * game accepted the intended purchase/equip/drag.
+ */
+class ChessCoachAccessibilityService : AccessibilityService() {
+
+    companion object {
+        const val TARGET_GAME_PACKAGE = "com.tencent.jkchess"
+
+        @Volatile
+        private var instance: ChessCoachAccessibilityService? = null
+
+        private val automationEnabled = AtomicBoolean(false)
+
+        fun isConnected(): Boolean = instance != null
+
+        /** Explicit user opt-in is required for any gesture to be dispatched. */
+        fun setAutomationEnabled(enabled: Boolean) {
+            automationEnabled.set(enabled)
+        }
+
+        fun isAutomationEnabled(): Boolean = automationEnabled.get()
+
+        fun tap(
+            x: Float,
+            y: Float,
+            durationMs: Long = 90L,
+            callback: (GestureDispatchResult) -> Unit
+        ) {
+            val service = instance
+            if (service == null) {
+                callback(GestureDispatchResult.rejected("Accessibility service is not connected"))
+                return
+            }
+            service.dispatchNormalized(x, y, x, y, durationMs, callback)
+        }
+
+        fun swipe(
+            startX: Float,
+            startY: Float,
+            endX: Float,
+            endY: Float,
+            durationMs: Long = 320L,
+            callback: (GestureDispatchResult) -> Unit
+        ) {
+            val service = instance
+            if (service == null) {
+                callback(GestureDispatchResult.rejected("Accessibility service is not connected"))
+                return
+            }
+            service.dispatchNormalized(startX, startY, endX, endY, durationMs, callback)
+        }
+    }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // No game data is read from accessibility nodes. The screen is a game canvas;
+        // the service only uses the active-window package as a foreground safety gate.
+    }
+
+    override fun onInterrupt() {
+        automationEnabled.set(false)
+    }
+
+    override fun onDestroy() {
+        automationEnabled.set(false)
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
+
+    private fun dispatchNormalized(
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+        durationMs: Long,
+        callback: (GestureDispatchResult) -> Unit
+    ) {
+        mainHandler.post {
+            if (!automationEnabled.get()) {
+                callback(GestureDispatchResult.rejected("Automation is disabled"))
+                return@post
+            }
+
+            val foregroundPackage = getForegroundPackage()
+            if (foregroundPackage != TARGET_GAME_PACKAGE) {
+                callback(GestureDispatchResult.rejected("Target game is not the foreground app"))
+                return@post
+            }
+
+            if (durationMs !in MIN_GESTURE_DURATION_MS..MAX_GESTURE_DURATION_MS) {
+                callback(GestureDispatchResult.rejected("Gesture duration is outside the safe range"))
+                return@post
+            }
+
+            val metrics = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+
+            val start = NormalizedScreenCoordinates.map(startX, startY, metrics.widthPixels, metrics.heightPixels)
+            val end = NormalizedScreenCoordinates.map(endX, endY, metrics.widthPixels, metrics.heightPixels)
+            if (start == null || end == null) {
+                callback(GestureDispatchResult.rejected("Gesture coordinates are invalid or outside the screen"))
+                return@post
+            }
+
+            val path = Path().apply {
+                moveTo(start.x.toFloat(), start.y.toFloat())
+                lineTo(end.x.toFloat(), end.y.toFloat())
+            }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, durationMs))
+                .build()
+
+            val accepted = dispatchGesture(
+                gesture,
+                object : GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        callback(GestureDispatchResult.completed())
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        callback(GestureDispatchResult.rejected("Android cancelled the gesture"))
+                    }
+                },
+                mainHandler
+            )
+
+            if (!accepted) {
+                callback(GestureDispatchResult.rejected("Android rejected the gesture request"))
+            }
+        }
+    }
+
+    private fun getForegroundPackage(): String? {
+        return try {
+            rootInActiveWindow?.packageName?.toString()
+                ?: windows
+                    .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+                    .maxByOrNull { it.layer }
+                    ?.root
+                    ?.packageName
+                    ?.toString()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private companion object Limits {
+        const val MIN_GESTURE_DURATION_MS = 40L
+        const val MAX_GESTURE_DURATION_MS = 2_000L
+    }
+}
+
+/** Result describes Android gesture dispatch only; game-state verification is a separate step. */
+data class GestureDispatchResult(
+    val acceptedByAndroid: Boolean,
+    val completedByAndroid: Boolean,
+    val reason: String?
+) {
+    companion object {
+        fun completed() = GestureDispatchResult(true, true, null)
+        fun rejected(reason: String) = GestureDispatchResult(false, false, reason)
+    }
+}
