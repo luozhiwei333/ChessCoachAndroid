@@ -37,7 +37,7 @@ object EconomyPlanner {
     data class Action(val type: ActionType, val priority: Int, val explanation: String, val target: String? = null)
 
     fun plan(state: State, composition: CompositionContext? = null, rules: Rules = Rules()): List<Action> {
-        if (!rules.isVerifiedForJccCnS19_2d()) return emptyList()
+        if (!isVerifiedForJccCnS19_2d(rules)) return emptyList()
         val actions = mutableListOf<Action>()
         val stageKey = parseStage(state.stage)
         val targetLevel = stageKey?.let { current ->
@@ -90,13 +90,13 @@ object EconomyPlanner {
             .sortedWith(compareBy<Action> { it.priority }.thenBy { it.type.name }.thenBy { it.target ?: "" })
     }
 
-    fun Rules.isVerifiedForJccCnS19_2d(): Boolean =
-        verifiedForTarget &&
-            gameSetId == "19" &&
-            gamePatch == "19.2d" &&
-            locale == "zh_CN" &&
-            region == "CN" &&
-            !sourceRef.isNullOrBlank()
+    fun isVerifiedForJccCnS19_2d(rules: Rules): Boolean =
+        rules.verifiedForTarget &&
+            rules.gameSetId == "19" &&
+            rules.gamePatch == "19.2d" &&
+            rules.locale == "zh_CN" &&
+            rules.region == "CN" &&
+            !rules.sourceRef.isNullOrBlank()
 
     private fun parseStage(stage: String?): Pair<Int, Int>? {
         val match = Regex("(\\d+)\\s*-\\s*(\\d+)").find(stage.orEmpty()) ?: return null
