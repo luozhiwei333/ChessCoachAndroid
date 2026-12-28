@@ -113,12 +113,16 @@ object ActionResultVerifier {
                 val cost = slotIndex?.let { index -> before.shop.firstOrNull { it.slot == index }?.cost }
                 val oldGold = before.gold
                 val newGold = after.gold
-                if (cost?.value == null || oldGold?.value == null || newGold?.value == null ||
+                val costValue = cost?.value
+                val oldGoldValue = oldGold?.value
+                val newGoldValue = newGold?.value
+                if (cost == null || costValue == null || oldGold == null || oldGoldValue == null ||
+                    newGold == null || newGoldValue == null ||
                     cost.frameId != before.frame.frameId || oldGold.frameId != before.frame.frameId ||
                     newGold.frameId != after.frame.frameId || newGold.confidence < 0.90f
                 ) {
                     ActionVerification(VerificationStatus.INCONCLUSIVE, "purchase_evidence_incomplete")
-                } else if (oldGold.value - newGold.value == cost.value) {
+                } else if (oldGoldValue - newGoldValue == costValue) {
                     ActionVerification(VerificationStatus.CONFIRMED, "gold_delta_matches_observed_shop_cost")
                 } else {
                     ActionVerification(VerificationStatus.NOT_CONFIRMED, "purchase_cost_delta_mismatch")
