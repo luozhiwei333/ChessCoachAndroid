@@ -13,6 +13,8 @@ class ChampionCatalogAndShopParserTest {
           "setId":"19",
           "gamePatch":"$patch",
           "locale":"zh_CN",
+          "productId":"jcc_cn",
+          "region":"CN",
           "source":"verified-cn-champion-catalog",
           "data":[$data]
         }
@@ -24,6 +26,14 @@ class ChampionCatalogAndShopParserTest {
         assertEquals(5, catalog!!.entries.size)
         assertEquals(3, catalog.nameToEntry()["布隆"]!!.cost)
         assertEquals("unit_a", catalog.nameToEntry()["妮蔻安可"]!!.id)
+    }
+
+    @Test fun rejectsTftCnProductEvenWhenSetAndPatchMatch() {
+        assertNull(ChampionCatalogLoader.parse(json().replace("\"productId\":\"jcc_cn\"", "\"productId\":\"tft_cn\"")))
+    }
+
+    @Test fun rejectsNonCnRegion() {
+        assertNull(ChampionCatalogLoader.parse(json().replace("\"region\":\"CN\"", "\"region\":\"TW\"")))
     }
 
     @Test fun rejectsStalePatchDuplicateIdsAndAmbiguousAliases() {
