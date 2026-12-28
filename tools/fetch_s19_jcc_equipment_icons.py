@@ -8,6 +8,7 @@ in CI; no candidate artwork is packaged into the Android APK.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -76,6 +77,7 @@ def main() -> int:
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--no-retain", action="store_true")
     parser.add_argument("--out", default=OUT)
+    parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--allow-external-proof", action="store_true")
     args = parser.parse_args()
 
@@ -88,9 +90,11 @@ def main() -> int:
     if args.limit > 0:
         entries = entries[:args.limit]
     os.makedirs(args.out, exist_ok=True)
-    downloaded = 0
-    failures = []
-    for entry in entries:
+    if not 1 <= args.workers <= 16:
+        raise ValueError("--workers must be between 1 and 16")
+
+    def verify_entry(original: dict):
+        entry = dict(original)
         try:
             blob, content_type = get_bytes(entry["sourceUrl"])
             ext = image_extension(blob, content_type)
@@ -106,13 +110,18 @@ def main() -> int:
                 with open(path, "wb") as output:
                     output.write(blob)
                 entry["stagedPath"] = os.path.relpath(path, ROOT).replace(os.sep, "/")
-            downloaded += 1
+            return entry, None
         except Exception as exc:
-            failures.append({"id": entry["id"], "name": entry["name"], "error": str(exc)})
             entry["sha256"] = None
             entry["imageVerified"] = False
             entry["stagedPath"] = None
-        time.sleep(0.08)
+            return entry, {"id": entry["id"], "name": entry["name"], "error": str(exc)}
+
+    with ThreadPoolExecutor(max_workers=args.workers) as executor:
+        verified = list(executor.map(verify_entry, entries))
+    entries = [result[0] for result in verified]
+    failures = [result[1] for result in verified if result[1] is not None]
+    downloaded = sum(1 for entry in entries if entry.get("imageVerified") is True)
 
     host_counts = {}
     for entry in entries:
