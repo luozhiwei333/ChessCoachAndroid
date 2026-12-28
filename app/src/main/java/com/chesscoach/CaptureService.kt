@@ -378,40 +378,15 @@ class CaptureService : Service() {
             var enlargedBitmap: Bitmap? = null
             try {
                 val paddle = paddleOcrEngine
-                var selectedLines: List<OcrLine>
-                var selectedWidth: Int
-                var selectedHeight: Int
+                var selectedLines: List<OcrLine> = emptyList()
+                var selectedWidth = sourceBitmap.width
+                var selectedHeight = sourceBitmap.height
                 var selectedEngine = "MLKit"
 
                 if (paddle != null && paddle.isReady) {
-                    val result = paddle.recognize(sourceBitmap)
-                    selectedLines = result.results.map { item ->
-                        val points = item.box.points
-                        OcrLine(
-                            text = item.text,
-                            left = points.minOf { it.x }.toInt(),
-                            top = points.minOf { it.y }.toInt(),
-                            right = points.maxOf { it.x }.toInt(),
-                            bottom = points.maxOf { it.y }.toInt(),
-                            confidence = item.confidence
-                        )
-                    }
-                    selectedWidth = sourceBitmap.width
-                    selectedHeight = sourceBitmap.height
-                    selectedEngine = "PP-OCRv6"
-                    log("PADDLE_META lines=${result.lineCount} total=${result.totalTimeMs}ms det=${result.detectionTimeMs}ms rec=${result.recognitionTimeMs}ms")
-
-                    // Tiny HUD glyphs may be missed at native resolution.
-                    // Retry once at 2x only when the first pass cannot read a stage.
-                    if (parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
-                        enlargedBitmap = Bitmap.createScaledBitmap(
-                            sourceBitmap,
-                            sourceBitmap.width * 2,
-                            sourceBitmap.height * 2,
-                            true
-                        )
-                        val retry = paddle.recognize(enlargedBitmap!!)
-                        val retryLines = retry.results.map { item ->
+                    try {
+                        val result = paddle.recognize(sourceBitmap)
+                        selectedLines = result.results.map { item ->
                             val points = item.box.points
                             OcrLine(
                                 text = item.text,
@@ -422,37 +397,88 @@ class CaptureService : Service() {
                                 confidence = item.confidence
                             )
                         }
-                        val retryState = parseGameState(retryLines, enlargedBitmap!!.width, enlargedBitmap!!.height)
-                        if (retryState.stage != null || retryLines.size > selectedLines.size) {
-                            selectedLines = retryLines
-                            selectedWidth = enlargedBitmap!!.width
-                            selectedHeight = enlargedBitmap!!.height
-                            log("PADDLE_RETRY_META lines=${retry.lineCount} total=${retry.totalTimeMs}ms")
+                        selectedEngine = "PP-OCRv6"
+                        log("PADDLE_META lines=${result.lineCount} total=${result.totalTimeMs}ms det=${result.detectionTimeMs}ms rec=${result.recognitionTimeMs}ms")
+
+                        // Retry at 2x only when the native-resolution pass misses the stage badge.
+                        if (parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
+                            enlargedBitmap = Bitmap.createScaledBitmap(
+                                sourceBitmap,
+                                sourceBitmap.width * 2,
+                                sourceBitmap.height * 2,
+                                true
+                            )
+                            val retry = paddle.recognize(enlargedBitmap!!)
+                            val retryLines = retry.results.map { item ->
+                                val points = item.box.points
+                                OcrLine(
+                                    text = item.text,
+                                    left = points.minOf { it.x }.toInt(),
+                                    top = points.minOf { it.y }.toInt(),
+                                    right = points.maxOf { it.x }.toInt(),
+                                    bottom = points.maxOf { it.y }.toInt(),
+                                    confidence = item.confidence
+                                )
+                            }
+                            val retryState = parseGameState(retryLines, enlargedBitmap!!.width, enlargedBitmap!!.height)
+                            if (retryState.stage != null || retryLines.size > selectedLines.size) {
+                                selectedLines = retryLines
+                                selectedWidth = enlargedBitmap!!.width
+                                selectedHeight = enlargedBitmap!!.height
+                                log("PADDLE_RETRY_META lines=${retry.lineCount} total=${retry.totalTimeMs}ms")
+                            }
                         }
+
+                        // ML Kit is a secondary engine when PP-OCRv6 still cannot find the stage.
+                        if (parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
+                            if (enlargedBitmap == null) {
+                                enlargedBitmap = Bitmap.createScaledBitmap(
+                                    sourceBitmap,
+                                    sourceBitmap.width * 2,
+                                    sourceBitmap.height * 2,
+                                    true
+                                )
+                            }
+                            val fallbackLines = recognizeWithMlKit(enlargedBitmap!!)
+                            val fallbackState = parseGameState(
+                                fallbackLines,
+                                enlargedBitmap!!.width,
+                                enlargedBitmap!!.height
+                            )
+                            if (fallbackState.stage != null || fallbackLines.size > selectedLines.size) {
+                                selectedLines = fallbackLines
+                                selectedWidth = enlargedBitmap!!.width
+                                selectedHeight = enlargedBitmap!!.height
+                                selectedEngine = "MLKit-fallback"
+                            }
+                        }
+                    } catch (paddleError: Exception) {
+                        log("PP-OCRv6 推理失败，回退 ML Kit：${paddleError.message}")
+                        if (enlargedBitmap == null) {
+                            enlargedBitmap = Bitmap.createScaledBitmap(
+                                sourceBitmap,
+                                sourceBitmap.width * 2,
+                                sourceBitmap.height * 2,
+                                true
+                            )
+                        }
+                        selectedLines = recognizeWithMlKit(enlargedBitmap!!)
+                        selectedWidth = enlargedBitmap!!.width
+                        selectedHeight = enlargedBitmap!!.height
+                        selectedEngine = "MLKit-fallback"
                     }
                 } else {
-                    recognizerCreated = true
-                    enlargedBitmap = Bitmap.createScaledBitmap(
-                        sourceBitmap,
-                        sourceBitmap.width * 2,
-                        sourceBitmap.height * 2,
-                        true
-                    )
-                    val visionText = recognizer.process(InputImage.fromBitmap(enlargedBitmap!!, 0)).await()
-                    selectedLines = visionText.textBlocks.flatMap { it.lines }.map { line ->
-                        val box = line.boundingBox
-                        OcrLine(
-                            text = line.text,
-                            left = box?.left ?: 0,
-                            top = box?.top ?: 0,
-                            right = box?.right ?: 0,
-                            bottom = box?.bottom ?: 0,
-                            confidence = 0.90f
+                    if (enlargedBitmap == null) {
+                        enlargedBitmap = Bitmap.createScaledBitmap(
+                            sourceBitmap,
+                            sourceBitmap.width * 2,
+                            sourceBitmap.height * 2,
+                            true
                         )
                     }
+                    selectedLines = recognizeWithMlKit(enlargedBitmap!!)
                     selectedWidth = enlargedBitmap!!.width
                     selectedHeight = enlargedBitmap!!.height
-                    log("MLKIT_META blocks=${visionText.textBlocks.size} lines=${selectedLines.size}")
                 }
 
                 handleOcrResult(
@@ -474,6 +500,24 @@ class CaptureService : Service() {
                 ocrBusy.set(false)
             }
         }
+    }
+
+    private suspend fun recognizeWithMlKit(bitmap: Bitmap): List<OcrLine> {
+        recognizerCreated = true
+        val visionText = recognizer.process(InputImage.fromBitmap(bitmap, 0)).await()
+        val lines = visionText.textBlocks.flatMap { it.lines }.map { line ->
+            val box = line.boundingBox
+            OcrLine(
+                text = line.text,
+                left = box?.left ?: 0,
+                top = box?.top ?: 0,
+                right = box?.right ?: 0,
+                bottom = box?.bottom ?: 0,
+                confidence = 0.90f
+            )
+        }
+        log("MLKIT_META blocks=${visionText.textBlocks.size} lines=${lines.size}")
+        return lines
     }
 
     private fun handleOcrResult(
