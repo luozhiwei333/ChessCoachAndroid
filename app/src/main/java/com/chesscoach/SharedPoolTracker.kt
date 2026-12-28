@@ -1,0 +1,75 @@
+package com.chesscoach
+
+/**
+ * Read-only shared champion-pool estimator.
+ * Inspired by publicly documented XF JCC tracker remaining-copy features and
+ * season-aware hero data models. This is an independent implementation; it
+ * does not copy proprietary XF code or GPL-3.0 source files.
+ *
+ * Requires explicit season pool data and fresh observations for every player.
+ * Missing scouting is never treated as an empty board.
+ */
+object SharedPoolTracker {
+    data class PoolProfile(val seasonId: String, val copiesPerChampionByCost: Map<Int, Int>, val championIdsByCost: Map<Int, Set<String>>) {
+        init {
+            require(seasonId.isNotBlank())
+            require(copiesPerChampionByCost.keys.all { it in 1..7 } && copiesPerChampionByCost.values.all { it > 0 })
+            require(championIdsByCost.keys.all { it in 1..7 })
+            require(championIdsByCost.values.flatten().all { it.isNotBlank() })
+            require(championIdsByCost.values.flatten().distinct().size == championIdsByCost.values.sumOf { it.size })
+        }
+        fun costOf(id: String): Int? = championIdsByCost.entries.firstOrNull { id in it.value }?.key
+        fun initialCopies(id: String): Int? = costOf(id)?.let { copiesPerChampionByCost[it] }
+        fun initialTierPool(cost: Int): Int? = championIdsByCost[cost]?.size?.let { count -> copiesPerChampionByCost[cost]?.let { count * it } }
+    }
+    data class SeenUnit(val championId: String, val starLevel: Int, val confidence: Float) {
+        init { require(championId.isNotBlank()); require(starLevel in 1..3); require(confidence in 0f..1f) }
+        val copyCount: Int get() = when (starLevel) { 1 -> 1; 2 -> 3; else -> 9 }
+    }
+    data class PlayerSight(val playerId: String, val capturedAtMs: Long, val isComplete: Boolean, val units: List<SeenUnit>) {
+        init { require(playerId.isNotBlank()); require(capturedAtMs >= 0L) }
+    }
+    data class ShopSight(val capturedAtMs: Long, val isComplete: Boolean, val units: List<SeenUnit>) { init { require(capturedAtMs >= 0L) } }
+    data class CostOdds(val oddsByCost: Map<Int, Float>) {
+        init { require(oddsByCost.keys.all { it in 1..7 } && oddsByCost.values.all { it in 0f..1f }) }
+    }
+    data class Prediction(val championId: String, val cost: Int, val initialCopies: Int, val observedCopies: Int, val remainingCopies: Int, val remainingTierPool: Int, val chancePerShopSlot: Float, val chanceAtLeastOneInFiveSlots: Float, val confidence: Float)
+    data class Result(val seasonId: String, val predictions: List<Prediction>, val unknownPlayers: List<String>, val isComplete: Boolean, val explanation: String)
+
+    /** allPlayerIds includes local player and every opponent; latest sight replaces previous sight. */
+    fun predict(profile: PoolProfile, allPlayerIds: Set<String>, playerSights: List<PlayerSight>, shopSight: ShopSight?, levelOdds: CostOdds?, targetChampionIds: Set<String>, nowMs: Long, maxAgeMs: Long = 15000L, minConfidence: Float = 0.85f): Result {
+        require(nowMs >= 0L && maxAgeMs > 0L && minConfidence in 0f..1f)
+        val latest = playerSights.filter { it.playerId in allPlayerIds && it.capturedAtMs <= nowMs }.groupBy { it.playerId }.mapValues { (_, rows) -> rows.maxByOrNull { it.capturedAtMs }!! }
+        val unknown = allPlayerIds.filter { id ->
+            val sight = latest[id]
+            sight == null || !sight.isComplete || nowMs - sight.capturedAtMs > maxAgeMs || sight.units.any { it.confidence < minConfidence }
+        }.sorted()
+        val shopFresh = shopSight != null && shopSight.isComplete && shopSight.capturedAtMs <= nowMs && nowMs - shopSight.capturedAtMs <= maxAgeMs && shopSight.units.all { it.confidence >= minConfidence }
+        if (unknown.isNotEmpty() || !shopFresh || levelOdds == null) {
+            val missing = mutableListOf<String>()
+            if (unknown.isNotEmpty()) missing.add("未完整侦察玩家 " + unknown.joinToString("、"))
+            if (!shopFresh) missing.add("本轮商店识别不完整或已过期")
+            if (levelOdds == null) missing.add("缺少当前等级商店概率")
+            return Result(profile.seasonId, emptyList(), unknown, false, "牌库预测暂不可用：" + missing.joinToString("；"))
+        }
+        val seen = mutableMapOf<String, Int>()
+        latest.values.forEach { sight -> sight.units.filter { it.confidence >= minConfidence }.forEach { u -> seen[u.championId] = (seen[u.championId] ?: 0) + u.copyCount } }
+        shopSight!!.units.forEach { u -> if (u.confidence >= minConfidence) seen[u.championId] = (seen[u.championId] ?: 0) + u.copyCount }
+        val predictions = targetChampionIds.mapNotNull { id ->
+            val cost = profile.costOf(id) ?: return@mapNotNull null
+            val initial = profile.initialCopies(id) ?: return@mapNotNull null
+            val tierInitial = profile.initialTierPool(cost) ?: return@mapNotNull null
+            val tierUnits = profile.championIdsByCost[cost].orEmpty()
+            val observedTier = tierUnits.sumOf { seen[it] ?: 0 }
+            val tierRemaining = (tierInitial - observedTier).coerceAtLeast(0)
+            val observed = seen[id] ?: 0
+            val remaining = (initial - observed).coerceAtLeast(0)
+            val tierOdds = levelOdds.oddsByCost[cost] ?: 0f
+            val perSlot = if (tierRemaining == 0) 0f else (tierOdds * remaining.toFloat() / tierRemaining).coerceIn(0f, 1f)
+            val five = (1.0 - (1.0 - perSlot.toDouble()).pow(5)).toFloat()
+            Prediction(id, cost, initial, observed, remaining, tierRemaining, perSlot, five, 0.90f)
+        }.sortedWith(compareByDescending<Prediction> { it.chanceAtLeastOneInFiveSlots }.thenBy { it.cost }.thenBy { it.championId })
+        return Result(profile.seasonId, predictions, emptyList(), true, "按赛季牌库总量、所有玩家棋盘/备战席与当前商店估算；概率为近似值。")
+    }
+    private fun Double.pow(n: Int): Double { var v = 1.0; repeat(n) { v *= this }; return v }
+}
