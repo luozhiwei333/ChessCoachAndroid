@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - v8-integrated-test
+      - ai-engine-foundation
 
 jobs:
   build:
