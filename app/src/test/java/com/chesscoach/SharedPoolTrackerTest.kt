@@ -2,7 +2,20 @@ package com.chesscoach
 import org.junit.Assert.*
 import org.junit.Test
 class SharedPoolTrackerTest {
- private val profile = SharedPoolTracker.PoolProfile("TEST", mapOf(1 to 29, 2 to 22), mapOf(1 to setOf("A", "B"), 2 to setOf("C")))
+ private val profile = SharedPoolTracker.PoolProfile("TEST", mapOf(1 to 29, 2 to 22), mapOf(1 to setOf("A", "B"), 2 to setOf("C")), productId = GameDataIdentity.PRODUCT_JCC_CN, region = "CN", gamePatch = "19.2d")
+ @Test fun rejectsTftPoolProfile() {
+  assertThrows(IllegalArgumentException::class.java) {
+   SharedPoolTracker.PoolProfile("TEST", mapOf(1 to 29), mapOf(1 to setOf("A")),
+    productId = GameDataIdentity.PRODUCT_TFT_CN, region = "CN", gamePatch = "19.2d")
+  }
+ }
+ @Test fun rejectsNonCnPoolProfile() {
+  assertThrows(IllegalArgumentException::class.java) {
+   SharedPoolTracker.PoolProfile("TEST", mapOf(1 to 29), mapOf(1 to setOf("A")),
+    productId = GameDataIdentity.PRODUCT_JCC_CN, region = "TW", gamePatch = "19.2d")
+  }
+ }
+
  @Test fun countsStarsAndShopCopies() {
   val r = SharedPoolTracker.predict(profile, setOf("me","opp"), listOf(SharedPoolTracker.PlayerSight("me",1000,true,listOf(SharedPoolTracker.SeenUnit("A",2,.99f))), SharedPoolTracker.PlayerSight("opp",1000,true,listOf(SharedPoolTracker.SeenUnit("A",1,.99f)))), SharedPoolTracker.ShopSight(1000,true,listOf(SharedPoolTracker.SeenUnit("A",1,.99f))), SharedPoolTracker.CostOdds(mapOf(1 to .5f,2 to .5f)), setOf("A"),1000)
   val p=r.predictions.single(); assertEquals(4,p.observedCopies); assertEquals(25,p.remainingCopies); assertEquals(54,p.remainingTierPool); assertTrue(r.isComplete)
