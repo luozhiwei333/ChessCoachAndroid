@@ -31,11 +31,15 @@ data class ShopRegionCalibration(
         row: ShopChampionDiagnostics.RowHypothesis,
         actualWidth: Int,
         actualHeight: Int,
+        actualGameBuild: String,
         minConfidence: Float = 0.85f
     ): Validation {
         if (!verifiedOnDevice) return Validation(false, "商店区域尚未经过真机校准")
-        if (calibrationId.isBlank() || gameBuild.isBlank()) {
+        if (calibrationId.isBlank() || gameBuild.isBlank() || actualGameBuild.isBlank()) {
             return Validation(false, "缺少游戏构建版本或校准标识")
+        }
+        if (gameBuild != actualGameBuild) {
+            return Validation(false, "当前游戏构建版本与商店校准不一致")
         }
         if (actualWidth <= 0 || actualHeight <= 0 ||
             !screenAspectRatio.isFinite() || screenAspectRatio <= 1f ||
