@@ -597,8 +597,9 @@ class CaptureService : Service() {
                         "conf=${"%.2f".format(Locale.US, candidate.confidence)} text=${candidate.text.take(50)}"
                 )
             }
-            val rowHypotheses = ShopChampionDiagnostics.findFiveCardRowHypotheses(candidates)
-            log("SHOP_ROW_HYPOTHESES count=${rowHypotheses.size} (diagnostic_only=true)")
+            val allRowHypotheses = ShopChampionDiagnostics.findFiveCardRowHypotheses(candidates)
+            val rowHypotheses = ShopChampionDiagnostics.keepRowsInCandidateBands(allRowHypotheses)
+            log("SHOP_ROW_HYPOTHESES all=${allRowHypotheses.size} inCandidateBands=${rowHypotheses.size} (diagnostic_only=true)")
             rowHypotheses.take(3).forEachIndexed { index, row ->
                 log(
                     "SHOP_ROW_HYPOTHESIS rank=${index + 1} band=${row.verticalBand} " +
@@ -607,7 +608,7 @@ class CaptureService : Service() {
                         "units=${row.candidates.joinToString(",") { it.championId }}"
                 )
             }
-            val stableRow = shopRowStabilityTracker.observe(rowHypotheses)
+            val stableRow = shopRowStabilityTracker.observe(rowHypotheses, SystemClock.elapsedRealtime())
             if (stableRow != null) {
                 log(
                     "SHOP_ROW_STABLE_CANDIDATE support=${stableRow.supportingFrames}/${stableRow.windowSize} " +
