@@ -278,3 +278,52 @@ For each future work session, append:
 - No new APK artifact or real-device verification has been confirmed for these changes.
 
 - Follow-up compile-safety review: changed the transition test observer from a Boolean-returning method reference to an explicit lambda compatible with the publisher's Unit callback contract (commit `64a92c8d1f8ef3afb5c02e2e96b076e28bce997a`). CI remains the authority for compilation and test results.
+
+
+## End-of-day handoff — 2026-12-29
+
+### Final repository checkpoint
+- Branch: `ppocrv6-android-experiment`.
+- Starting and final code checkpoint before this handoff entry: `2f9b5b4fa27168b48c4c1f514465e73b58eda57e`.
+- The checkpoint above includes the AgentNetworkMonitor callback, Android-free status publisher, publisher tests, and explicit Unit-compatible test lambda correction.
+- All implementation commits and this handoff are committed to the remote branch; no known uncommitted working-tree state is represented by this GitHub-only workflow. The remote branch HEAD must be rechecked at next startup.
+
+### Work completed today
+1. Added safe network availability callback to `AgentNetworkMonitor`, retaining INTERNET + VALIDATED semantics and no-op compatibility for existing call sites.
+2. Added `AgentNetworkStatusPublisher` to deduplicate transitions and isolate observer exceptions.
+3. Added `AgentNetworkStatusPublisherTest` for initial state, duplicate suppression, state transitions, and callback exception isolation.
+4. Corrected the test callback lambda to satisfy the Unit-returning observer contract.
+5. Updated this WORKLOG at the code checkpoint and at end-of-day.
+
+### CI and APK closeout — factual status at final inspection
+- Latest code HEAD `2f9b5b4fa27168b48c4c1f514465e73b58eda57e` triggered workflow run `52351933807`.
+- At final inspection, run `52351933807` was `in_progress`. The work-log freshness check, JDK/Gradle setup, visual asset fetcher tests, cloud agent gateway tests, and PP-OCRv6 model verification had all completed successfully.
+- `Build Debug APK` was still `in_progress`; `Upload APK` was pending.
+- No artifact was listed at final inspection. Therefore this code checkpoint is **not yet CI-complete**, the Android `testDebugUnitTest` and `assembleDebug` outcomes are not yet verified, and no APK artifact is confirmed.
+- Intermediate workflow runs for code-only commits were cancelled by subsequent pushes/concurrency. These cancellations are not test failures and are not successful validations.
+- Previously confirmed baseline run `52350250580` and artifact `ChessCoach-debug` / ID `18073611116` belong to older baseline SHA `89df0a0841c2dfc043b273675695d1bf0e82b4c6`, not today's network-diagnostics code. Do not distribute or describe it as the latest build.
+- The WORKLOG closeout commit will trigger a fresh workflow run. That run is the authoritative CI check for the final end-of-day repository HEAD; poll it at next startup, and do not claim success before all build/test steps and artifact upload complete.
+
+### Remaining tasks
+- [ ] Poll the final WORKLOG checkpoint's Android workflow; inspect all step conclusions and artifact metadata.
+- [ ] If CI fails, fetch exact logs and repair before adding more runtime code.
+- [ ] Wire network status callback to the local redacted diagnostic journal through the actual app runtime owner; currently the monitor hook is not instantiated/wired end-to-end.
+- [ ] Design and test an Agent Runtime state machine with idempotent lifecycle, user recognition enablement, projection permission, foreground-game gate, validated network, fresh-frame gate, decision pending, executing, verifying, and fail-closed stop states.
+- [ ] Connect `SingleStepAgentCoordinator` to a real observation source and cloud decision provider only after lifecycle gates are testable.
+- [ ] Implement a concrete AccessibilityService action executor with strict allowlist and action-specific fresh-frame verification; Android gesture completion is not game success.
+- [ ] Complete trusted live board/shop observations, device calibration, and legally verified JCC CN S19 portrait assets before enabling broader actions.
+- [ ] Add safe app/game build metadata to diagnostics where it can be obtained without collecting account identifiers or private screen content.
+- [ ] Perform real-device diagnostic-only validation before any single-step action test. No real-device verification was performed in this session.
+
+### Current risks / blockers
+- The agent coordinator is still not instantiated in the app's service pipeline; the app does not yet have a complete autonomous decision/action loop.
+- The new network callback is an API seam only; no end-to-end network diagnostic event is emitted yet.
+- Trusted board identity and game-state observations remain incomplete; do not infer game state from unverified OCR or empty visual templates.
+- The current CI build had not finished at closeout. A green freshness step and successful pre-build tests do not prove Android unit tests or APK assembly succeeded.
+- Mainland China network reachability to any configured cloud provider remains a separate transport concern; Android VALIDATED connectivity does not prove provider reachability.
+- No latest APK artifact or real-device evidence is confirmed.
+
+### First action next session
+1. Read this entire WORKLOG and verify branch HEAD equals the new closeout commit.
+2. Poll the workflow run triggered by that closeout commit; inspect freshness, all tests, `assembleDebug`, and `ChessCoach-debug` artifact. If it is still queued/running, do not start more commits that would cancel it; wait and poll. If it fails, retrieve logs and fix.
+3. Only after final CI is settled, resume runtime-state-machine design from the actual current source and tests.
