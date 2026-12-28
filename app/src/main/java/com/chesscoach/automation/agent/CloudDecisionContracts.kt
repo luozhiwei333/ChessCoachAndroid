@@ -99,12 +99,18 @@ object ActionResultVerifier {
         after: GameObservation?
     ): ActionVerification {
         if (report.actionId != action.actionId) return ActionVerification(VerificationStatus.INCONCLUSIVE, "action_id_mismatch")
+        if (action.basedOnFrameId != before.frame.frameId || report.beforeFrameId != before.frame.frameId) {
+            return ActionVerification(VerificationStatus.INCONCLUSIVE, "before_frame_provenance_mismatch")
+        }
         if (report.status == ActionExecutionStatus.REJECTED || report.status == ActionExecutionStatus.FAILED) {
             return ActionVerification(VerificationStatus.NOT_CONFIRMED, "executor_did_not_complete")
         }
         if (after == null || report.afterFrameId == null) return ActionVerification(VerificationStatus.INCONCLUSIVE, "missing_after_frame")
         if (after.frame.frameId != report.afterFrameId || after.frame.frameId == before.frame.frameId) {
             return ActionVerification(VerificationStatus.INCONCLUSIVE, "after_frame_not_fresh")
+        }
+        if (after.frame.capturedAtEpochMs <= before.frame.capturedAtEpochMs) {
+            return ActionVerification(VerificationStatus.INCONCLUSIVE, "after_frame_timestamp_not_newer")
         }
         if (after.screenState != GameScreenState.IN_GAME) return ActionVerification(VerificationStatus.INCONCLUSIVE, "game_state_changed")
         return when (action.type) {
