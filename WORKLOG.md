@@ -219,3 +219,22 @@ For each future work session, append:
 - Not yet integrated: `AgentNetworkMonitor`, `SingleStepAgentCoordinator`, concrete action executor, action precondition/verifier events, app/game version metadata, and a true device/game version probe.
 - Coordinator/runtime wiring remains incomplete; no claim of automated play or complete agent telemetry.
 - Next: verify this build and tests; then extend safe events to network and coordinator decision/execution/verifier paths, with tests. Preserve the raw log as a separate, clearly labelled diagnostic source because it can contain OCR text.
+
+
+### Coordinator diagnostic instrumentation — 2026-12-29
+- Updated `SingleStepAgentCoordinator.kt` (commit `7825ad364db5bfd9d06f2eb5bf29ea1e3d1c4ffe`).
+  - Added an optional, failure-isolated structured diagnostic callback (default no-op, preserving existing call sites).
+  - Emits allowlisted decision-accepted, executor outcome, action-verification, and safety-stop events.
+  - Stop reason codes are reduced to the stable prefix before any exception/detail suffix; model rationale and free-form error text are not logged.
+  - A diagnostic callback exception cannot change an automation decision or action result.
+- Updated `SingleStepAgentCoordinatorTest.kt` (commit `fc7a0861f8b11f34bb02a1f5c4906a18099ab2c1`).
+  - Successful single-step test asserts the ordered event sequence: decision accepted, executor completed, action confirmed.
+- Current code commits since the last verified baseline:
+  - `d05b131901ae3a8e1b44ef30854cc4e85f68638b` journal implementation
+  - `c22bb609e04b8b3e24e82f196a4a7cb29719677b` journal tests
+  - `d0c90bee9ea0f413561f61f848191f9b8cc3b1d7` CaptureService events
+  - `3219fd603a981908b673e1c46d157edc8de719c2` explicit redacted export UI
+  - `7825ad364db5bfd9d06f2eb5bf29ea1e3d1c4ffe` coordinator event callback
+  - `fc7a0861f8b11f34bb02a1f5c4906a18099ab2c1` coordinator event-sequence test
+- The journal is now persisted and exported locally from the main screen. CaptureService lifecycle/recognition/frame publish-reject events are wired. Coordinator telemetry is exposed through an injectable callback but is not yet connected to a concrete Android runtime owner because the coordinator itself is not currently instantiated by the app service pipeline.
+- CI for these commits is not yet verified. This WORKLOG checkpoint should trigger the authoritative build. Inspect the final run and artifact before any release/test-install claim.
