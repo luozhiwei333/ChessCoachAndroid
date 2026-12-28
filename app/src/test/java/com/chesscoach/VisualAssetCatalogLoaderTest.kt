@@ -2,7 +2,6 @@ package com.chesscoach
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +14,8 @@ class VisualAssetCatalogLoaderTest {
         assertEquals("19.2d", parsed.identity.gamePatch)
         assertEquals(1, parsed.entries(VisualAssetKind.EQUIPMENT).size)
         assertEquals(1, parsed.entries(VisualAssetKind.AUGMENT).size)
+        assertTrue(parsed.entries.single { it.kind == VisualAssetKind.EQUIPMENT }.redistributionAllowed)
+        assertFalse(parsed.entries.single { it.kind == VisualAssetKind.AUGMENT }.redistributionAllowed)
     }
 
     @Test
@@ -32,12 +33,9 @@ class VisualAssetCatalogLoaderTest {
     @Test
     fun sha256IsStableAndLowercaseHex() {
         assertEquals(
-            "9dd4e461268c8034f5c8564e155c67a6",
-            "x".toByteArray().let { bytes ->
-                java.security.MessageDigest.getInstance("MD5").digest(bytes).joinToString("") { "%02x".format(it) }
-            }
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+            VisualAssetCatalogLoader.sha256("x".toByteArray())
         )
-        assertTrue(VisualAssetCatalogLoader.sha256("x".toByteArray()).matches(Regex("^[0-9a-f]{64}$")))
     }
 
     private fun json(): String = """
@@ -50,8 +48,8 @@ class VisualAssetCatalogLoaderTest {
           "locale":"zh_CN",
           "source":"official client asset extraction; pending item-by-item validation",
           "assets":[
-            {"id":"item_test","name":"测试装备","kind":"EQUIPMENT","assetPath":"s19_visual/item.png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","sourceUrl":"https://jcc.qq.com/asset","rightsNote":"redistribution permission pending"},
-            {"id":"augment_test","name":"测试符文","kind":"AUGMENT","assetPath":"s19_visual/augment.png","sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","sourceUrl":"https://jcc.qq.com/asset","rightsNote":"redistribution permission pending"}
+            {"id":"item_test","name":"测试装备","kind":"EQUIPMENT","assetPath":"s19_visual/item.png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","sourceUrl":"https://jcc.qq.com/asset","rightsNote":"authorized test fixture","redistributionAllowed":true},
+            {"id":"augment_test","name":"测试符文","kind":"AUGMENT","assetPath":"s19_visual/augment.png","sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","sourceUrl":"https://jcc.qq.com/asset","rightsNote":"authorized test fixture","redistributionAllowed":true}
           ]
         }
     """.trimIndent()
