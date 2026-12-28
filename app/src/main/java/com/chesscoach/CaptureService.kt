@@ -190,16 +190,10 @@ class CaptureService : Service() {
                 return START_STICKY
             }
             "com.chesscoach.TOGGLE_RECOGNITION" -> {
-                recognitionEnabled = intent.getBooleanExtra("enabled", false)
-                if (!recognitionEnabled) {
-                    LatestAgentFrameStore.clear()
-                    shopRowStabilityTracker.reset()
-                    boardUnitTemporalTracker.reset()
-                    frameChangeMonitor.reset()
-                }
-                getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
-                    .putBoolean("recognition_enabled", recognitionEnabled).apply()
-                log(if (recognitionEnabled) "用户手动开启对局识别" else "用户手动暂停对局识别")
+                setRecognitionEnabled(
+                    intent.getBooleanExtra("enabled", false),
+                    "用户手动"
+                )
                 if (overlayEnabled) {
                     showOverlay(if (recognitionEnabled) "对局识别已开启\\n正在分析游戏画面" else "对局识别已暂停\\n点击开始识别后继续")
                 }
@@ -243,7 +237,7 @@ class CaptureService : Service() {
             newProjection.registerCallback(
                 object : MediaProjection.Callback() {
                     override fun onStop() {
-                        log("系统停止了屏幕共享")
+                        setRecognitionEnabled(false, "系统结束屏幕共享")
                         projection = null
                         releaseCapture(false)
                         showOverlay("屏幕共享已停止，请重新授权")
@@ -1008,9 +1002,7 @@ class CaptureService : Service() {
                         gravity = Gravity.CENTER_VERTICAL
                     }
                     val recognition = overlayButton(if (recognitionEnabled) "暂停识别" else "开始识别", !recognitionEnabled) {
-                        recognitionEnabled = !recognitionEnabled
-                        prefs.edit().putBoolean("recognition_enabled", recognitionEnabled).apply()
-                        log(if (recognitionEnabled) "悬浮窗手动开启对局识别" else "悬浮窗手动暂停对局识别")
+                        setRecognitionEnabled(!recognitionEnabled, "悬浮窗手动")
                         updateNotification(if (recognitionEnabled) "对局识别已开启" else "对局识别已暂停")
                         lastOverlayMessage = if (recognitionEnabled) "识别已开启\n正在读取游戏画面" else "识别已暂停\n点击开始识别后继续"
                         renderOverlay(lastOverlayMessage)
@@ -1173,6 +1165,21 @@ class CaptureService : Service() {
             }
         } catch (_: Exception) {
         }
+    }
+
+    private fun setRecognitionEnabled(enabled: Boolean, source: String) {
+        recognitionEnabled = enabled
+        if (!enabled) {
+            // Never leave a previously published frame available after the user pauses
+            // recognition or Android revokes the MediaProjection session.
+            LatestAgentFrameStore.clear()
+            shopRowStabilityTracker.reset()
+            boardUnitTemporalTracker.reset()
+            frameChangeMonitor.reset()
+        }
+        getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
+            .putBoolean("recognition_enabled", enabled).apply()
+        log(source + if (enabled) "开启对局识别" else "暂停对局识别")
     }
 
     private fun releaseCapture(stopProjection: Boolean) {
