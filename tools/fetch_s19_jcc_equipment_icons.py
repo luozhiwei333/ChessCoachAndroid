@@ -39,7 +39,7 @@ def parse_equipment_page(html: str, identity_html: str = "", allow_external_proo
             row.get("equipId") or row.get("itemId") or row.get("id") or row.get("item_id") or ""
         ).strip()
         name = str(row.get("name") or "").strip()
-        icon_url = str(row.get("icon") or row.get("img") or row.get("image") or "").strip()
+        icon_url = str(row.get("picture") or row.get("icon") or row.get("img") or row.get("image") or "").strip()
         if not name or not icon_url:
             continue
         derived_id = "jcc_s19_item_" + hashlib.sha1(
