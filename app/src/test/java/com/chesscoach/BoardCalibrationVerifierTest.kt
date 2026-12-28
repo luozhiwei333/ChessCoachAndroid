@@ -79,6 +79,15 @@ class BoardCalibrationVerifierTest {
         assertNull(result.verifiedProfile)
     }
 
+    @Test fun rejectsMalformedDraftProfileBeforePromotion() {
+        val malformed = draft().copy(frameAspectRatio = Float.NaN)
+        val result = BoardCalibrationVerifier.verify(
+            malformed, listOf(sample("f1"), sample("f2"), sample("f3"))
+        )
+        assertFalse(result.accepted)
+        assertEquals("invalid_draft_profile", result.reason)
+    }
+
     @Test fun refusesToReverifyAlreadyTrustedProfile() {
         val result = BoardCalibrationVerifier.verify(
             draft().copy(verifiedOnDevice = true),
