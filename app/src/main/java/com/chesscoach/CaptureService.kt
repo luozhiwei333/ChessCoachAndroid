@@ -357,7 +357,8 @@ class CaptureService : Service() {
                         val oldReader = imageReader
                         val newReader = createCaptureReader(size.first, size.second)
                         virtualDisplay?.resize(size.first, size.second, density)
-                        virtualDisplay?.setSurface(newReader.surface)                        imageReader = newReader
+                        virtualDisplay?.setSurface(newReader.surface)
+                        imageReader = newReader
                         captureWidth = size.first
                         captureHeight = size.second
                         oldReader?.setOnImageAvailableListener(null, null)
