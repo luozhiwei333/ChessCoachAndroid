@@ -62,7 +62,7 @@ object AugmentIconMatcher {
         }
         val closed = erode(dilate(mask, QUERY_SIZE), QUERY_SIZE)
         val opened = dilate(erode(closed, QUERY_SIZE), QUERY_SIZE)
-        return normalize(opened, QUERY_SIZE, NORMALIZED_SIZE)
+        return normalize(opened, QUERY_SIZE, QUERY_SIZE, NORMALIZED_SIZE)
     }
 
     /** Build a reference mask from either transparent PNG alpha or an in-game RGB template. */
