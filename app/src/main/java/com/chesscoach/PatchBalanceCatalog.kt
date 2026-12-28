@@ -35,7 +35,8 @@ object PatchBalanceCatalogLoader {
     private const val EXPECTED_PATCH = "19.2d"
     private const val EXPECTED_LOCALE = "zh_CN"
 
-    internal fun parse(json: String): PatchBalanceCatalog? = try {
+    internal fun parse(json: String): PatchBalanceCatalog? {
+        return try {
         val root = JSONObject(json)
         if (root.optInt("schemaVersion", -1) != EXPECTED_SCHEMA) return null
         val setId = root.optString("setId")
@@ -69,7 +70,8 @@ object PatchBalanceCatalogLoader {
         val keys = changes.map { "${it.category}|${it.target}|${it.attribute}" }
         if (keys.distinct().size != keys.size) return null
         PatchBalanceCatalog(setId, patch, locale, product, region, source, sourceUrl, changes)
-    } catch (_: Exception) {
-        null
+        } catch (_: Exception) {
+            null
+        }
     }
 }
