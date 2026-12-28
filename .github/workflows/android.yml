@@ -29,6 +29,11 @@ jobs:
       - name: Run visual asset fetcher unit tests
         run: python3 -m unittest discover -s tools/tests -p 'test_*.py'
 
+      - name: Install and test cloud agent gateway
+        run: |
+          python3 -m pip install -r server/requirements.txt
+          python3 -m unittest discover -s server -p 'test_*.py'
+
       - name: Download and verify PP-OCRv6 models
         run: bash scripts/download_ppocrv6_models.sh
 
