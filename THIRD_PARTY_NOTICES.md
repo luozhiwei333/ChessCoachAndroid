@@ -36,3 +36,32 @@ Third-party notices
    Modified file: app/src/main/java/com/chesscoach/GameSessionMemory.kt
    The complete Apache License 2.0 text is included at
    licenses/MINISKYDIVE_APACHE_2.0.txt.
+
+
+3. PaddleOCR Android SDK
+   Repository: https://github.com/PaddlePaddle/PaddleOCR
+   Source revision: 5cf92330404ea5860077b488557bdce2268e980e
+   Path: deploy/ppocr-android/ppocr-sdk
+   Copyright (c) 2026 PaddlePaddle Authors
+   License: Apache License 2.0
+   The Android OCR inference SDK source files under app/src/main/java/com/paddle/ocr/
+   are vendored from the official PaddleOCR Android SDK. They are kept in the
+   original package structure with upstream copyright/license headers.
+   The complete Apache License 2.0 text is included at
+   licenses/PADDLEOCR_APACHE_2.0.txt.
+
+4. PP-OCRv6 small ONNX models
+   Detection model:
+   https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx
+   Pinned revision: 28fe5895c24fd108c19eb3e8479f4ab385fbfc62
+   SHA-256: d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e
+
+   Recognition model:
+   https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx
+   Pinned revision: b8f84f0b80c529de40b4fbb3544b84fa7233a513
+   SHA-256: 5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634
+
+   License: Apache License 2.0 (upstream PaddlePaddle model cards).
+   The pinned model files and recognition inference.yml are downloaded by
+   scripts/download_ppocrv6_models.sh and verified by SHA-256 before APK build.
+   Model files are packaged in the APK assets; they are not checked into Git.
