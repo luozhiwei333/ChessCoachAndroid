@@ -45,6 +45,11 @@ data class BoardLayoutCalibration(
 
         val detectionPoints = boardAnchors.map { it.detectionCenter } +
             benchAnchors.map { it.detectionCenter }
+        fun validPoint(point: NormalizedPoint): Boolean =
+            point.x.isFinite() && point.y.isFinite() &&
+                point.x in 0f..1f && point.y in 0f..1f
+        if (!detectionPoints.all(::validPoint) ||
+            !boardAnchors.all { validPoint(it.boardPosition) }) return false
         if (detectionPoints.distinct().size != detectionPoints.size) return false
         if (boardAnchors.map { it.boardPosition }.distinct().size != boardAnchors.size) return false
         if (benchAnchors.map { it.benchIndex }.distinct().size != benchAnchors.size) return false
