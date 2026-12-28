@@ -31,6 +31,9 @@ class AgentDiagnosticJournalTest {
             assertTrue(third > second)
             assertTrue(File(directory, AgentDiagnosticJournal.FILE_NAME).length() <= 128L)
             assertTrue(journal.hasEvents())
+            val boundedExport = journal.exportJsonLines(maxChars = 256)
+            assertTrue(boundedExport.length <= 256)
+            assertTrue(boundedExport.lines().filter { it.isNotBlank() }.all { it.startsWith("{") && it.endsWith("}") })
         } finally {
             directory.deleteRecursively()
         }
