@@ -52,7 +52,7 @@ object BoardCalibrationVerifier {
             draft.boardAnchors.map { it.boardPosition }.distinct().size != draft.boardAnchors.size
         ) return reject("duplicate_draft_anchor")
         if (samples.any {
-                it.frameId.isBlank() || it.frameFingerprint.isBlank() ||
+                it.frameId.isBlank() || !it.frameFingerprint.matches(Regex("^[a-fA-F0-9]{64}$")) ||
                     it.width <= 0 || it.height <= 0 ||
                     it.gameBuild != draft.gameBuild ||
                     abs(it.width.toFloat() / it.height - draft.frameAspectRatio) > 0.025f ||
