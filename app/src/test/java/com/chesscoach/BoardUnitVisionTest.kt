@@ -22,6 +22,18 @@ class BoardUnitVisionTest {
         assertTrue(found[0].confidence in 0f..1f)
     }
 
+
+    @Test
+    fun includesLowerMobileUnitBarsWithoutAssumingTheyAreBench() {
+        val width = 1280
+        val height = 576
+        val pixels = frameWithBar(width, height, 420, 470, 70, 5)
+        val found = BoardUnitVision.detect(width, height, pixels)
+        assertEquals(1, found.size)
+        assertEquals(BoardUnitVision.Area.UNKNOWN, found.single().area)
+        assertTrue(found.single().top > 0.80f)
+    }
+
     @Test
     fun derivesPortraitCropProportionallyOnWideMobileFrames() {
         val unit = BoardUnitVision.UnitCandidate(

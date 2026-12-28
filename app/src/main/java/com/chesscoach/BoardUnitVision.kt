@@ -138,7 +138,10 @@ object BoardUnitVision {
             val barHeight = bar.bottom - bar.top
             val barWidth = bar.right - bar.left
             if (barHeight !in minHeight..maxHeight || bar.rows < minRows) continue
-            if (bar.top.toFloat() / height > 0.755f) continue
+            // Keep lower-screen health bars in the candidate set: on wide
+            // mobile captures these may be bench units. Their exact area remains
+            // UNKNOWN until a JCC CN mobile layout calibration is available.
+            if (bar.top.toFloat() / height > 0.94f) continue
             if (!hasDarkFrame(argb, width, height, bar, scale)) continue
             if (looksLikePlayerHealthBar(argb, width, height, bar, scale)) continue
 
