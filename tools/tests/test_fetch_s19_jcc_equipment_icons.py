@@ -1,9 +1,12 @@
 import importlib.util
 import json
 import os
+import sys
 import unittest
 
-SCRIPT = os.path.join(os.path.dirname(os.path.dirname(__file__)), "fetch_s19_jcc_equipment_icons.py")
+TOOLS_DIR = os.path.dirname(os.path.dirname(__file__))
+sys.path.insert(0, TOOLS_DIR)
+SCRIPT = os.path.join(TOOLS_DIR, "fetch_s19_jcc_equipment_icons.py")
 SPEC = importlib.util.spec_from_file_location("fetch_s19_jcc_equipment_icons", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
