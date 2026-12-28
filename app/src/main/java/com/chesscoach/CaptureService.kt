@@ -84,6 +84,8 @@ class CaptureService : Service() {
     // Per-match temporal context; bounded and reset with this capture-service session.
     private val matchMemory = GameSessionMemory()
     private val augmentCatalog by lazy { AugmentCatalogLoader.load(assets) }
+    private val championCatalog by lazy { ChampionCatalogLoader.load(assets) }
+    @Volatile private var championCatalogWarningLogged = false
     @Volatile private var augmentCatalogWarningLogged = false
     private var lastOcrTime = 0L
     private var frameCount = 0
@@ -568,6 +570,29 @@ class CaptureService : Service() {
         }
 
         log("OCR_META engine=$engineName bitmap=${imageWidth}x${imageHeight} lines=${lines.size}")
+        // Diagnostic-only S19 champion matching. Coordinates are logged in
+        // normalized screen space; no line is treated as a shop slot until a
+        // reliable mobile shop ROI is calibrated.
+        val championDictionary = championCatalog
+        if (championDictionary == null) {
+            if (!championCatalogWarningLogged) {
+                log("CHAMPION_CATALOG_UNAVAILABLE set=19 patch=19.2d locale=zh_CN")
+                championCatalogWarningLogged = true
+            }
+        } else {
+            val candidates = ShopChampionDiagnostics.findCandidates(
+                lines, imageWidth, imageHeight, championDictionary
+            )
+            log("CHAMPION_TEXT_CANDIDATES count=${candidates.size} bitmap=${imageWidth}x${imageHeight}")
+            candidates.take(20).forEach { candidate ->
+                log(
+                    "CHAMPION_TEXT_CANDIDATE id=${candidate.championId} name=${candidate.championName} " +
+                        "cost=${candidate.cost} nx=${"%.3f".format(Locale.US, candidate.normalizedCenterX)} " +
+                        "ny=${"%.3f".format(Locale.US, candidate.normalizedCenterY)} " +
+                        "conf=${"%.2f".format(Locale.US, candidate.confidence)} text=${candidate.text.take(50)}"
+                )
+            }
+        }
         HudNumericDiagnostics.summarize(lines, imageWidth, imageHeight).forEach { candidate ->
             log("HUD_NUMERIC_CANDIDATE $candidate")
         }
