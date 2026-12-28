@@ -82,7 +82,7 @@ class CaptureService : Service() {
     @Volatile private var paddleOcrEngine: PaddleOcrEngine? = null
     private val frameChangeMonitor = FrameChangeMonitor()
     // Per-match temporal context; bounded and reset with this capture-service session.
-    private val matchMemory = GameSessionMemory()
+    private val matchMemory = GameSessionMemory()\n    private val augmentCatalog by lazy { AugmentCatalogLoader.load(assets) }\n    @Volatile private var augmentCatalogWarningLogged = false
     private var lastOcrTime = 0L
     private var frameCount = 0
     private var recognizerCreated = false
@@ -568,6 +568,23 @@ class CaptureService : Service() {
         log("OCR_META engine=$engineName bitmap=${imageWidth}x${imageHeight} lines=${lines.size}")
         HudNumericDiagnostics.summarize(lines, imageWidth, imageHeight).forEach { candidate ->
             log("HUD_NUMERIC_CANDIDATE $candidate")
+        }
+        // Augment OCR is invoked only when the selection UI is visible.
+        // No recommendation is possible until a pinned S19/19.2d zh_CN catalog is packaged.
+        if (lines.any { it.text.contains("强化符文") || it.text.contains("选择符文") }) {
+            val catalog = augmentCatalog
+            if (catalog == null) {
+                if (!augmentCatalogWarningLogged) {
+                    log("AUGMENT_CATALOG_UNAVAILABLE set=19 patch=19.2d locale=zh_CN; refusing to guess augment names")
+                    augmentCatalogWarningLogged = true
+                }
+            } else {
+                val result = AugmentChoiceParser.parse(lines, imageWidth, catalog.aliases())
+                log("AUGMENT_CHOICE complete=${result.complete} count=${result.choices.size} reason=${result.reason ?: "-"}")
+                result.choices.forEach { choice ->
+                    log("AUGMENT_SLOT slot=${choice.slot + 1} id=${choice.augmentId} name=${choice.displayName} conf=${choice.confidence}")
+                }
+            }
         }
         val state = parseGameState(lines, imageWidth, imageHeight)
         if (state.isGameScreen) {
