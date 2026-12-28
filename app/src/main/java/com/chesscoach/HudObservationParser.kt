@@ -74,6 +74,7 @@ object HudObservationParser {
             // The game stage badge is in the top HUD band on the captured 1280x576 frame.
             // Keep this normalized so the same ROI works for the 2x retry bitmap.
             if (centerY !in 0.0f..0.15f || centerX !in 0.12f..0.88f) return@firstNotNullOfOrNull null
+            if (line.confidence < MIN_CONFIDENCE) return@firstNotNullOfOrNull null
             val match = pattern.find(line.text) ?: return@firstNotNullOfOrNull null
             match.groupValues[1].replace(" ", "").replace('－', '-').replace('.', '-')
         }
@@ -92,7 +93,8 @@ object HudObservationParser {
         for (line in lines) {
             val match = after.find(line.text) ?: before.find(line.text) ?: continue
             val value = match.groupValues[1].toIntOrNull() ?: continue
-            if (value in allowed) return observed(value, 0.90f, nowMs)
+            if (line.confidence < MIN_CONFIDENCE) continue
+            if (value in allowed) return observed(value, line.confidence, nowMs)
         }
         return unknown(nowMs)
     }
