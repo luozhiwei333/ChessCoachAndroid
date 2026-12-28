@@ -1,0 +1,46 @@
+import importlib.util
+import json
+import os
+import unittest
+
+SCRIPT = os.path.join(os.path.dirname(os.path.dirname(__file__)), "fetch_s19_jcc_equipment_icons.py")
+SPEC = importlib.util.spec_from_file_location("fetch_s19_jcc_equipment_icons", SCRIPT)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+class FetchS19JccEquipmentIconsTest(unittest.TestCase):
+    def test_parses_current_patch_equipment_rows(self):
+        rows = [
+            {"equipId": "item_1", "name": "无尽之刃",
+             "icon": "https://img.dataj.cc/item_1.png", "sampleCount": 100}
+        ]
+        flight = 'prefix "initialRows":' + json.dumps(rows, ensure_ascii=False) + " suffix"
+        html = "S19 19.2d " + "self.__next_f.push([1," + json.dumps(flight, ensure_ascii=False) + "])"
+        entries = MODULE.parse_equipment_page(html)
+        self.assertEqual(1, len(entries))
+        self.assertEqual("item_1", entries[0]["id"])
+        self.assertEqual("无尽之刃", entries[0]["name"])
+        self.assertEqual("19.2d", entries[0]["sourceVersion"])
+
+    def test_derives_stable_id_when_page_has_no_source_id(self):
+        rows = [{"name": "装备甲", "icon": "https://img.dataj.cc/a.png"}]
+        flight = 'prefix "initialRows":' + json.dumps(rows, ensure_ascii=False) + " suffix"
+        html = "S19 19.2d " + "self.__next_f.push([1," + json.dumps(flight, ensure_ascii=False) + "])"
+        a = MODULE.parse_equipment_page(html)[0]["id"]
+        b = MODULE.parse_equipment_page(html)[0]["id"]
+        self.assertEqual(a, b)
+        self.assertTrue(a.startswith("jcc_s19_item_"))
+
+    def test_rejects_wrong_patch_or_missing_icon(self):
+        with self.assertRaises(ValueError):
+            MODULE.parse_equipment_page("S19 19.1")
+        rows = [{"name": "无图标装备"}]
+        flight = 'prefix "initialRows":' + json.dumps(rows, ensure_ascii=False) + " suffix"
+        html = "S19 19.2d " + "self.__next_f.push([1," + json.dumps(flight, ensure_ascii=False) + "])"
+        with self.assertRaises(ValueError):
+            MODULE.parse_equipment_page(html)
+
+
+if __name__ == "__main__":
+    unittest.main()
