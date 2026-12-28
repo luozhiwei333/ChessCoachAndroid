@@ -33,21 +33,27 @@ class ShopRegionCalibrationTest {
     )
 
     @Test fun unverifiedCalibrationNeverPromotesCandidateRow() {
-        val result = calibration(false).validate(row(), 2000, 1000)
+        val result = calibration(false).validate(row(), 2000, 1000, "test-build")
         assertFalse(result.accepted)
         assertTrue(result.reason.contains("真机校准"))
         assertTrue(result.slots.isEmpty())
     }
 
     @Test fun matchingVerifiedGeometryMapsExactlyFiveSlots() {
-        val result = calibration().validate(row(), 2000, 1000)
+        val result = calibration().validate(row(), 2000, 1000, "test-build")
         assertTrue(result.reason, result.accepted)
         assertEquals(5, result.slots.size)
         assertEquals((0..4).toList(), result.slots.map { it.slotIndex })
     }
 
+    @Test fun differentGameBuildIsRejected() {
+        val result = calibration().validate(row(), 2000, 1000, "different-build")
+        assertFalse(result.accepted)
+        assertTrue(result.reason.contains("构建版本"))
+    }
+
     @Test fun aspectRatioMismatchIsRejected() {
-        val result = calibration().validate(row(), 2400, 1080)
+        val result = calibration().validate(row(), 2400, 1080, "test-build")
         assertFalse(result.accepted)
         assertTrue(result.reason.contains("宽高比"))
     }
@@ -58,13 +64,13 @@ class ShopRegionCalibrationTest {
                 if (index == 2) candidate.copy(normalizedCenterX = 0.57f) else candidate
             }
         )
-        val result = calibration().validate(displaced, 2000, 1000)
+        val result = calibration().validate(displaced, 2000, 1000, "test-build")
         assertFalse(result.accepted)
         assertTrue(result.reason.contains("位置不匹配"))
     }
     @Test fun nonFiniteCalibrationValuesAreRejected() {
         val invalid = calibration().copy(screenAspectRatio = Float.NaN)
-        val result = invalid.validate(row(), 2000, 1000)
+        val result = invalid.validate(row(), 2000, 1000, "test-build")
         assertFalse(result.accepted)
         assertTrue(result.reason.contains("宽高比"))
     }
@@ -73,14 +79,14 @@ class ShopRegionCalibrationTest {
         val overlapping = calibration().copy(
             slotCentersX = listOf(0.30f, 0.34f, 0.50f, 0.60f, 0.70f)
         )
-        val result = overlapping.validate(row(), 2000, 1000)
+        val result = overlapping.validate(row(), 2000, 1000, "test-build")
         assertFalse(result.accepted)
         assertTrue(result.reason.contains("校准参数无效"))
     }
 
     @Test fun slotBoundsMustRemainInsideCalibratedRoi() {
         val outside = calibration().copy(slotHalfHeight = 0.12f)
-        val result = outside.validate(row(), 2000, 1000)
+        val result = outside.validate(row(), 2000, 1000, "test-build")
         assertFalse(result.accepted)
         assertTrue(result.reason.contains("校准参数无效"))
     }
@@ -91,7 +97,7 @@ class ShopRegionCalibrationTest {
                 if (index == 1) candidate.copy(confidence = Float.NaN) else candidate
             }
         )
-        val result = calibration().validate(invalidRow, 2000, 1000)
+        val result = calibration().validate(invalidRow, 2000, 1000, "test-build")
         assertFalse(result.accepted)
         assertTrue(result.reason.contains("候选置信度"))
     }
