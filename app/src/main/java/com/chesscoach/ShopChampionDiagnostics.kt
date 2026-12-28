@@ -57,7 +57,8 @@ object ShopChampionDiagnostics {
     /**
      * Produces a weak geometric hypothesis for a five-card horizontal row.
      * This is not proof that the row is the shop: board labels and bench OCR
-     * can also form rows. Callers must keep it diagnostic-only until validated.
+     * can also form rows. Repeated champion IDs are allowed because geometry
+     * identifies separate slots; identity must not be used as a slot count.
      */
     fun findFiveCardRowHypotheses(
         candidates: List<Candidate>,
@@ -89,7 +90,6 @@ object ShopChampionDiagnostics {
 
             for (start in 0..distinctX.size - 5) {
                 val five = distinctX.subList(start, start + 5)
-                if (five.map { it.championId }.distinct().size != 5) continue
                 val gaps = (0 until 4).map {
                     five[it + 1].normalizedCenterX - five[it].normalizedCenterX
                 }
@@ -106,7 +106,9 @@ object ShopChampionDiagnostics {
                 }
                 val hypothesis = RowHypothesis(five.toList(), centerY, bandName, cv)
                 if (rows.none { old ->
-                    old.candidates.map { it.championId }.toSet() == five.map { it.championId }.toSet() &&
+                    old.candidates.map { it.normalizedCenterX }.zip(five.map { it.normalizedCenterX })
+                        .all { (a, b) -> kotlin.math.abs(a - b) < 0.02f } &&
+                        old.candidates.size == five.size &&
                         kotlin.math.abs(old.normalizedCenterY - centerY) < 0.025f
                 }) rows.add(hypothesis)
             }
