@@ -71,8 +71,9 @@ object HudObservationParser {
         val candidate = lines.firstNotNullOfOrNull { line ->
             val centerY = (line.top + line.bottom) / 2f / height
             val centerX = (line.left + line.right) / 2f / width
-            // Stage badge on the tested mobile landscape frame sits near y=0.90.
-            if (centerY !in 0.18f..0.98f || centerX !in 0.12f..0.88f) return@firstNotNullOfOrNull null
+            // The game stage badge is in the top HUD band on the captured 1280x576 frame.
+            // Keep this normalized so the same ROI works for the 2x retry bitmap.
+            if (centerY !in 0.0f..0.15f || centerX !in 0.12f..0.88f) return@firstNotNullOfOrNull null
             val match = pattern.find(line.text) ?: return@firstNotNullOfOrNull null
             match.groupValues[1].replace(" ", "").replace('－', '-').replace('.', '-')
         }
