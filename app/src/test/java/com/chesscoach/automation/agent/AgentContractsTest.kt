@@ -43,4 +43,18 @@ class AgentContractsTest {
         val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f1")
         assertEquals(ActionGateResult.Rejected("stale_frame"), ActionPreconditionGate.validate(obs, action, 12_000L))
     }
+
+    @Test fun rejectsObservationValuesFromAnotherFrame() {
+        val obs = observation(gold = RecognizedValue(10, 0.99f, "test", "old-frame"))
+        val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f1")
+        assertEquals(ActionGateResult.Rejected("stale_gold_observation"), ActionPreconditionGate.validate(obs, action, 10_100L))
+    }
+
+    @Test fun rejectsMalformedCloudImagePayload() {
+        try {
+            CloudFramePayload("f1", "image/jpeg", "not-base64!", 1280, 576)
+            throw AssertionError("Expected malformed payload rejection")
+        } catch (_: IllegalArgumentException) { }
+    }
+
 }
