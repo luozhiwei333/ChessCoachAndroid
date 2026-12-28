@@ -26,16 +26,19 @@ data class ShopRegionCalibration(
         val reason: String,
         val slots: List<ShopSlotObservation> = emptyList(),
         val calibrationId: String? = null,
-        val gameBuild: String? = null
+        val gameBuild: String? = null,
+        val frameId: String? = null
     )
 
     fun validate(
         row: ShopChampionDiagnostics.RowHypothesis,
+        frameId: String,
         actualWidth: Int,
         actualHeight: Int,
         actualGameBuild: String,
         minConfidence: Float = 0.85f
     ): Validation {
+        if (frameId.isBlank()) return Validation(false, "缺少原始画面帧标识")
         if (!verifiedOnDevice) return Validation(false, "商店区域尚未经过真机校准")
         if (calibrationId.isBlank() || gameBuild.isBlank() || actualGameBuild.isBlank()) {
             return Validation(false, "缺少游戏构建版本或校准标识")
@@ -83,6 +86,6 @@ data class ShopRegionCalibration(
             }
             slots += ShopSlotObservation(index, candidate.championId, candidate.cost, candidate.confidence)
         }
-        return Validation(true, "五个候选均落入已验证的商店槽位", slots, calibrationId, gameBuild)
+        return Validation(true, "五个候选均落入已验证的商店槽位", slots, calibrationId, gameBuild, frameId)
     }
 }
