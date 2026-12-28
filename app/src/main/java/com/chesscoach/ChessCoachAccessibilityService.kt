@@ -33,6 +33,10 @@ class ChessCoachAccessibilityService : AccessibilityService() {
 
         fun isConnected(): Boolean = instance != null
 
+        /** True only when the official JCC CN package is the active application window. */
+        fun isTargetGameForeground(): Boolean =
+            instance?.getForegroundPackage() == TARGET_GAME_PACKAGE
+
         /** Explicit user opt-in is required for any gesture to be dispatched. */
         fun setAutomationEnabled(enabled: Boolean) {
             automationEnabled.set(enabled)
