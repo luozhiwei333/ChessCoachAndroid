@@ -168,3 +168,10 @@ Third-party notices
    - License: MIT (see upstream LICENSE).
    - Adaptation: `tools/fetch_s19_jcc_augment_icons.py` changes the requested dataj set to 19, adds response validation, image-signature checks and SHA-256 manifests, and writes only to a staging directory.
    - No upstream S18 icon files are copied. Downloaded candidate artwork is marked third-party/unverified and redistribution is disabled; it is not automatically packaged into the Android app.
+
+2. Sunflower
+   Repository: https://github.com/Carey8175/Sunflower
+   Copyright (c) 2024 Wang Wenjie
+   License: MIT
+   The agent domain contracts in app/src/main/java/com/chesscoach/automation/agent/AgentContracts.kt are newly written adaptations of Sunflower's concepts (GameState, BasicGameInfo, Chess, and action separation); no upstream Python implementation is copied verbatim. Old fixed coordinates and ADB transport are intentionally excluded.
+   The MIT license requires the copyright and permission notice to be included in substantial copies. See the upstream LICENSE file for the complete text.
