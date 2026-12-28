@@ -384,6 +384,7 @@ class CaptureService : Service() {
         val gold: Int? = null,
         val hp: Int? = null,
         val level: Int? = null,
+        val experience: Int? = null,
         val rawText: String = "",
         val isGameScreen: Boolean = false
     )
