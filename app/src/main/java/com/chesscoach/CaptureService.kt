@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.Image
@@ -501,6 +502,17 @@ class CaptureService : Service() {
         return bitmap
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun createOverlayBackground(alphaPercent: Int): GradientDrawable {
+        val alpha = (alphaPercent.coerceIn(20, 100) * 255 / 100)
+        return GradientDrawable().apply {
+            setColor(android.graphics.Color.argb(alpha, 22, 31, 46))
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), android.graphics.Color.argb(150, 105, 145, 205))
+        }
+    }
+
     private fun hideOverlay() {
         mainHandler.post {
             overlay?.let {
@@ -537,12 +549,19 @@ class CaptureService : Service() {
                     overlay = TextView(this).apply {
                         textSize = getSharedPreferences("coach_settings", MODE_PRIVATE)
                             .getInt("overlay_size", 13).coerceIn(10, 22).toFloat()
-                        setTextColor(android.graphics.Color.WHITE)
-                        val alphaPercent = getSharedPreferences("coach_settings", MODE_PRIVATE)
-                            .getInt("overlay_alpha", 86).coerceIn(20, 100)
-                        val alpha = (alphaPercent * 255 / 100)
-                        setBackgroundColor(android.graphics.Color.argb(alpha, 34, 39, 51))
-                        setPadding(18, 14, 18, 14)
+                        setTextColor(android.graphics.Color.rgb(245, 248, 255))
+                        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                        setLineSpacing(dp(3).toFloat(), 1.04f)
+                        includeFontPadding = false
+                        gravity = Gravity.START
+                        minWidth = dp(170)
+                        maxWidth = dp(300)
+                        elevation = dp(8).toFloat()
+                        setPadding(dp(14), dp(12), dp(14), dp(12))
+                        background = createOverlayBackground(
+                            getSharedPreferences("coach_settings", MODE_PRIVATE)
+                                .getInt("overlay_alpha", 86).coerceIn(20, 100)
+                        )
                     }
 
                     val params = WindowManager.LayoutParams(
@@ -602,7 +621,7 @@ class CaptureService : Service() {
 
                 val alphaPercent = getSharedPreferences("coach_settings", MODE_PRIVATE)
                     .getInt("overlay_alpha", 86).coerceIn(20, 100)
-                overlay?.setBackgroundColor(android.graphics.Color.argb(alphaPercent * 255 / 100, 34, 39, 51))
+                overlay?.background = createOverlayBackground(alphaPercent)
                 overlay?.textSize = getSharedPreferences("coach_settings", MODE_PRIVATE)
                     .getInt("overlay_size", 13).coerceIn(10, 22).toFloat()
                 overlay?.text = message
