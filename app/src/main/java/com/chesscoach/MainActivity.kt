@@ -41,6 +41,20 @@ class MainActivity : Activity() {
                 startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
             }
         })
+        var recognitionEnabled = getSharedPreferences("coach_settings", MODE_PRIVATE)
+            .getBoolean("recognition_enabled", false)
+        layout.addView(Button(this).apply {
+            text = if (recognitionEnabled) "暂停对局识别" else "开始对局识别"
+            setOnClickListener {
+                recognitionEnabled = !recognitionEnabled
+                getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
+                    .putBoolean("recognition_enabled", recognitionEnabled).apply()
+                startService(Intent(this@MainActivity, CaptureService::class.java)
+                    .setAction("com.chesscoach.TOGGLE_RECOGNITION")
+                    .putExtra("enabled", recognitionEnabled))
+                text = if (recognitionEnabled) "暂停对局识别" else "开始对局识别"
+            }
+        })
         layout.addView(Button(this).apply {
             text = "显示 / 隐藏游戏助手"
             setOnClickListener {
