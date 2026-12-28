@@ -1,0 +1,241 @@
+package com.chesscoach
+
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Read-only port of the green-health-bar segmentation approach from
+ * zhansan379/jcc_s18 (MIT). The Android adaptation consumes MediaProjection
+ * ARGB pixels directly, scales thresholds by frame height, and refuses to
+ * guess board-vs-bench on the wide mobile layout not calibrated upstream.
+ *
+ * This first port deliberately reports only visible bar geometry and
+ * conservative star-marker estimates. It does not infer champion identities.
+ */
+object BoardUnitVision {
+    enum class Area { BOARD, BENCH, UNKNOWN }
+
+    data class UnitCandidate(
+        val left: Float,
+        val top: Float,
+        val right: Float,
+        val bottom: Float,
+        val starLevel: Int?,
+        val area: Area,
+        val confidence: Float
+    )
+
+    private data class Segment(
+        var left: Int,
+        var top: Int,
+        var right: Int,
+        var bottom: Int,
+        var rows: Int
+    )
+
+    fun detect(width: Int, height: Int, argb: IntArray): List<UnitCandidate> {
+        require(width > 0 && height > 0)
+        require(argb.size == width * height)
+        val scale = height / 1097f
+        if (scale <= 0f) return emptyList()
+
+        val minWidth = max(8, (55f * scale).toInt())
+        val maxWidth = max(minWidth, (150f * scale).toInt())
+        val minHeight = max(2, (4f * scale).toInt())
+        val maxHeight = max(minHeight + 1, (20f * scale).toInt())
+        val minRows = max(2, ceil(4f * scale).toInt())
+        val rowGap = max(1, (2f * scale).toInt())
+        val closeGap = max(1, (6f * scale).toInt())
+
+        val segments = ArrayList<Segment>()
+        for (y in 0 until height) {
+            var x = 0
+            while (x < width) {
+                while (x < width && !isMintGreen(argb[y * width + x])) x++
+                if (x >= width) break
+                val start = x
+                var lastGreen = x
+                x++
+                while (x < width) {
+                    if (isMintGreen(argb[y * width + x])) {
+                        lastGreen = x
+                        x++
+                    } else {
+                        var next = x
+                        while (next < width && next - x <= closeGap &&
+                            !isMintGreen(argb[y * width + next])) next++
+                        if (next < width && next - x <= closeGap &&
+                            isMintGreen(argb[y * width + next])) {
+                            x = next + 1
+                            lastGreen = next
+                        } else break
+                    }
+                }
+                val end = lastGreen + 1
+                val runWidth = end - start
+                if (runWidth in minWidth..maxWidth) {
+                    val existing = segments.firstOrNull { seg ->
+                        y - seg.bottom <= rowGap && y >= seg.bottom &&
+                            overlap(seg.left, seg.right, start, end) >
+                            0.60f * min(seg.right - seg.left, end - start)
+                    }
+                    if (existing == null) {
+                        segments.add(Segment(start, y, end, y + 1, 1))
+                    } else {
+                        existing.bottom = y + 1
+                        existing.left = min(existing.left, start)
+                        existing.right = max(existing.right, end)
+                        existing.rows++
+                    }
+                }
+            }
+        }
+
+        val isWideMobile = width.toFloat() / height.toFloat() > 2.0f
+        val calibratedPcLayout = width.toFloat() / height.toFloat() in 1.65f..1.90f
+        val out = ArrayList<UnitCandidate>()
+        for (bar in segments) {
+            val barHeight = bar.bottom - bar.top
+            val barWidth = bar.right - bar.left
+            if (barHeight !in minHeight..maxHeight || bar.rows < minRows) continue
+            if (bar.top.toFloat() / height > 0.755f) continue
+            if (!hasDarkFrame(argb, width, height, bar, scale)) continue
+            if (looksLikePlayerHealthBar(argb, width, height, bar, scale)) continue
+
+            val star = classifyStar(argb, width, height, bar, scale)
+            val centerY = (bar.top + bar.bottom) * 0.5f / height
+            val area = when {
+                calibratedPcLayout && centerY >= 0.580f -> Area.BENCH
+                calibratedPcLayout -> Area.BOARD
+                isWideMobile -> Area.UNKNOWN
+                else -> Area.UNKNOWN
+            }
+            val geometryScore = (0.55f + 0.10f * min(1f, bar.rows / (8f * scale).coerceAtLeast(1f)))
+                .coerceIn(0.55f, 0.85f)
+            out.add(
+                UnitCandidate(
+                    left = bar.left.toFloat() / width,
+                    top = bar.top.toFloat() / height,
+                    right = bar.right.toFloat() / width,
+                    bottom = bar.bottom.toFloat() / height,
+                    starLevel = star,
+                    area = area,
+                    confidence = if (star == null) geometryScore * 0.85f else geometryScore
+                )
+            )
+        }
+        return out.sortedWith(compareBy<UnitCandidate> { it.top }.thenBy { it.left })
+    }
+
+    private fun isMintGreen(pixel: Int): Boolean {
+        val r = (pixel shr 16) and 0xff
+        val g = (pixel shr 8) and 0xff
+        val b = pixel and 0xff
+        return g > 150 && g - r > 35 && b > 60
+    }
+
+    private fun overlap(a0: Int, a1: Int, b0: Int, b1: Int): Float =
+        (min(a1, b1) - max(a0, b0)).coerceAtLeast(0).toFloat()
+
+    private fun hasDarkFrame(
+        pixels: IntArray, width: Int, height: Int, bar: Segment, scale: Float
+    ): Boolean {
+        val padTop = max(1, (3f * scale).toInt())
+        val padBottom = max(1, (4f * scale).toInt())
+        if (bar.top < padTop || bar.bottom + padBottom > height) return false
+        var topDark = 0
+        var topTotal = 0
+        for (y in bar.top - padTop until bar.top) {
+            for (x in bar.left until bar.right) {
+                topTotal++
+                if (maxRgb(pixels[y * width + x]) < 70) topDark++
+            }
+        }
+        var bottomDark = 0
+        var bottomTotal = 0
+        for (y in bar.bottom until bar.bottom + padBottom) {
+            for (x in bar.left until bar.right) {
+                bottomTotal++
+                if (maxRgb(pixels[y * width + x]) < 70) bottomDark++
+            }
+        }
+        return topTotal > 0 && bottomTotal > 0 &&
+            topDark.toFloat() / topTotal >= 0.55f &&
+            bottomDark.toFloat() / bottomTotal >= 0.55f
+    }
+
+    private fun looksLikePlayerHealthBar(
+        pixels: IntArray, width: Int, height: Int, bar: Segment, scale: Float
+    ): Boolean {
+        val h = bar.bottom - bar.top
+        val x0 = (bar.left - (h * 4.5f).toInt()).coerceAtLeast(0)
+        if (x0 >= bar.left) return false
+        val y0 = (bar.top - (6f * scale).toInt()).coerceAtLeast(0)
+        val y1 = (bar.bottom + (6f * scale).toInt()).coerceAtMost(height)
+        var white = 0
+        for (y in y0 until y1) for (x in x0 until bar.left) {
+            val p = pixels[y * width + x]
+            val mx = maxRgb(p)
+            val mn = minRgb(p)
+            if (mx > 185 && mx - mn < 40) white++
+        }
+        return white > max(5, (25f * scale * scale).toInt())
+    }
+
+    private fun classifyStar(
+        pixels: IntArray, width: Int, height: Int, bar: Segment, scale: Float
+    ): Int? {
+        val x0 = (bar.left - (42f * scale).toInt()).coerceAtLeast(0)
+        val x1 = (bar.left + (42f * scale).toInt()).coerceAtMost(width)
+        val y0 = (bar.top - (10f * scale).toInt()).coerceAtLeast(0)
+        val y1 = (bar.bottom + (8f * scale).toInt()).coerceAtMost(height)
+        var colorful = 0
+        var silver = 0
+        var gold = 0
+        for (y in y0 until y1) for (x in x0 until x1) {
+            val p = pixels[y * width + x]
+            val r = (p shr 16) and 0xff
+            val g = (p shr 8) and 0xff
+            val b = p and 0xff
+            val mx = max(r, max(g, b))
+            val mn = min(r, min(g, b))
+            if (mx <= 70 || mx - mn <= 20) continue
+            colorful++
+            val (hue, sat, value) = hsv(r, g, b)
+            if (hue in 165f..225f && sat < 0.35f && value > 0.50f) silver++
+            if (hue in 30f..62f && sat > 0.55f && value > 0.80f) gold++
+        }
+        val areaScale = (scale * scale).coerceAtLeast(0.12f)
+        if (colorful < max(5, (15f * areaScale).toInt())) return null
+        val threshold = max(8, (60f * areaScale).toInt())
+        return when {
+            silver > threshold -> 2
+            gold > threshold -> 3
+            else -> 1
+        }
+    }
+
+    private fun hsv(r: Int, g: Int, b: Int): Triple<Float, Float, Float> {
+        val rf = r / 255f
+        val gf = g / 255f
+        val bf = b / 255f
+        val mx = max(rf, max(gf, bf))
+        val mn = min(rf, min(gf, bf))
+        val d = mx - mn
+        val h = when {
+            d == 0f -> 0f
+            mx == rf -> (60f * (((gf - bf) / d) % 6f) + 360f) % 360f
+            mx == gf -> 60f * ((bf - rf) / d + 2f)
+            else -> 60f * ((rf - gf) / d + 4f)
+        }
+        val s = if (mx == 0f) 0f else d / mx
+        return Triple(h, s, mx)
+    }
+
+    private fun maxRgb(pixel: Int): Int =
+        max((pixel shr 16) and 0xff, max((pixel shr 8) and 0xff, pixel and 0xff))
+
+    private fun minRgb(pixel: Int): Int =
+        min((pixel shr 16) and 0xff, min((pixel shr 8) and 0xff, pixel and 0xff))
+}
