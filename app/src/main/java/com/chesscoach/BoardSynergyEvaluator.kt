@@ -18,6 +18,31 @@ data class BoardSynergyResult(
 
 /** Deterministic S19 trait counter. It does not infer board identities or claim game unlock state. */
 object BoardSynergyEvaluator {
+    /** Returns null when the board is absent, stale, or not confidently identified. */
+    fun evaluateObservation(
+        observation: com.chesscoach.automation.agent.GameObservation,
+        emblemTraitNames: Set<String>,
+        champions: ChampionCatalog,
+        traits: TraitCatalog,
+        minimumConfidence: Float = 0.90f
+    ): BoardSynergyResult? {
+        require(minimumConfidence in 0f..1f)
+        if (observation.screenState != com.chesscoach.automation.agent.GameScreenState.IN_GAME ||
+            observation.board.isEmpty()
+        ) return null
+        val championIds = mutableListOf<String>()
+        for (unit in observation.board) {
+            val recognized = unit.championId ?: return null
+            val id = recognized.value?.takeIf { it.isNotBlank() } ?: return null
+            if (recognized.frameId != observation.frame.frameId ||
+                recognized.confidence < minimumConfidence ||
+                id !in champions.entries.map { it.id }
+            ) return null
+            championIds.add(id)
+        }
+        return evaluate(championIds, emblemTraitNames, champions, traits)
+    }
+
     fun evaluate(
         championIds: List<String>,
         emblemTraitNames: Set<String>,
