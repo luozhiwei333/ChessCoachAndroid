@@ -1,0 +1,46 @@
+package com.chesscoach.automation.agent
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AgentContractsTest {
+    private fun observation(
+        screen: GameScreenState = GameScreenState.IN_GAME,
+        frameId: String = "f1",
+        gold: RecognizedValue<Int>? = RecognizedValue(10, 0.99f, "test", frameId),
+        shop: List<ShopSlotObservation> = listOf(
+            ShopSlotObservation(0, RecognizedValue("champion_a", 0.99f, "test", frameId), RecognizedValue(1, 0.99f, "test", frameId))
+        )
+    ) = GameObservation(
+        FrameDescriptor(1280, 576, 0, 10_000L, frameId), screen, null, gold, null, null, null, shop, emptyList(), emptyList()
+    )
+
+    @Test fun normalizedPointUsesActualFrameDimensions() {
+        assertEquals(PixelPoint(639, 287), NormalizedPoint(0.5f, 0.5f).toPixel(FrameDescriptor(1280, 576, 0, 1L, "f")))
+    }
+
+    @Test fun rejectsShopBuyWhenGoldIsUnknown() {
+        val obs = observation(gold = null)
+        val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f1")
+        assertEquals(ActionGateResult.Rejected("unknown_gold"), ActionPreconditionGate.validate(obs, action, 10_100L))
+    }
+
+    @Test fun rejectsActionBasedOnOldFrame() {
+        val obs = observation()
+        val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "old")
+        assertEquals(ActionGateResult.Rejected("frame_mismatch"), ActionPreconditionGate.validate(obs, action, 10_100L))
+    }
+
+    @Test fun allowsGroundedShopBuy() {
+        val obs = observation()
+        val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f1")
+        assertTrue(ActionPreconditionGate.validate(obs, action, 10_100L) is ActionGateResult.Allowed)
+    }
+
+    @Test fun rejectsStaleFrame() {
+        val obs = observation()
+        val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f1")
+        assertEquals(ActionGateResult.Rejected("stale_frame"), ActionPreconditionGate.validate(obs, action, 12_000L))
+    }
+}
