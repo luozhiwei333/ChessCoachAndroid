@@ -1,14 +1,22 @@
 package com.chesscoach
 
-import android.graphics.Rect
-import com.google.mlkit.vision.text.Text
+/**
+ * Engine-neutral OCR line. Coordinates are in the same pixel space as the
+ * bitmap passed to the OCR engine, allowing ML Kit and PaddleOCR to share
+ * the same conservative game-state parser.
+ */
+data class OcrLine(
+    val text: String,
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int,
+    val confidence: Float = 0f
+)
 
 /**
- * Conservative HUD parser.
- *
- * Coordinates are normalized against the actual captured bitmap, not fixed
- * pixel thresholds. Only explicitly labelled numeric values are accepted;
- * unlabelled numbers elsewhere on the screen are deliberately ignored.
+ * Conservative HUD parser. Numeric values are accepted only when explicitly
+ * labelled; no arbitrary screen number is guessed to be gold/HP/level.
  */
 data class HudObservation(
     val stage: ObservedValue<String>,
@@ -36,7 +44,7 @@ object HudObservationParser {
         "等待战斗结束", "金币", "等级"
     )
 
-    fun parse(lines: List<Text.Line>, imageWidth: Int, imageHeight: Int, nowMs: Long): HudObservation {
+    fun parse(lines: List<OcrLine>, imageWidth: Int, imageHeight: Int, nowMs: Long): HudObservation {
         val clean = lines.filterNot { line ->
             overlayMarkers.any { marker -> line.text.contains(marker, ignoreCase = true) }
         }
@@ -46,40 +54,33 @@ object HudObservationParser {
         val level = parseLabelledInt(clean, listOf("等级", "人口"), 1..11, nowMs)
         val experience = parseLabelledInt(clean, listOf("经验"), 0..100, nowMs)
         val text = clean.joinToString("\n") { it.text }
-        // A narrow stage badge is a strong signal even when ML Kit returns one line.
         val likelyGame = stage.isReliable(MIN_CONFIDENCE) &&
             (gameMarkers.any { text.contains(it, ignoreCase = true) } || clean.isNotEmpty())
 
-        return HudObservation(
-            stage, gold, health, level, experience, likelyGame, clean.size
-        )
+        return HudObservation(stage, gold, health, level, experience, likelyGame, clean.size)
     }
 
     private fun parseStage(
-        lines: List<Text.Line>,
+        lines: List<OcrLine>,
         width: Int,
         height: Int,
         nowMs: Long
     ): ObservedValue<String> {
         if (width <= 0 || height <= 0) return unknown(nowMs)
-        val pattern = Regex("(?:阶段\\s*)?([1-6]\\s*[-－]\\s*[1-7])")
+        val pattern = Regex("(?:阶段\\s*)?([1-9]\\s*[-－.]\\s*[1-7])")
         val candidate = lines.firstNotNullOfOrNull { line ->
-            val box = line.boundingBox ?: return@firstNotNullOfOrNull null
-            val centerY = (box.top + box.bottom) / 2f / height
-            val centerX = (box.left + box.right) / 2f / width
-            // Stage HUD is expected in the upper band; use proportions so
-            // portrait/landscape and different capture sizes share one rule.
-            // On the 1280x576 mobile landscape capture, the stage badge is near
-            // the bottom-center (around y=0.90), not the top.
+            val centerY = (line.top + line.bottom) / 2f / height
+            val centerX = (line.left + line.right) / 2f / width
+            // Stage badge on the tested mobile landscape frame sits near y=0.90.
             if (centerY !in 0.18f..0.98f || centerX !in 0.12f..0.88f) return@firstNotNullOfOrNull null
             val match = pattern.find(line.text) ?: return@firstNotNullOfOrNull null
-            match.groupValues[1].replace(" ", "").replace('－', '-')
+            match.groupValues[1].replace(" ", "").replace('－', '-').replace('.', '-')
         }
         return if (candidate != null) observed(candidate, 0.92f, nowMs) else unknown(nowMs)
     }
 
     private fun parseLabelledInt(
-        lines: List<Text.Line>,
+        lines: List<OcrLine>,
         labels: List<String>,
         allowed: IntRange,
         nowMs: Long
