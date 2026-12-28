@@ -94,3 +94,12 @@
 - app/src/main/assets/s19_augments_zh_cn.json 仍未出现在实验分支文件树中；目前符文目录加载器会安全拒绝空/缺失目录，不会凭空识别或评分符文。
 - 当前实验分支最新数据台账提交 bce64bcd77881c1d5ed3cb391ee7284c8d2c60f1 的 GitHub Actions Android APK Build 已完成，build job 结论为 success，并产出 ChessCoach-debug artifact（ID 18024424012）。这仅证明该提交可构建，不代表国服数据目录已完整，也不代表实机识别链路已验证。
 - 仍未获得可靠的国服每费商店概率、每个弈子的初始复制数，以及全部32个解锁任务的无冲突完整清单。上述数据继续保持 unknown / third_party_unverified，不得参与精确预测。
+
+
+## 2026-12-28 弈子 OCR 目录资产落地
+
+- 新增 `app/src/main/assets/s19_champions_zh_cn.json`，包含 AITFT 金铲铲 S19 19.2d 资料页列出的 94 项弈子名称与费用分布：1费15、2费18、3费16、4费22、5费19、7费4。
+- 该文件的 `id` 是应用内部稳定标识（`jcc_s19_<cost>_<index>`），**不是游戏客户端/官方弈子ID**。`source` 明确标记 `third_party_unverified`。它目前只可作为后续 OCR 名称映射的候选字典，不能用于证明技能数值、卡池复制数、商店概率或解锁条件。
+- 费用档位名单与 AITFT 金铲铲资料页的 94 项清单一致；仍有第三方名单冲突（例如18183五费18名）。因此该资产不是“官方核验版”，后续需继续与国服图鉴、19.2d官方公告逐项对照。
+- 当前 `CaptureService` 尚未调用 `ChampionCatalogLoader` / `ShopChampionParser`；原因是 `ShopChampionParser` 要求输入已校准的商店局部裁剪图，而当前采集链尚未建立可靠的五格商店ROI。不能把整屏OCR文本直接喂给它，否则可能把棋盘、备战席和装备文字误认成商店。
+- 因此本次只落地候选词典，尚未宣称商店五格已接入或可实时识别。下一步先实现适配手机实际宽高比的商店ROI定位与诊断，再接入解析器，并以实机日志确认五格坐标与置信度。
