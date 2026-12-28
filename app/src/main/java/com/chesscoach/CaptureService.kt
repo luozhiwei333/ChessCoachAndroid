@@ -237,7 +237,7 @@ class CaptureService : Service() {
                 captureHandler
             )
 
-            showOverlay("教练运行中\n屏幕采集已启动")
+            overlayEnabled = true\n            overlayCollapsed = false\n            getSharedPreferences("coach_settings", MODE_PRIVATE).edit().putBoolean("overlay_visible", true).apply()\n            showOverlay("教练运行中\n屏幕采集已启动")
             updateNotification("屏幕采集运行中")
             registerDisplayRotationListener(density)
             log("屏幕采集启动成功")
