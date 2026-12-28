@@ -175,12 +175,69 @@ def entries_from_stats_page(html: str, identity_html: str = "", allow_external_p
         raise ValueError("DataJ S19 19.2d page yielded no icon entries")
     return entries
 
+
+def _norm_name(value: str) -> str:
+    return re.sub(r"[\\s\\p{Punct}，。！？、；：‘’“”【】（）《》·]+", "", (value or "").lower())
+
+
+def _icon_key(value: str) -> str:
+    tail = (value or "").split("?", 1)[0].rsplit("/", 1)[-1]
+    return re.sub(r"[^a-z0-9]", "", re.sub(r"\\.(png|webp|jpg)$", "", tail, flags=re.I).lower())
+
+
+def reconcile_stats_with_catalog(stats_entries: list[dict], api_entries: list[dict]) -> list[dict]:
+    """Attach API descriptions only when a 19.2d stats row matches by ID or icon+name."""
+    by_id = {str(entry["id"]): entry for entry in api_entries}
+    by_name = {}
+    by_icon = {}
+    for entry in api_entries:
+        by_name.setdefault(_norm_name(entry.get("name", "")), []).append(entry)
+        icon_key = _icon_key(entry.get("sourceUrl", ""))
+        if icon_key:
+            by_icon.setdefault(icon_key, []).append(entry)
+
+    reconciled = []
+    for stat in stats_entries:
+        candidate = by_id.get(str(stat.get("id", "")))
+        method = None
+        if candidate and _norm_name(candidate.get("name", "")) == _norm_name(stat.get("name", "")):
+            method = "id_and_name"
+        else:
+            stat_icon = _icon_key(stat.get("sourceUrl", ""))
+            icon_candidates = by_icon.get(stat_icon, []) if stat_icon else []
+            exact = [
+                item for item in icon_candidates
+                if _norm_name(item.get("name", "")) == _norm_name(stat.get("name", ""))
+            ]
+            if len(exact) == 1:
+                candidate = exact[0]
+                method = "name_and_icon"
+            else:
+                candidate = None
+
+        row = dict(stat)
+        row["apiMatched"] = candidate is not None
+        row["apiMatchMethod"] = method
+        if candidate:
+            row["apiId"] = candidate.get("id")
+            row["apiVersion"] = candidate.get("sourceVersion")
+            row["apiSetId"] = candidate.get("setId")
+            row["description"] = candidate.get("description", "")
+        else:
+            row["apiId"] = None
+            row["apiVersion"] = None
+            row["apiSetId"] = None
+            row["description"] = ""
+        reconciled.append(row)
+    return reconciled
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=OUT)
     parser.add_argument("--no-images", action="store_true")
     parser.add_argument("--stats-page-only", action="store_true", help="use the 19.2d stats page, not the season API")
     parser.add_argument("--allow-external-proof", action="store_true", help="allow the separately audited public page version when raw HTML omits it")
+    parser.add_argument("--reconcile-api", action="store_true", help="enrich current stats rows only when matched to the season API by ID/name or name/icon")
     parser.add_argument("--limit", type=int, default=0, help="download only the first N entries for a smoke test")
     parser.add_argument("--no-retain", action="store_true", help="verify and hash images, then delete binary files")
     args = parser.parse_args()
@@ -188,6 +245,7 @@ def main() -> int:
     source_url = API
     api_error = None
     api_data_keys = []
+    api_entries = []
     if args.stats_page_only:
         home, _ = get_bytes(HOME_PAGE)
         page, _ = get_bytes(STATS_PAGE)
@@ -199,7 +257,8 @@ def main() -> int:
         try:
             payload, _ = get_bytes(API)
             api_data_keys = sorted(((json.loads(payload.decode("utf-8")).get("data") or {}).keys()))
-            entries = parse_catalog(payload)
+            api_entries = parse_catalog(payload)
+            entries = api_entries
         except Exception as exc:
             api_error = str(exc)
             home, _ = get_bytes(HOME_PAGE)
@@ -208,6 +267,15 @@ def main() -> int:
                 page.decode("utf-8", "replace"), home.decode("utf-8", "replace"), args.allow_external_proof
             )
             source_url = STATS_PAGE
+    if args.stats_page_only and args.reconcile_api:
+        try:
+            api_payload, _ = get_bytes(API)
+            api_root = json.loads(api_payload.decode("utf-8"))
+            api_data_keys = sorted(((api_root.get("data") or {}).keys()))
+            api_entries = parse_catalog(api_payload)
+            entries = reconcile_stats_with_catalog(entries, api_entries)
+        except Exception as exc:
+            api_error = str(exc)
     source_catalog_count = len(entries)
     if args.limit > 0:
         entries = entries[:args.limit]
@@ -247,6 +315,11 @@ def main() -> int:
 
     version_counts = {}
     set_id_counts = {}
+    api_match_count = sum(1 for entry in entries if entry.get("apiMatched"))
+    api_version_counts = {}
+    for entry in api_entries:
+        version = entry.get("sourceVersion") or "(missing)"
+        api_version_counts[version] = api_version_counts.get(version, 0) + 1
     for entry in entries:
         version = entry.get("sourceVersion") or "(missing)"
         set_id = str(entry.get("setId") or "(missing)")
@@ -271,6 +344,9 @@ def main() -> int:
         "sourceCatalogCount": source_catalog_count,
         "sourceVersionCounts": version_counts,
         "sourceSetIdCounts": set_id_counts,
+        "apiMatchCount": api_match_count,
+        "apiUnmatchedCount": len(entries) - api_match_count if args.stats_page_only and args.reconcile_api else None,
+        "apiVersionCounts": api_version_counts,
         "sampleLimit": args.limit if args.limit > 0 else None,
         "downloadedCount": downloaded,
         "failed": failures,
@@ -291,6 +367,8 @@ def main() -> int:
         "apiDataKeys": api_data_keys,
         "sourceVersions": version_counts,
         "sourceSetIds": set_id_counts,
+        "apiMatches": api_match_count,
+        "apiVersions": api_version_counts,
         "downloaded": downloaded,
         "failed": len(failures),
         "manifest": os.path.relpath(manifest_path, ROOT),
