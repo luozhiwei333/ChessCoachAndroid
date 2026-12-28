@@ -32,6 +32,42 @@ class VisualAssetCatalogLoaderTest {
 
 
     @Test
+    fun acceptsChampionPortraitOnlyWithChampionIdentityMetadata() {
+        val portrait = """
+          {"id":"portrait_hero_a_1","name":"Hero A portrait","kind":"CHAMPION_PORTRAIT",
+           "assetPath":"s19_visual/hero_a.png",
+           "sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+           "sourceUrl":"https://jcc.qq.com/asset","rightsNote":"authorized test fixture",
+           "redistributionAllowed":true,"championId":"hero_a","starLevel":1}
+        """.trimIndent()
+        val withPortrait = json().replace(
+            "\"assets\":[", "\"assets\":[$portrait,")
+        val parsed = VisualAssetCatalogLoader.parse(withPortrait)!!
+        val entry = parsed.entries(VisualAssetKind.CHAMPION_PORTRAIT).single()
+        assertEquals("hero_a", entry.championId)
+        assertEquals(1, entry.starLevel)
+        assertTrue(entry.redistributionAllowed)
+    }
+
+    @Test
+    fun rejectsPortraitWithoutChampionIdOrWithInvalidStarLevel() {
+        val base = """
+          {"id":"portrait_hero_a","name":"Hero A","kind":"CHAMPION_PORTRAIT",
+           "assetPath":"s19_visual/hero_a.png",
+           "sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+           "sourceUrl":"https://jcc.qq.com/asset","rightsNote":"authorized test fixture",
+           "redistributionAllowed":true,"starLevel":4}
+        """.trimIndent()
+        assertNull(VisualAssetCatalogLoader.parse(json().replace(
+            "\"assets\":[", "\"assets\":[$base,")
+        ))
+        val missingId = base.replace(",\"starLevel\":4", "")
+        assertNull(VisualAssetCatalogLoader.parse(json().replace(
+            "\"assets\":[", "\"assets\":[$missingId,")
+        ))
+    }
+
+    @Test
     fun rejectsUnknownTemplateMode() {
         assertNull(VisualAssetCatalogLoader.parse(
             json().replace("\"redistributionAllowed\":true", "\"redistributionAllowed\":true,\"templateMode\":\"GUESS_MODE\"")
