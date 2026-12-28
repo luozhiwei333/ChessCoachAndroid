@@ -98,7 +98,14 @@ class MainActivity : Activity() {
             startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
         }
         workflow.addView(captureButton, itemParams())
-        val note = TextView(this).apply {\n            text = "进入游戏后，请直接使用悬浮助手上的「开始识别 / 暂停识别」和「隐藏助手」按钮。主程序仅负责权限授权与外观设置。"\n            textSize = 12f\n            setTextColor(muted)\n            setPadding(dp(4), dp(10), dp(4), dp(4))\n        }\n        workflow.addView(note, itemParams())\n        root.addView(workflow, sectionParams())
+        val note = TextView(this).apply {
+            text = "进入游戏后，请直接使用悬浮助手上的「开始识别 / 暂停识别」和「隐藏助手」按钮。主程序仅负责权限授权与外观设置。"
+            textSize = 12f
+            setTextColor(muted)
+            setPadding(dp(4), dp(10), dp(4), dp(4))
+        }
+        workflow.addView(note, itemParams())
+        root.addView(workflow, sectionParams())
 
         val appearance = card()
         addHeading(appearance, "悬浮助手外观", "调节遮挡程度与文字大小，按游戏画面自行调整。")
