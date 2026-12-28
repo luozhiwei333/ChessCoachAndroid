@@ -28,6 +28,8 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.TextView
+import android.widget.LinearLayout
+import android.widget.Button
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
@@ -48,7 +50,10 @@ class CaptureService : Service() {
     private var captureWidth = 0
     private var captureHeight = 0
     private var displayListener: DisplayManager.DisplayListener? = null
-    private var overlay: TextView? = null
+    private var overlay: LinearLayout? = null
+    private var overlayText: TextView? = null
+    @Volatile private var overlayCollapsed = false
+    @Volatile private var lastOverlayMessage = "教练已启动，等待游戏画面"
     private var overlayParams: WindowManager.LayoutParams? = null
     @Volatile private var overlayEnabled = false
     @Volatile private var recognitionEnabled = false
@@ -146,7 +151,7 @@ class CaptureService : Service() {
                 return START_STICKY
             }
             "com.chesscoach.UPDATE_OVERLAY" -> {
-                if (overlayEnabled) showOverlay(overlay?.text?.toString() ?: "助手运行中")
+                if (overlayEnabled) showOverlay(lastOverlayMessage)
                 return START_STICKY
             }
             "com.chesscoach.TOGGLE_RECOGNITION" -> {
@@ -514,123 +519,157 @@ class CaptureService : Service() {
     }
 
     private fun hideOverlay() {
-        mainHandler.post {
-            overlay?.let {
-                try { windowManager?.removeView(it) } catch (_: Exception) {}
+        overlayCollapsed = true
+        renderOverlay(lastOverlayMessage)
+        log("用户收起了游戏助手，保留悬浮入口")
+    }
+
+    private fun overlayButton(label: String, primary: Boolean = false, action: () -> Unit): Button {
+        return Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 11f
+            minHeight = dp(38)
+            minimumHeight = dp(38)
+            setPadding(dp(8), 0, dp(8), 0)
+            setTextColor(android.graphics.Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(if (primary) android.graphics.Color.rgb(47, 112, 205) else android.graphics.Color.rgb(53, 66, 84))
+                cornerRadius = dp(9).toFloat()
             }
-            overlay = null
-            log("用户隐藏了游戏助手")
+            setOnClickListener { action() }
         }
     }
 
-    private fun showOverlay(message: String) {
-        if (!overlayEnabled) return
+    private fun renderOverlay(message: String) {
+        if (!overlayEnabled || !Settings.canDrawOverlays(this)) return
         mainHandler.post {
-            if (!overlayEnabled) return@post
-            if (!Settings.canDrawOverlays(this)) {
-                log("悬浮窗权限不可用")
-                return@post
-            }
-
             try {
-                windowManager = getSystemService(
-                    WINDOW_SERVICE
-                ) as WindowManager
+                windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+                val prefs = getSharedPreferences("coach_settings", MODE_PRIVATE)
+                val alphaPercent = prefs.getInt("overlay_alpha", 86).coerceIn(20, 100)
+                val textSize = prefs.getInt("overlay_size", 13).coerceIn(10, 22).toFloat()
 
-                // 如果悬浮窗已脱离窗口，重新创建
                 if (overlay == null || overlay?.isAttachedToWindow != true) {
-                    overlay?.let {
-                        try {
-                            windowManager?.removeView(it)
-                        } catch (_: Exception) {
-                        }
+                    overlay?.let { try { windowManager?.removeView(it) } catch (_: Exception) {} }
+                    val panel = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(10), dp(8), dp(10), dp(9))
+                        background = createOverlayBackground(alphaPercent)
+                        elevation = dp(10).toFloat()
                     }
-
-                    overlay = TextView(this).apply {
-                        textSize = getSharedPreferences("coach_settings", MODE_PRIVATE)
-                            .getInt("overlay_size", 13).coerceIn(10, 22).toFloat()
-                        setTextColor(android.graphics.Color.rgb(245, 248, 255))
-                        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                        setLineSpacing(dp(3).toFloat(), 1.04f)
-                        includeFontPadding = false
-                        gravity = Gravity.START
-                        minWidth = dp(170)
-                        maxWidth = dp(300)
-                        elevation = dp(8).toFloat()
-                        setPadding(dp(14), dp(12), dp(14), dp(12))
-                        background = createOverlayBackground(
-                            getSharedPreferences("coach_settings", MODE_PRIVATE)
-                                .getInt("overlay_alpha", 86).coerceIn(20, 100)
-                        )
+                    val header = TextView(this).apply {
+                        text = "CHESS COACH · 第十一版（拖动此处移动）"
+                        textSize = 11f
+                        setTextColor(android.graphics.Color.rgb(125, 180, 255))
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        setPadding(dp(2), dp(2), dp(2), dp(7))
                     }
-
-                    val params = WindowManager.LayoutParams(
-                        WindowManager.LayoutParams.WRAP_CONTENT,
-                        WindowManager.LayoutParams.WRAP_CONTENT,
-                        if (Build.VERSION.SDK_INT >= 26) {
-                            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                        } else {
-                            @Suppress("DEPRECATION")
-                            WindowManager.LayoutParams.TYPE_PHONE
-                        },
-                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                            WindowManager.LayoutParams.FLAG_SECURE,
-                        PixelFormat.TRANSLUCENT
-                    )
-
-                    params.gravity = Gravity.TOP or Gravity.END
-                    val prefs = getSharedPreferences("coach_settings", MODE_PRIVATE)
-                    params.x = prefs.getInt("overlay_x", 20)
-                    params.y = prefs.getInt("overlay_y", 180)
-                    overlayParams = params
-
-                    overlay?.setOnTouchListener { _, event ->
-                        if (getSharedPreferences("coach_settings", MODE_PRIVATE)
-                                .getBoolean("overlay_locked", false)) {
-                            return@setOnTouchListener false
-                        }
+                    header.setOnTouchListener { _, event ->
+                        if (prefs.getBoolean("overlay_locked", false)) return@setOnTouchListener false
+                        val params = overlayParams ?: return@setOnTouchListener false
                         when (event.action) {
                             MotionEvent.ACTION_DOWN -> {
-                                overlay?.tag = floatArrayOf(event.rawX, event.rawY,
-                                    params.x.toFloat(), params.y.toFloat())
+                                header.tag = floatArrayOf(event.rawX, event.rawY, params.x.toFloat(), params.y.toFloat())
                                 true
                             }
                             MotionEvent.ACTION_MOVE -> {
-                                val origin = overlay?.tag as? FloatArray
+                                val origin = header.tag as? FloatArray
                                 if (origin != null) {
                                     params.x = (origin[2] - (event.rawX - origin[0])).toInt().coerceAtLeast(0)
                                     params.y = (origin[3] + (event.rawY - origin[1])).toInt().coerceAtLeast(0)
-                                    try {
-                                        windowManager?.updateViewLayout(overlay, params)
-                                    } catch (_: Exception) {}
+                                    try { windowManager?.updateViewLayout(overlay, params) } catch (_: Exception) {}
                                 }
                                 true
                             }
                             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                                prefs.edit().putInt("overlay_x", params.x)
-                                    .putInt("overlay_y", params.y).apply()
+                                prefs.edit().putInt("overlay_x", params.x).putInt("overlay_y", params.y).apply()
                                 true
                             }
                             else -> true
                         }
                     }
+                    panel.addView(header)
+                    overlayText = TextView(this).apply {
+                        this.textSize = textSize
+                        setTextColor(android.graphics.Color.rgb(245, 248, 255))
+                        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                        setLineSpacing(dp(3).toFloat(), 1.04f)
+                        includeFontPadding = false
+                        gravity = Gravity.START
+                        minWidth = dp(190)
+                        maxWidth = dp(290)
+                        setPadding(dp(2), dp(2), dp(2), dp(8))
+                    }
+                    panel.addView(overlayText)
+                    val controls = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                    val recognition = overlayButton(if (recognitionEnabled) "暂停识别" else "开始识别", !recognitionEnabled) {
+                        recognitionEnabled = !recognitionEnabled
+                        prefs.edit().putBoolean("recognition_enabled", recognitionEnabled).apply()
+                        log(if (recognitionEnabled) "悬浮窗手动开启对局识别" else "悬浮窗手动暂停对局识别")
+                        updateNotification(if (recognitionEnabled) "对局识别已开启" else "对局识别已暂停")
+                        lastOverlayMessage = if (recognitionEnabled) "识别已开启\n正在读取游戏画面" else "识别已暂停\n点击开始识别后继续"
+                        renderOverlay(lastOverlayMessage)
+                    }
+                    val collapse = overlayButton("隐藏助手") {
+                        overlayCollapsed = true
+                        renderOverlay(lastOverlayMessage)
+                        log("用户通过悬浮窗收起助手")
+                    }
+                    controls.addView(recognition, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) })
+                    controls.addView(collapse, LinearLayout.LayoutParams(0, dp(38), 1f))
+                    panel.addView(controls)
+                    overlay = panel
 
-                    windowManager?.addView(overlay, params)
-                    log("悬浮窗已创建")
+                    val params = WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else {
+                            @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
+                        },
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        PixelFormat.TRANSLUCENT
+                    )
+                    params.gravity = Gravity.TOP or Gravity.END
+                    params.x = prefs.getInt("overlay_x", 20)
+                    params.y = prefs.getInt("overlay_y", 180)
+                    overlayParams = params
+                    windowManager?.addView(panel, params)
+                    log("带识别控制按钮的悬浮助手已创建")
                 }
 
-                val alphaPercent = getSharedPreferences("coach_settings", MODE_PRIVATE)
-                    .getInt("overlay_alpha", 86).coerceIn(20, 100)
-                overlay?.background = createOverlayBackground(alphaPercent)
-                overlay?.textSize = getSharedPreferences("coach_settings", MODE_PRIVATE)
-                    .getInt("overlay_size", 13).coerceIn(10, 22).toFloat()
-                overlay?.text = message
-
+                val panel = overlay ?: return@post
+                panel.background = createOverlayBackground(alphaPercent)
+                if (overlayCollapsed) {
+                    panel.removeAllViews()
+                    panel.addView(overlayButton("显示 AI 助手 · 点击展开", true) {
+                        overlayCollapsed = false
+                        renderOverlay(lastOverlayMessage)
+                        log("用户通过悬浮入口重新展开助手")
+                    })
+                } else if (panel.childCount >= 2) {
+                    overlayText?.textSize = textSize
+                    overlayText?.text = message
+                    val controls = panel.getChildAt(2) as? LinearLayout
+                    val recognition = controls?.getChildAt(0) as? Button
+                    recognition?.text = if (recognitionEnabled) "暂停识别" else "开始识别"
+                }
+                overlayParams?.let { try { windowManager?.updateViewLayout(panel, it) } catch (_: Exception) {} }
             } catch (e: Exception) {
-                log("悬浮窗更新失败：${e.message}")
+                log("悬浮窗更新失败：\${e.message}")
                 overlay = null
+                overlayText = null
             }
         }
+    }
+
+    private fun showOverlay(message: String) {
+        lastOverlayMessage = message
+        if (!overlayEnabled) return
+        renderOverlay(message)
     }
 
     private fun log(message: String) {
