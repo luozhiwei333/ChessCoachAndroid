@@ -594,7 +594,9 @@ class CaptureService : Service() {
                     "CHAMPION_TEXT_CANDIDATE id=${candidate.championId} name=${candidate.championName} " +
                         "cost=${candidate.cost} nx=${"%.3f".format(Locale.US, candidate.normalizedCenterX)} " +
                         "ny=${"%.3f".format(Locale.US, candidate.normalizedCenterY)} " +
-                        "conf=${"%.2f".format(Locale.US, candidate.confidence)} text=${candidate.text.take(50)}"
+                        "conf=${"%.2f".format(Locale.US, candidate.confidence)} " +
+                        "box=${"%.3f".format(Locale.US, candidate.normalizedBoxWidth)}x${"%.3f".format(Locale.US, candidate.normalizedBoxHeight)} " +
+                        "text=${candidate.text.take(50)}"
                 )
             }
             val allRowHypotheses = ShopChampionDiagnostics.findFiveCardRowHypotheses(candidates)
