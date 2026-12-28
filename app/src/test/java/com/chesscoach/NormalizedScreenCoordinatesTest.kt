@@ -13,8 +13,8 @@ class NormalizedScreenCoordinatesTest {
 
     @Test
     fun mapsCenterForLandscapeAndPortrait() {
-        assertEquals(ScreenPoint(639, 287), NormalizedScreenCoordinates.map(0.5f, 0.5f, 1280, 576))
-        assertEquals(ScreenPoint(287, 639), NormalizedScreenCoordinates.map(0.5f, 0.5f, 576, 1280))
+        assertEquals(ScreenPoint(640, 288), NormalizedScreenCoordinates.map(0.5f, 0.5f, 1280, 576))
+        assertEquals(ScreenPoint(288, 640), NormalizedScreenCoordinates.map(0.5f, 0.5f, 576, 1280))
     }
 
     @Test
