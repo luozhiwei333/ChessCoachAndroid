@@ -6,7 +6,8 @@
 
 - A draft `BoardLayoutCalibration` must have `verifiedOnDevice=false`.
 - At least three distinct frame samples are required by default.
-- Every sample must carry a nonblank frame ID, positive dimensions, the exact game build, and an aspect ratio within 0.025 of the draft.
+- Every sample must carry a nonblank frame ID and image-content fingerprint, positive dimensions, the exact game build, and an aspect ratio within 0.025 of the draft.
+- Frame IDs and image-content fingerprints must both be unique, so a caller cannot promote a profile by relabeling the same screenshot as multiple frames.
 - Every sample must contain exactly one detected center for every configured board and bench anchor.
 - Each configured anchor must be matched within the draft's X/Y tolerances in every sample. Matching consumes detections, preventing one detection from satisfying multiple anchors.
 
