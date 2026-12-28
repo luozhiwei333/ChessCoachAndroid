@@ -1167,6 +1167,7 @@ class CaptureService : Service() {
     }
 
     private fun releaseCapture(stopProjection: Boolean) {
+        LatestAgentFrameStore.clear()
         shopRowStabilityTracker.reset()
         boardUnitTemporalTracker.reset()
         frameChangeMonitor.reset()
