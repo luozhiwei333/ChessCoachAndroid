@@ -1,6 +1,7 @@
 package com.chesscoach
 
 import org.junit.Assert.*
+import java.io.File
 import org.junit.Test
 
 class ChampionCatalogAndShopParserTest {
@@ -19,6 +20,18 @@ class ChampionCatalogAndShopParserTest {
           "data":[$data]
         }
     """.trimIndent()
+
+    @Test fun packagedS19CandidateAssetHasExpectedRosterAndCostDistribution() {
+        val asset = File("src/main/assets/s19_champions_zh_cn.json")
+        assertTrue("S19 candidate asset must exist", asset.isFile)
+        val catalog = ChampionCatalogLoader.parse(asset.readText(Charsets.UTF_8))
+        assertNotNull("S19 candidate asset must pass strict metadata validation", catalog)
+        assertEquals(94, catalog!!.entries.size)
+        assertEquals(mapOf(1 to 15, 2 to 18, 3 to 16, 4 to 22, 5 to 19, 7 to 4),
+            catalog.entries.groupingBy { it.cost }.eachCount())
+        assertTrue(catalog.source.contains("third_party_unverified"))
+        assertTrue(catalog.source.contains("app-local IDs"))
+    }
 
     @Test fun loadsOnlyPinnedCnChampionCatalog() {
         val catalog = ChampionCatalogLoader.parse(json())
