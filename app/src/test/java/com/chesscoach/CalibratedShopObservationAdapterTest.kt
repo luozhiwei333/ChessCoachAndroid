@@ -4,15 +4,49 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CalibratedShopObservationAdapterTest {
-    private fun slots() = (0..4).map { index ->
-        ShopSlotObservation(index, "champion_$index", 2, 0.95f)
-    }
+    private fun calibration(verified: Boolean = true) = ShopRegionCalibration(
+        calibrationId = "device-calibration-1",
+        gameBuild = "jcc-cn-build",
+        screenAspectRatio = 2.0f,
+        roiLeft = 0.24f, roiTop = 0.78f, roiRight = 0.76f, roiBottom = 0.98f,
+        slotCentersX = listOf(0.30f, 0.40f, 0.50f, 0.60f, 0.70f),
+        slotCenterY = 0.88f,
+        slotHalfWidth = 0.035f,
+        slotHalfHeight = 0.06f,
+        verifiedOnDevice = verified
+    )
+
+    private fun row() = ShopChampionDiagnostics.RowHypothesis(
+        candidates = (0..4).map { index ->
+            ShopChampionDiagnostics.Candidate(
+                championId = "champion_$index",
+                championName = "Champion $index",
+                cost = 2,
+                normalizedCenterX = 0.30f + index * 0.10f,
+                normalizedCenterY = 0.88f,
+                confidence = 0.95f,
+                text = "Champion $index"
+            )
+        },
+        normalizedCenterY = 0.88f,
+        verticalBand = "bottom",
+        spacingCoefficientOfVariation = 0f
+    )
 
     private fun evidence(
         frameId: String = "frame-1",
         verified: Boolean = true,
-        slots: List<ShopSlotObservation> = slots()
-    ) = FrameShopEvidence(frameId, "device-calibration-1", "jcc-cn-build", verified, slots)
+        slots: List<ShopSlotObservation>? = null
+    ): FrameShopEvidence? {
+        val calibration = calibration(verified)
+        val validation = calibration.validate(row(), 2000, 1000, "jcc-cn-build")
+        val adjusted = if (slots == null) validation else validation.copy(slots = slots)
+        return FrameShopEvidence.fromValidation(frameId, calibration, adjusted)
+    }
+
+    private fun slots() = (0..4).map { index ->
+        ShopSlotObservation(index, "champion_$index", 2, 0.95f)
+    }
 
     @Test fun completeVerifiedSameFrameEvidenceMapsFiveSlots() {
         val result = CalibratedShopObservationAdapter.convert(evidence(), "frame-1", "device-calibration-1", "jcc-cn-build")
@@ -25,14 +59,14 @@ class CalibratedShopObservationAdapterTest {
         assertTrue(CalibratedShopObservationAdapter.convert(evidence(), "frame-2", "device-calibration-1", "jcc-cn-build").isEmpty())
     }
 
-    @Test fun unverifiedCalibrationIsRejected() {
-        assertTrue(CalibratedShopObservationAdapter.convert(evidence(verified = false), "frame-1", "device-calibration-1", "jcc-cn-build").isEmpty())
+    @Test fun unverifiedCalibrationCannotCreateEvidence() {
+        assertNull(evidence(verified = false))
     }
 
     @Test fun incompleteOrDuplicateSlotsAreRejected() {
-        assertTrue(CalibratedShopObservationAdapter.convert(evidence(slots = slots().take(4)), "frame-1", "device-calibration-1", "jcc-cn-build").isEmpty())
+        assertNull(evidence(slots = slots().take(4)))
         val duplicate = slots().toMutableList().also { it[4] = it[3].copy(slotIndex = 3) }
-        assertTrue(CalibratedShopObservationAdapter.convert(evidence(slots = duplicate), "frame-1", "device-calibration-1", "jcc-cn-build").isEmpty())
+        assertNull(evidence(slots = duplicate))
     }
 
     @Test fun mismatchedCalibrationOrGameBuildIsRejected() {
