@@ -27,6 +27,21 @@ class ChampionPortraitMatcherTest {
         assertTrue(result.best!!.score > 0.99f)
     }
 
+
+    @Test fun differentPortraitsKeepSeparateSimilarityScores() {
+        val first = image(2)
+        val second = image(3)
+        val templates = listOf(
+            ChampionPortraitMatcher.createTemplate("unit_a", "弈子甲", first, 1)!!,
+            ChampionPortraitMatcher.createTemplate("unit_b", "弈子乙", second, 1)!!
+        )
+        val result = ChampionPortraitMatcher.match(first, templates, expectedStarLevel = 1)
+        assertEquals("unit_a", result.best?.championId)
+        assertTrue(result.best!!.score > 0.99f)
+        assertTrue(result.gap >= ChampionPortraitMatcher.DEFAULT_MIN_GAP)
+        assertTrue(result.reliable)
+    }
+
     @Test fun identicalTemplatesForDifferentIdsAreRejectedAsAmbiguous() {
         val source = image(3)
         val templates = listOf(

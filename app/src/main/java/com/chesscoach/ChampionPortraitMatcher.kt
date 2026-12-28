@@ -183,6 +183,8 @@ object ChampionPortraitMatcher {
     private fun cosine(a: Descriptor, b: Descriptor): Float {
         var dot = 0f
         for (i in a.values.indices) dot += a.values[i] * b.values[i]
-        return dot.coerceIn(-1f, 1f)
+        // Upstream desc() standardizes to unit variance (not unit L2 norm),
+        // so similarity is mean(product), not the raw dot product.
+        return (dot / a.values.size.coerceAtLeast(1)).coerceIn(-1f, 1f)
     }
 }
