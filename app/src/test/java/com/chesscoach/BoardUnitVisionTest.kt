@@ -61,7 +61,7 @@ class BoardUnitVisionTest {
         val gold = frameWithBar(width, height, 700, 500, 85, 6)
         // Gold marker pixels: hue ~35°, high saturation and value.
         for (y in 496 until 505) for (x in 665 until 674) {
-            gold[y * width + x] = 0xffe68f39.toInt()
+            gold[y * width + x] = 0xffe69639.toInt()
         }
         val goldResult = BoardUnitVision.detect(width, height, gold).single()
         assertEquals(3, goldResult.starLevel)
