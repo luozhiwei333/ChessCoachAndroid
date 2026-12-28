@@ -14,6 +14,7 @@ import kotlin.math.abs
 object BoardCalibrationVerifier {
     data class FrameSample(
         val frameId: String,
+        val frameFingerprint: String,
         val width: Int,
         val height: Int,
         val gameBuild: String,
@@ -51,13 +52,17 @@ object BoardCalibrationVerifier {
             draft.boardAnchors.map { it.boardPosition }.distinct().size != draft.boardAnchors.size
         ) return reject("duplicate_draft_anchor")
         if (samples.any {
-                it.frameId.isBlank() || it.width <= 0 || it.height <= 0 ||
+                it.frameId.isBlank() || it.frameFingerprint.isBlank() ||
+                    it.width <= 0 || it.height <= 0 ||
                     it.gameBuild != draft.gameBuild ||
                     abs(it.width.toFloat() / it.height - draft.frameAspectRatio) > 0.025f ||
                     it.detectedCenters.size != anchors.size
             }) return reject("frame_metadata_or_anchor_count_mismatch")
         if (samples.map { it.frameId }.distinct().size != samples.size) {
             return reject("duplicate_frame_id")
+        }
+        if (samples.map { it.frameFingerprint }.distinct().size != samples.size) {
+            return reject("duplicate_frame_content")
         }
 
         val toleranceX = draft.detectionToleranceX
