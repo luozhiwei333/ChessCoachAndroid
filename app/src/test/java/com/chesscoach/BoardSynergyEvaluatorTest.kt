@@ -28,6 +28,41 @@ class BoardSynergyEvaluatorTest {
         assertFalse(result.meetsNineNonUniqueTraitThreshold)
     }
 
+    @Test fun evaluatesOnlyFreshHighConfidenceBoardObservations() {
+        val championCatalog = champions()
+        val traitCatalog = traits(championCatalog)
+        val target = traitCatalog.entries.first { !it.unique && it.breakpoints.first() == 2 && it.members.size >= 2 }
+        val ids = target.members.take(2).map { it.championId }
+        val frame = FrameDescriptor(1280, 576, 0, 1000L, "board-frame")
+        fun observation(confidence: Float, frameId: String = "board-frame") = GameObservation(
+            frame, GameScreenState.IN_GAME, null, null, null, null, null,
+            emptyList(),
+            ids.map { id ->
+                BoardUnitObservation(
+                    RecognizedValue(id, confidence, "test", frameId),
+                    null,
+                    null
+                )
+            },
+            emptyList()
+        )
+        val result = BoardSynergyEvaluator.evaluateObservation(
+            observation(0.99f), emptySet(), championCatalog, traitCatalog
+        )
+        assertNotNull(result)
+        assertTrue(result!!.activeTraits.any { it.name == target.name && it.count == 2 })
+        assertNull(
+            BoardSynergyEvaluator.evaluateObservation(
+                observation(0.55f), emptySet(), championCatalog, traitCatalog
+            )
+        )
+        assertNull(
+            BoardSynergyEvaluator.evaluateObservation(
+                observation(0.99f, "stale-frame"), emptySet(), championCatalog, traitCatalog
+            )
+        )
+    }
+
     @Test fun uniqueTraitsDoNotCountTowardNineNonUniqueUnlockRequirement() {
         val championCatalog = champions()
         val first = championCatalog.entries[0]
