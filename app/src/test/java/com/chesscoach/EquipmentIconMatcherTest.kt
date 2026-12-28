@@ -21,7 +21,7 @@ class EquipmentIconMatcherTest {
         )
         assertTrue(result.reliable)
         assertEquals("item_a", result.best!!.id)
-        assertTrue(result.best!!.score >= 0.95f)
+        assertTrue(result.best!!.score >= EquipmentIconMatcher.DEFAULT_MIN_SCORE)
     }
 
     @Test
