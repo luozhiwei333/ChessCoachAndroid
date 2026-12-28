@@ -2,6 +2,7 @@ package com.chesscoach
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AgentFrameBridgeTest {
@@ -29,5 +30,90 @@ class AgentFrameBridgeTest {
         assertEquals(capturedAt, observation.frame.capturedAtEpochMs)
         assertEquals("capture-frame", observation.frame.frameId)
         assertTrue(observation.gold?.frameId == "capture-frame")
+    }
+
+    @Test fun calibratedBoardEvidenceIsBoundToExactFrameAndBuild() {
+        val calibration = BoardLayoutCalibration(
+            calibrationId = "device-layout-v1",
+            gameBuild = "jcc-cn-s19-test-build",
+            frameAspectRatio = 1280f / 576f,
+            detectionToleranceX = 0.06f,
+            detectionToleranceY = 0.05f,
+            boardAnchors = listOf(
+                BoardLayoutCalibration.BoardAnchor(
+                    com.chesscoach.automation.agent.NormalizedPoint(0.30f, 0.42f),
+                    com.chesscoach.automation.agent.NormalizedPoint(0.30f, 0.62f)
+                )
+            ),
+            benchAnchors = emptyList(),
+            verifiedOnDevice = true
+        )
+        val geometry = BoardUnitVision.UnitCandidate(
+            0.28f, 0.41f, 0.32f, 0.43f, null,
+            BoardUnitVision.Area.UNKNOWN, 0.82f
+        )
+        val candidate = ChampionPortraitMatcher.Candidate("unit-a", "测试弈子", null, 0.97f)
+        val recognition = BoardVisionAnalyzer.UnitRecognition(
+            geometry,
+            ChampionPortraitMatcher.Result(listOf(candidate), true, null),
+            emptyList()
+        )
+        val evidence = FrameBoardEvidence.fromAnalysis(
+            "board-frame", 1280, 576, "jcc-cn-s19-test-build", calibration, listOf(recognition)
+        )
+        assertTrue(evidence != null)
+
+        val observed = ObservedValue("2-1", 0.99f, ObservationSource.OCR, 1_700_000_000_000L)
+        val hud = HudObservation(
+            stage = observed,
+            gold = ObservedValue(20, 0.99f, ObservationSource.OCR, 1_700_000_000_000L),
+            health = ObservedValue(100, 0.99f, ObservationSource.OCR, 1_700_000_000_000L),
+            level = ObservedValue(3, 0.99f, ObservationSource.OCR, 1_700_000_000_000L),
+            experience = ObservedValue(0, 0.99f, ObservationSource.OCR, 1_700_000_000_000L),
+            isLikelyGameScreen = true,
+            recognizedLineCount = 5
+        )
+        val observation = HudAgentObservationAdapter.convert(
+            hud, 1280, 576, "board-frame", 1_700_000_000_000L,
+            boardEvidence = evidence, expectedBoardCalibrationId = "device-layout-v1",
+            expectedGameBuild = "jcc-cn-s19-test-build"
+        )
+        assertEquals(1, observation.board.size)
+        assertEquals("unit-a", observation.board.single().championId?.value)
+        assertEquals("board-frame", observation.board.single().championId?.frameId)
+
+        val staleFrame = HudAgentObservationAdapter.convert(
+            hud, 1280, 576, "different-frame", 1_700_000_000_000L,
+            boardEvidence = evidence, expectedBoardCalibrationId = "device-layout-v1",
+            expectedGameBuild = "jcc-cn-s19-test-build"
+        )
+        assertTrue(staleFrame.board.isEmpty())
+        val wrongBuild = HudAgentObservationAdapter.convert(
+            hud, 1280, 576, "board-frame", 1_700_000_000_000L,
+            boardEvidence = evidence, expectedBoardCalibrationId = "device-layout-v1",
+            expectedGameBuild = "other-build"
+        )
+        assertTrue(wrongBuild.board.isEmpty())
+    }
+
+    @Test fun refusesBoardEvidenceWithoutDeviceVerifiedCalibration() {
+        val calibration = BoardLayoutCalibration(
+            calibrationId = "synthetic-only",
+            gameBuild = "jcc-cn-s19-test-build",
+            frameAspectRatio = 1280f / 576f,
+            detectionToleranceX = 0.06f,
+            detectionToleranceY = 0.05f,
+            boardAnchors = listOf(
+                BoardLayoutCalibration.BoardAnchor(
+                    com.chesscoach.automation.agent.NormalizedPoint(0.30f, 0.42f),
+                    com.chesscoach.automation.agent.NormalizedPoint(0.30f, 0.62f)
+                )
+            ),
+            benchAnchors = emptyList(),
+            verifiedOnDevice = false
+        )
+        assertNull(FrameBoardEvidence.fromAnalysis(
+            "board-frame", 1280, 576, "jcc-cn-s19-test-build", calibration, emptyList()
+        ))
     }
 }
