@@ -4,14 +4,15 @@ import kotlin.math.abs
 
 /**
  * Temporal filter for screen-wide five-name row hypotheses.
- * Stability reduces one-frame OCR noise, but does NOT prove the row is the shop:
- * board/bench labels can also remain stable. Keep output diagnostic-only.
+ * Stability reduces one-frame OCR noise, but does NOT prove the row is the shop.
+ * Old observations expire so a match cannot be assembled from distant moments.
  */
 internal class ShopRowStabilityTracker(
     private val windowSize: Int = 4,
     private val requiredFrames: Int = 3,
     private val xTolerance: Float = 0.025f,
-    private val yTolerance: Float = 0.035f
+    private val yTolerance: Float = 0.035f,
+    private val maxObservationGapMs: Long = 15_000L
 ) {
     data class StableCandidate(
         val row: ShopChampionDiagnostics.RowHypothesis,
@@ -19,23 +20,37 @@ internal class ShopRowStabilityTracker(
         val windowSize: Int
     )
 
-    private val history = ArrayDeque<List<ShopChampionDiagnostics.RowHypothesis>>()
+    private data class TimedRows(
+        val observedAtMs: Long,
+        val rows: List<ShopChampionDiagnostics.RowHypothesis>
+    )
+
+    private val history = ArrayDeque<TimedRows>()
 
     init {
         require(windowSize >= 1)
         require(requiredFrames in 1..windowSize)
         require(xTolerance > 0f && yTolerance > 0f)
+        require(maxObservationGapMs > 0L)
     }
 
     @Synchronized
-    fun observe(rows: List<ShopChampionDiagnostics.RowHypothesis>): StableCandidate? {
-        history.addLast(rows.toList())
+    fun observe(
+        rows: List<ShopChampionDiagnostics.RowHypothesis>,
+        observedAtMs: Long
+    ): StableCandidate? {
+        val previous = history.lastOrNull()
+        if (previous != null && (observedAtMs < previous.observedAtMs ||
+                observedAtMs - previous.observedAtMs > maxObservationGapMs)) {
+            history.clear()
+        }
+        history.addLast(TimedRows(observedAtMs, rows.toList()))
         while (history.size > windowSize) history.removeFirst()
         if (rows.isEmpty() || history.size < requiredFrames) return null
 
         return rows.asSequence().mapNotNull { candidate ->
-            val support = history.count { frameRows ->
-                frameRows.any { previous -> sameGeometry(candidate, previous) }
+            val support = history.count { frame ->
+                frame.rows.any { sameGeometry(candidate, it) }
             }
             if (support >= requiredFrames) StableCandidate(candidate, support, history.size) else null
         }.maxByOrNull { it.supportingFrames }
