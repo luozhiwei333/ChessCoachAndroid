@@ -1,6 +1,6 @@
 # Mainland China Cloud Connectivity and Fail-Closed Policy
 
-Status: design specification; not yet implemented or device-validated.
+Status: design specification with partial Android client safeguards implemented; not end-to-end integrated or device-validated.
 
 ## Product requirement
 
@@ -58,4 +58,16 @@ The Android game client must not require a VPN as a product prerequisite. The ph
 
 ## Current implementation gap
 
-The current Kotlin HTTPS provider has finite connect/read timeouts and disables redirects, and the coordinator performs one decision/action per call with post-action observation. However, there is no integrated Android connectivity state monitor, no production gateway deployment, no mainland model provider selection, no durable match-memory store, and no real-device network validation. The coordinator is not yet wired to a concrete action executor. Treat this document as requirements, not evidence that these features are implemented.
+Implemented in the Android codebase:
+
+- `AgentNetworkMonitor` uses `ConnectivityManager` and reports only a validated internet route (`INTERNET` + `VALIDATED` capabilities). `ACCESS_NETWORK_STATE` is declared.
+- `SingleStepAgentCoordinator` now accepts an injected network-availability check and fails closed before capture/cloud decision and again immediately before dispatch. Unit tests cover offline-at-start and network loss after a cloud response.
+- The Kotlin HTTPS provider has finite connect/read timeouts and disables redirects.
+
+Still not integrated or validated:
+
+- The monitor is not yet owned by the Android service lifecycle or injected into a live coordinator instance; the coordinator itself is not wired to a concrete action executor.
+- A validated internet route does not prove the configured gateway/model provider is reachable; gateway health checks and ONLINE/DEGRADED/OFFLINE/RESYNC state transitions remain unimplemented.
+- No production gateway deployment, mainland model provider selection, durable match-memory store, or real-device network validation exists.
+
+Treat this document as requirements plus a partial implementation record, not evidence of end-to-end readiness.
