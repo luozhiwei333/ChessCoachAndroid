@@ -138,6 +138,7 @@ object ActionPreconditionGate {
             if (cost.frameId != observation.frame.frameId) return ActionGateResult.Rejected("stale_cost_observation")
             if (gold.frameId != observation.frame.frameId) return ActionGateResult.Rejected("stale_gold_observation")
             if (cost.value == null || cost.confidence < minimumConfidence) return ActionGateResult.Rejected("unknown_cost")
+            if (cost.value !in 1..7) return ActionGateResult.Rejected("invalid_shop_cost")
             if (gold.value == null || gold.confidence < minimumConfidence) return ActionGateResult.Rejected("unknown_gold")
             if (gold.value < cost.value) return ActionGateResult.Rejected("insufficient_gold")
         }
