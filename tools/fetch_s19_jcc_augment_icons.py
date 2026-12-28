@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Fetch candidate S19 JCC CN augment icon assets from dataj.cc.
+
+Adapted from zhansan379/jcc_s18/tools/fetch_dataj_hex.py (MIT).
+Downloads are staging-only and explicitly NOT approved for APK redistribution.
+No TFT Data Dragon fallback is used.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import mimetypes
+import os
+import re
+import ssl
+import sys
+import time
+import urllib.error
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+API = "https://www.dataj.cc/api/web/gamedata?setId=19"
+OUT = os.path.join(ROOT, "data", "s19_visual_staging", "augments")
+MANIFEST = os.path.join(ROOT, "data", "s19_visual_staging", "candidate_manifest.json")
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "Chrome/131.0 Safari/537.36")
+CTX = ssl.create_default_context()
+
+
+def get_bytes(url: str, tries: int = 4) -> tuple[bytes, str]:
+    last = None
+    for attempt in range(tries):
+        try:
+            req = urllib.request.Request(
+                url, headers={"User-Agent": UA, "Referer": "https://www.dataj.cc/"}
+            )
+            with urllib.request.urlopen(req, timeout=30, context=CTX) as response:
+                return response.read(), response.headers.get("Content-Type", "")
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                raise
+            last = exc
+        except Exception as exc:  # network errors are retried
+            last = exc
+        time.sleep(1.0 + attempt)
+    raise RuntimeError(f"download failed: {url}: {last}")
+
+
+def image_extension(blob: bytes, content_type: str) -> str | None:
+    if blob.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if blob.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if len(blob) >= 12 and blob[:4] == b"RIFF" and blob[8:12] == b"WEBP":
+        return ".webp"
+    guessed = mimetypes.guess_extension(content_type.split(";", 1)[0].strip())
+    return guessed if guessed in (".png", ".jpg", ".webp") else None
+
+
+def parse_catalog(payload: bytes) -> list[dict]:
+    root = json.loads(payload.decode("utf-8"))
+    data = root.get("data") or {}
+    rows = data.get("hex")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("data.hex missing/empty; dataj API schema changed or setId=19 unavailable")
+    result = []
+    seen_ids = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        item_id = str(row.get("id") or "").strip()
+        name = str(row.get("name") or "").strip()
+        icon_url = str(row.get("icon") or "").strip()
+        if not item_id or not name:
+            continue
+        if item_id in seen_ids:
+            raise ValueError(f"duplicate augment id in API response: {item_id}")
+        seen_ids.add(item_id)
+        result.append({
+            "id": item_id,
+            "name": name,
+            "description": str(row.get("descText") or "").strip(),
+            "tier": row.get("level"),
+            "setId": row.get("setId"),
+            "sourceVersion": str(row.get("version") or ""),
+            "sourceUrl": icon_url,
+        })
+    if not result:
+        raise ValueError("API response contained no valid augment entries")
+    return result
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", default=OUT)
+    parser.add_argument("--no-images", action="store_true")
+    args = parser.parse_args()
+
+    payload, _ = get_bytes(API)
+    entries = parse_catalog(payload)
+    os.makedirs(args.out, exist_ok=True)
+    downloaded = 0
+    failures = []
+    for entry in entries:
+        url = entry["sourceUrl"]
+        if not url or args.no_images:
+            entry["stagedPath"] = None
+            entry["sha256"] = None
+            continue
+        try:
+            blob, content_type = get_bytes(url)
+            ext = image_extension(blob, content_type)
+            if not ext:
+                raise ValueError(f"unsupported image payload ({content_type})")
+            filename = re.sub(r"[^A-Za-z0-9_-]", "_", entry["id"]) + ext
+            path = os.path.join(args.out, filename)
+            with open(path, "wb") as output:
+                output.write(blob)
+            entry["stagedPath"] = os.path.relpath(path, ROOT).replace(os.sep, "/")
+            entry["sha256"] = hashlib.sha256(blob).hexdigest()
+            downloaded += 1
+        except Exception as exc:
+            failures.append({"id": entry["id"], "name": entry["name"], "error": str(exc)})
+            entry["stagedPath"] = None
+            entry["sha256"] = None
+        time.sleep(0.08)
+
+    manifest = {
+        "schemaVersion": 1,
+        "productId": "jcc_cn",
+        "region": "CN",
+        "setId": "19",
+        "gamePatch": "19.2d",
+        "locale": "zh_CN",
+        "source": API,
+        "sourceStatus": "third_party_unverified_candidate",
+        "redistributionAllowed": False,
+        "catalogCount": len(entries),
+        "downloadedCount": downloaded,
+        "failed": failures,
+        "entries": entries,
+        "notice": (
+            "Staging-only candidates from dataj.cc. Confirm game client identity, "
+            "current patch, descriptions and rights before any runtime use or redistribution. "
+            "No TFT fallback or automatic APK packaging."
+        ),
+    }
+    manifest_path = os.path.join(os.path.dirname(args.out), "candidate_manifest.json")
+    os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
+    with open(manifest_path, "w", encoding="utf-8") as output:
+        json.dump(manifest, output, ensure_ascii=False, indent=2)
+    print(json.dumps({
+        "catalog": len(entries),
+        "downloaded": downloaded,
+        "failed": len(failures),
+        "manifest": os.path.relpath(manifest_path, ROOT),
+        "redistributionAllowed": False,
+    }, ensure_ascii=False, indent=2))
+    return 0 if entries else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
