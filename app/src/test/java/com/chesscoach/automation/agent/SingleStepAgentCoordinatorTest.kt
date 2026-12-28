@@ -52,6 +52,23 @@ class SingleStepAgentCoordinatorTest {
         assertNull(result.stoppedReason)
     }
 
+    @Test fun coordinatorBindsFreshPostActionFrameWhenExecutorCannotKnowItsId() = runBlocking {
+        var captureCount = 0
+        val frames = listOf(captured("f1", 10_000L, 10), captured("f2", 10_200L, 9))
+        val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f1")
+        val coordinator = SingleStepAgentCoordinator(
+            cloud = CloudDecisionProvider { CloudDecisionResponse(it.requestId, action, "buy", emptyList(), false) },
+            observations = AgentObservationSource { frames.getOrNull(captureCount++) },
+            executor = AgentActionExecutor { _, _ ->
+                ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", null, "gesture completed")
+            },
+            isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true }
+        )
+        val result = coordinator.runOneStep("r2", emptyList(), setOf(GameActionType.BUY_SHOP_SLOT))
+        assertEquals(VerificationStatus.CONFIRMED, result.verification?.status)
+        assertNull(result.stoppedReason)
+    }
+
     @Test fun offlineNetworkBlocksBeforeScreenCapture() = runBlocking {
         var captureCount = 0
         var cloudCount = 0
