@@ -78,7 +78,12 @@ Third-party notices
    height and reports UNKNOWN rather than assuming board/bench on uncalibrated
    wide mobile layouts. Champion-name recognition and equipment-template
    matching are not included in this first port.
-   Modified file: app/src/main/java/com/chesscoach/BoardUnitVision.kt
+   Modified files:
+   - app/src/main/java/com/chesscoach/BoardUnitVision.kt
+   - app/src/main/java/com/chesscoach/EconomyPlanner.kt
+   EconomyPlanner.kt ports the generic stage/health/gold candidate-action rules
+   from core/economy.py. Its timing and thresholds remain configurable defaults;
+   they are not treated as current S19 balance facts.
 
    MIT License
 
