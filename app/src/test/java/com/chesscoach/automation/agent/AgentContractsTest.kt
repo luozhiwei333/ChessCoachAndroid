@@ -32,6 +32,17 @@ class AgentContractsTest {
         assertEquals(ActionGateResult.Rejected("frame_mismatch"), ActionPreconditionGate.validate(obs, action, 10_100L))
     }
 
+    @Test fun rejectsShopBuyWithImpossibleCost() {
+        val obs = observation(shop = listOf(
+            ShopSlotObservation(0, RecognizedValue("champion_a", 0.99f, "test", "f1"), RecognizedValue(0, 0.99f, "test", "f1"))
+        ))
+        val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f1")
+        assertEquals(
+            ActionGateResult.Rejected("invalid_shop_cost"),
+            ActionPreconditionGate.validate(obs, action, 10_100L)
+        )
+    }
+
     @Test fun allowsGroundedShopBuy() {
         val obs = observation()
         val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f1")
