@@ -540,7 +540,7 @@ class CaptureService : Service() {
                     SystemClock.elapsedRealtime()
                 )
                 val agentFrame = AgentFrameEncoder.encode(sourceBitmap, agentHud)
-                if (agentFrame != null) {
+                if (agentFrame != null && ChessCoachAccessibilityService.isTargetGameForeground()) {
                     LatestAgentFrameStore.publish(agentFrame)
                     log("AGENT_FRAME_READY frame=${agentFrame.observation.frame.frameId} size=${sourceBitmap.width}x${sourceBitmap.height} shop=0 board=0; image+HUD only")
                 } else {
