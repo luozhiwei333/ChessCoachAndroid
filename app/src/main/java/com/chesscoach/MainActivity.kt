@@ -95,7 +95,7 @@ class MainActivity : Activity() {
         }
         workflow.addView(captureButton, itemParams())
         val note = TextView(this).apply {
-            text = "进入游戏后，请直接使用悬浮助手上的「开始识别 / 暂停识别」和「隐藏助手」按钮。主程序仅负责权限授权与外观设置。"
+            text = "进入游戏后，可在悬浮助手上手动「开始识别 / 暂停识别」；点击「最小化」会收成可拖动的圆形悬浮球，点击圆球可重新展开。最小化不会暂停识别。"
             textSize = 12f
             setTextColor(muted)
             setPadding(dp(4), dp(10), dp(4), dp(4))
