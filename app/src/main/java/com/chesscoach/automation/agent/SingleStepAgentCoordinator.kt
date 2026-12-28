@@ -42,7 +42,8 @@ class SingleStepAgentCoordinator(
     private val isAutomationEnabled: () -> Boolean,
     private val currentTimeMs: () -> Long,
     private val gamePatch: String,
-    private val isNetworkAvailable: () -> Boolean
+    private val isNetworkAvailable: () -> Boolean,
+    private val recordDiagnostic: (AgentDiagnosticEvent) -> Unit = {}
 ) {
     private val cycleMutex = Mutex()
 
@@ -85,6 +86,7 @@ class SingleStepAgentCoordinator(
             is ActionGateResult.Rejected -> return@withLock stopped("precondition:${gate.reason}")
             ActionGateResult.Allowed -> Unit
         }
+        recordDiagnosticSafely(AgentDiagnosticEvent.Category.DECISION, AgentDiagnosticEvent.Outcome.SUCCEEDED, "decision_accepted", decision.action.type)
         if (decision.action.type == GameActionType.NO_OP) {
             return@withLock AgentCycleResult(decision.action, decision.strategicSummary, ActionVerification(VerificationStatus.CONFIRMED, "no_op"), null)
         }
@@ -93,6 +95,20 @@ class SingleStepAgentCoordinator(
         } catch (e: Exception) {
             return@withLock stopped("executor_failed:${e.message ?: "unknown"}", decision.action, decision.strategicSummary)
         }
+        recordDiagnosticSafely(
+            AgentDiagnosticEvent.Category.EXECUTION,
+            when (report.status) {
+                ActionExecutionStatus.REJECTED -> AgentDiagnosticEvent.Outcome.REJECTED
+                ActionExecutionStatus.FAILED -> AgentDiagnosticEvent.Outcome.FAILED
+                else -> AgentDiagnosticEvent.Outcome.SUCCEEDED
+            },
+            when (report.status) {
+                ActionExecutionStatus.REJECTED -> "executor_rejected"
+                ActionExecutionStatus.FAILED -> "executor_failed"
+                else -> "executor_completed"
+            },
+            decision.action.type
+        )
         if (report.actionId != decision.action.actionId || report.beforeFrameId != before.frame.frameId) {
             return@withLock AgentCycleResult(decision.action, decision.strategicSummary, ActionVerification(VerificationStatus.INCONCLUSIVE, "execution_report_mismatch"), "execution_report_mismatch")
         }
@@ -117,6 +133,12 @@ class SingleStepAgentCoordinator(
         val verification = ActionResultVerifier.verify(
             decision.action, reportWithObservedAfterFrame, before, after?.observation
         )
+        recordDiagnosticSafely(
+            AgentDiagnosticEvent.Category.VERIFICATION,
+            if (verification.status == VerificationStatus.CONFIRMED) AgentDiagnosticEvent.Outcome.SUCCEEDED else AgentDiagnosticEvent.Outcome.UNKNOWN,
+            if (verification.status == VerificationStatus.CONFIRMED) "action_confirmed" else "action_not_confirmed",
+            decision.action.type
+        )
         val stopReason = if (verification.status == VerificationStatus.CONFIRMED) null else "action_not_confirmed:${verification.reason}"
         AgentCycleResult(decision.action, decision.strategicSummary, verification, stopReason)
     }
@@ -125,5 +147,39 @@ class SingleStepAgentCoordinator(
         reason: String,
         action: PlannedGameAction? = null,
         summary: String = "未执行操作"
-    ) = AgentCycleResult(action, summary, null, reason)
+    ): AgentCycleResult {
+        val reasonCode = reason.substringBefore(':')
+            .lowercase()
+            .replace(Regex("[^a-z0-9_]+"), "_")
+            .take(64)
+            .ifEmpty { "agent_stopped" }
+        recordDiagnosticSafely(
+            AgentDiagnosticEvent.Category.SAFETY,
+            AgentDiagnosticEvent.Outcome.STOPPED,
+            reasonCode,
+            action?.type
+        )
+        return AgentCycleResult(action, summary, null, reason)
+    }
+
+    private fun recordDiagnosticSafely(
+        category: AgentDiagnosticEvent.Category,
+        outcome: AgentDiagnosticEvent.Outcome,
+        reasonCode: String,
+        actionType: GameActionType? = null
+    ) {
+        try {
+            recordDiagnostic(
+                AgentDiagnosticEvent(
+                    timestampEpochMs = System.currentTimeMillis(),
+                    category = category,
+                    outcome = outcome,
+                    reasonCode = reasonCode,
+                    actionType = actionType
+                )
+            )
+        } catch (_: Exception) {
+            // Diagnostic failures must never change the safety or execution result.
+        }
+    }
 }
