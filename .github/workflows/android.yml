@@ -7,6 +7,7 @@ on:
       - main
       - v8-integrated-test
       - ai-engine-foundation
+      - ppocrv6-android-experiment
 
 jobs:
   build:
@@ -24,6 +25,9 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Download and verify PP-OCRv6 models
+        run: bash scripts/download_ppocrv6_models.sh
 
       - name: Build Debug APK
         run: gradle testDebugUnitTest assembleDebug
