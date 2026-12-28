@@ -19,4 +19,43 @@ class SharedPoolTrackerTest {
   val r=SharedPoolTracker.predict(profile,setOf("me"),listOf(SharedPoolTracker.PlayerSight("me",1000,true,emptyList())),SharedPoolTracker.ShopSight(1000,true,emptyList()),SharedPoolTracker.CostOdds(mapOf(1 to 1f)),setOf("unknown"),1000)
   assertTrue(r.isComplete); assertTrue(r.predictions.isEmpty())
  }
+
+ @Test fun partialSightReportsOnlyConfirmedHoldingsAndUpperBound() {
+  val r = SharedPoolTracker.predict(
+   profile,setOf("me","opp"),
+   listOf(
+    SharedPoolTracker.PlayerSight("me",1000,true,emptyList()),
+    SharedPoolTracker.PlayerSight("opp",1000,false,listOf(SharedPoolTracker.SeenUnit("A",2,.99f)))
+   ),
+   SharedPoolTracker.ShopSight(1000,true,emptyList()),
+   SharedPoolTracker.CostOdds(mapOf(1 to 1f)),setOf("A"),1000
+  )
+  assertFalse(r.isComplete)
+  assertTrue(r.predictions.isEmpty())
+  assertEquals(3,r.confirmedObservedCopies["A"])
+  assertEquals(26,r.maximumPossibleRemainingCopies["A"])
+ }
+ @Test fun lockedChampionIsExcludedUntilItEntersThisMatchPool() {
+  val unlockedProfile = SharedPoolTracker.PoolProfile(
+   "TEST_UNLOCK",mapOf(1 to 29),mapOf(1 to setOf("A","B","LOCKED")),setOf("LOCKED")
+  )
+  val noUnlockState = SharedPoolTracker.predict(
+   unlockedProfile,setOf("me"),
+   listOf(SharedPoolTracker.PlayerSight("me",1000,true,emptyList())),
+   SharedPoolTracker.ShopSight(1000,true,emptyList()),
+   SharedPoolTracker.CostOdds(mapOf(1 to 1f)),setOf("A","LOCKED"),1000
+  )
+  assertFalse(noUnlockState.isComplete)
+  assertTrue(noUnlockState.predictions.isEmpty())
+  val unlocked = SharedPoolTracker.predict(
+   unlockedProfile,setOf("me"),
+   listOf(SharedPoolTracker.PlayerSight("me",1000,true,emptyList())),
+   SharedPoolTracker.ShopSight(1000,true,emptyList()),
+   SharedPoolTracker.CostOdds(mapOf(1 to 1f)),setOf("A","LOCKED"),1000,
+   availableChampionIds=setOf("A","B","LOCKED")
+  )
+  assertTrue(unlocked.isComplete)
+  assertEquals(setOf("A","LOCKED"),unlocked.predictions.map { it.championId }.toSet())
+ }
+
 }
