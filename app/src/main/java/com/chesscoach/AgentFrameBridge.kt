@@ -104,7 +104,7 @@ object CalibratedShopObservationAdapter {
         return evidence.slots.sortedBy { it.slotIndex }.map { slot ->
             val confidence = slot.confidence
             if (!confidence.isFinite() || confidence !in 0.85f..1f ||
-                slot.unitId.isNullOrBlank() || slot.cost !in 1..7
+                slot.unitId.isNullOrBlank() || slot.cost == null || slot.cost !in 1..7
             ) return emptyList()
             com.chesscoach.automation.agent.ShopSlotObservation(
                 slot = slot.slotIndex,
