@@ -11,6 +11,7 @@ class HudNumericDiagnosticsTest {
         assertTrue(result[0].contains("nums=42"))
         assertTrue(result[0].contains("box=0.100,0.100,0.180,0.160"))
         assertTrue(result[0].contains("center=0.140,0.130"))
+        assertTrue(result[0].contains("region=top-left"))
     }
 
     @Test fun normalizedCoordinatesRemainStableWhenBitmapIsDoubled() {
