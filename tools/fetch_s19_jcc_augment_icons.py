@@ -21,6 +21,7 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = "https://www.dataj.cc/api/web/gamedata?setId=19"
+STATS_PAGE = "https://www.dataj.cc/hex"
 OUT = os.path.join(ROOT, "data", "s19_visual_staging", "augments")
 MANIFEST = os.path.join(ROOT, "data", "s19_visual_staging", "candidate_manifest.json")
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -92,14 +93,93 @@ def parse_catalog(payload: bytes) -> list[dict]:
     return result
 
 
+
+def parse_stats_page(html: str) -> list[dict]:
+    """Parse DataJ Next.js Flight initialRows, following the proven S18 extractor."""
+    parts = []
+    for raw in re.findall(r'self\\.__next_f\\.push\\(\\[1,("(?:[^"\\\\]|\\\\.)*")\\]\\)', html, re.S):
+        try:
+            parts.append(json.loads(raw))
+        except ValueError:
+            continue
+    flight = "".join(parts)
+    marker = '"initialRows":'
+    start_at = flight.find(marker)
+    if start_at < 0:
+        raise ValueError("DataJ /hex page has no initialRows payload")
+    start = flight.find("[", start_at)
+    if start < 0:
+        raise ValueError("DataJ initialRows array start not found")
+    depth, in_string, escaped = 0, False, False
+    for end in range(start, len(flight)):
+        char = flight[end]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+        else:
+            if char == '"':
+                in_string = True
+            elif char in "[{":
+                depth += 1
+            elif char in "]}":
+                depth -= 1
+                if depth == 0:
+                    rows = json.loads(flight[start:end + 1])
+                    if not isinstance(rows, list) or not rows:
+                        raise ValueError("DataJ initialRows is empty")
+                    return rows
+    raise ValueError("DataJ initialRows array is incomplete")
+
+
+def entries_from_stats_page(html: str) -> list[dict]:
+    # The stats page is only accepted while it explicitly identifies the current
+    # CN season/patch. Do not silently use a later or older season's icon rows.
+    if "S19" not in html or "19.2d" not in html:
+        raise ValueError("DataJ /hex page does not explicitly identify S19 19.2d")
+    rows = parse_stats_page(html)
+    entries = []
+    seen = set()
+    for row in rows:
+        item_id = str(row.get("hexId") or row.get("id") or "").strip()
+        name = str(row.get("name") or "").strip()
+        icon_url = str(row.get("icon") or "").strip()
+        if not item_id or not name or item_id in seen:
+            continue
+        seen.add(item_id)
+        entries.append({
+            "id": item_id,
+            "name": name,
+            "description": str(row.get("descText") or "").strip(),
+            "tier": row.get("level"),
+            "setId": 19,
+            "sourceVersion": "19.2d",
+            "sourceUrl": icon_url,
+            "templateMode": "TRANSPARENT_ALPHA",
+        })
+    if not entries:
+        raise ValueError("DataJ S19 19.2d page yielded no icon entries")
+    return entries
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=OUT)
     parser.add_argument("--no-images", action="store_true")
     args = parser.parse_args()
 
-    payload, _ = get_bytes(API)
-    entries = parse_catalog(payload)
+    source_url = API
+    api_error = None
+    try:
+        payload, _ = get_bytes(API)
+        entries = parse_catalog(payload)
+    except Exception as exc:
+        api_error = str(exc)
+        page, _ = get_bytes(STATS_PAGE)
+        entries = entries_from_stats_page(page.decode("utf-8", "replace"))
+        source_url = STATS_PAGE
     os.makedirs(args.out, exist_ok=True)
     downloaded = 0
     failures = []
@@ -134,7 +214,8 @@ def main() -> int:
         "setId": "19",
         "gamePatch": "19.2d",
         "locale": "zh_CN",
-        "source": API,
+        "source": source_url,
+        "apiError": api_error,
         "sourceStatus": "third_party_unverified_candidate",
         "redistributionAllowed": False,
         "catalogCount": len(entries),
