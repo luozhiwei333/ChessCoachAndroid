@@ -16,7 +16,7 @@ import java.util.UUID
 
 /** Converts the existing conservative HUD parser output into the cloud-agent contract. */
 object HudAgentObservationAdapter {
-    fun convert(hud: HudObservation, width: Int, height: Int, frameId: String, capturedAtEpochMs: Long): GameObservation {
+    fun convert(hud: HudObservation, width: Int, height: Int, frameId: String, capturedAtEpochMs: Long, shopEvidence: FrameShopEvidence? = null): GameObservation {
         val frame = FrameDescriptor(width, height, 0, capturedAtEpochMs, frameId)
         fun <T> value(observed: ObservedValue<T>) = RecognizedValue(
             observed.value, observed.confidence, observed.source.name, frameId
@@ -29,7 +29,7 @@ object HudAgentObservationAdapter {
             health = value(hud.health),
             level = value(hud.level),
             experience = value(hud.experience),
-            shop = emptyList(),
+            shop = CalibratedShopObservationAdapter.convert(shopEvidence, frameId),
             board = emptyList(),
             augmentChoices = emptyList()
         )
@@ -70,9 +70,58 @@ class CaptureServiceAgentObservationSource : AgentObservationSource {
     }
 }
 
+/**
+ * Provenance wrapper for calibrated shop observations. Evidence is accepted only
+ * when it belongs to the exact captured frame and carries an explicit device
+ * calibration identity. This does not create or imply a real device calibration.
+ */
+data class FrameShopEvidence(
+    val frameId: String,
+    val calibrationId: String,
+    val gameBuild: String,
+    val verifiedOnDevice: Boolean,
+    val slots: List<com.chesscoach.ShopSlotObservation>
+) {
+    init {
+        require(frameId.isNotBlank())
+        require(calibrationId.isNotBlank())
+        require(gameBuild.isNotBlank())
+    }
+}
+
+object CalibratedShopObservationAdapter {
+    fun convert(
+        evidence: FrameShopEvidence?,
+        expectedFrameId: String
+    ): List<com.chesscoach.automation.agent.ShopSlotObservation> {
+        if (evidence == null || !evidence.verifiedOnDevice ||
+            evidence.frameId != expectedFrameId ||
+            evidence.calibrationId.isBlank() || evidence.gameBuild.isBlank() ||
+            evidence.slots.size != 5 ||
+            evidence.slots.map { it.slotIndex }.sorted() != (0..4).toList()
+        ) return emptyList()
+
+        return evidence.slots.sortedBy { it.slotIndex }.map { slot ->
+            val confidence = slot.confidence
+            if (!confidence.isFinite() || confidence !in 0.85f..1f ||
+                slot.unitId.isNullOrBlank() || slot.cost !in 1..7
+            ) return emptyList()
+            com.chesscoach.automation.agent.ShopSlotObservation(
+                slot = slot.slotIndex,
+                championId = RecognizedValue(
+                    slot.unitId, confidence, "CALIBRATED_SHOP_OCR", expectedFrameId
+                ),
+                cost = RecognizedValue(
+                    slot.cost, confidence, "CALIBRATED_SHOP_OCR", expectedFrameId
+                )
+            )
+        }
+    }
+}
+
 /** JPEG encoder for a captured game frame; no network call is performed here. */
 object AgentFrameEncoder {
-    fun encode(bitmap: Bitmap, hud: HudObservation): CapturedAgentFrame? {
+    fun encode(bitmap: Bitmap, hud: HudObservation, shopEvidence: FrameShopEvidence? = null): CapturedAgentFrame? {
         if (!hud.isLikelyGameScreen) return null
         val output = ByteArrayOutputStream()
         if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)) return null
@@ -80,7 +129,7 @@ object AgentFrameEncoder {
         if (bytes.isEmpty() || bytes.size > 8_000_000) return null
         val frameId = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
-        val observation = HudAgentObservationAdapter.convert(hud, bitmap.width, bitmap.height, frameId, now)
+        val observation = HudAgentObservationAdapter.convert(hud, bitmap.width, bitmap.height, frameId, now, shopEvidence)
         val payload = CloudFramePayload(
             frameId = frameId,
             mimeType = "image/jpeg",
