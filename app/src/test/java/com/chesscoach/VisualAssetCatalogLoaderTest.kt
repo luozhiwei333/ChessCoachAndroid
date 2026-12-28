@@ -30,6 +30,15 @@ class VisualAssetCatalogLoaderTest {
         assertNull(VisualAssetCatalogLoader.parse(json().replace("s19_visual/item.png", "s19_visual/../item.png")))
     }
 
+
+    @Test
+    fun rejectsUnknownTemplateMode() {
+        assertNull(VisualAssetCatalogLoader.parse(
+            json().replace("\\"templateMode\\":\\"TRANSPARENT_ALPHA\\"", "\\"templateMode\\":\\"GUESS_MODE\\"")
+                .replace("\\"redistributionAllowed\\":true", "\\"redistributionAllowed\\":true,\\"templateMode\\":\\"GUESS_MODE\\"")
+        ))
+    }
+
     @Test
     fun sha256IsStableAndLowercaseHex() {
         assertEquals(
