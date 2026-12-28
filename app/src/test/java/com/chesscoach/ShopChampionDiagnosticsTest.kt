@@ -39,36 +39,53 @@ class ShopChampionDiagnosticsTest {
         assertTrue(result.isEmpty())
     }
 
-    @Test fun findsFiveEvenlySpacedCardsAtEitherVerticalBand() {
+    @Test fun findsFiveEvenlySpacedCardsAtTopAndBottom() {
+        for (y in listOf(0.18f, 0.82f)) {
+            val candidates = (0..4).map { i ->
+                ShopChampionDiagnostics.Candidate(
+                    championId = "unit$i",
+                    championName = "弈子$i",
+                    cost = 2,
+                    normalizedCenterX = 0.08f + i * 0.21f,
+                    normalizedCenterY = y + (i % 2) * 0.006f,
+                    confidence = 0.91f,
+                    text = "弈子$i"
+                )
+            }
+            val rows = ShopChampionDiagnostics.findFiveCardRowHypotheses(candidates)
+            assertEquals(1, rows.size)
+            assertEquals(if (y < 0.5f) "top" else "bottom", rows.single().verticalBand)
+            assertEquals(5, rows.single().candidates.size)
+        }
+    }
+
+    @Test fun allowsRepeatedChampionLabelsInSeparateGeometricSlots() {
         val candidates = (0..4).map { i ->
             ShopChampionDiagnostics.Candidate(
-                championId = "unit$i",
+                championId = if (i == 4) "unit3" else "unit$i",
                 championName = "弈子$i",
                 cost = 2,
                 normalizedCenterX = 0.08f + i * 0.21f,
-                normalizedCenterY = 0.18f + (i % 2) * 0.006f,
-                confidence = 0.91f,
+                normalizedCenterY = 0.82f,
+                confidence = 0.95f,
                 text = "弈子$i"
             )
         }
         val rows = ShopChampionDiagnostics.findFiveCardRowHypotheses(candidates)
         assertEquals(1, rows.size)
-        assertEquals("top", rows.single().verticalBand)
         assertEquals(5, rows.single().candidates.size)
     }
 
-    @Test fun refusesRowsWithDuplicateChampionOrPoorHorizontalCoverage() {
-        val duplicate = (0..4).map { i ->
-            ShopChampionDiagnostics.Candidate(
-                championId = if (i == 4) "unit3" else "unit$i",
-                championName = "弈子$i",
-                cost = 2,
-                normalizedCenterX = 0.1f + i * 0.2f,
-                normalizedCenterY = 0.8f,
-                confidence = 0.95f,
-                text = "弈子$i"
-            )
+    @Test fun rejectsFourCandidatesAndRowsWithPoorHorizontalCoverage() {
+        val four = (0..3).map { i ->
+            ShopChampionDiagnostics.Candidate("unit$i", "弈子$i", 2,
+                0.1f + i * 0.2f, 0.8f, 0.95f, "弈子$i")
         }
-        assertTrue(ShopChampionDiagnostics.findFiveCardRowHypotheses(duplicate).isEmpty())
+        assertTrue(ShopChampionDiagnostics.findFiveCardRowHypotheses(four).isEmpty())
+        val narrow = (0..4).map { i ->
+            ShopChampionDiagnostics.Candidate("unit$i", "弈子$i", 2,
+                0.2f + i * 0.05f, 0.8f, 0.95f, "弈子$i")
+        }
+        assertTrue(ShopChampionDiagnostics.findFiveCardRowHypotheses(narrow).isEmpty())
     }
 }
