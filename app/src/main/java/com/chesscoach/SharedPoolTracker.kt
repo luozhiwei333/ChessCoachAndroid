@@ -92,10 +92,10 @@ object SharedPoolTracker {
             // First model how many slots roll this cost, then use the hypergeometric
             // probability of avoiding this champion in those draws.
             val five = chanceAtLeastOneInFive(tierOdds.toDouble(), remaining, tierRemaining)
-            val inputConfidence = (latest.values.map { it.observationConfidence } + listOfNotNull(shopSight?.observationConfidence) + latest.values.flatMap { it.units }.map { it.confidence } + shopSight!!.units.map { it.confidence }).minOrNull() ?: 1f
+            val inputConfidence = (latest.values.map { it.observationConfidence } + latest.values.flatMap { it.units }.map { it.confidence }).minOrNull() ?: 1f
             Prediction(id, cost, initial, observed, remaining, tierRemaining, perSlot, five, inputConfidence)
         }.sortedWith(compareByDescending<Prediction> { it.chanceAtLeastOneInFiveSlots }.thenBy { it.cost }.thenBy { it.championId })
-        return Result(profile.seasonId, predictions, emptyList(), true, "按本局已解锁卡池、所有玩家棋盘/备战席与当前商店估算；概率为近似值。", confirmed, maxRemaining)
+        return Result(profile.seasonId, predictions, emptyList(), true, "按本局已解锁卡池及所有玩家棋盘/备战席估算；未购买商店报价不计入占用；概率为近似值。", confirmed, maxRemaining)
     }
     private fun chanceAtLeastOneInFive(costOdds: Double, targetCopies: Int, tierCopies: Int): Float {
         if (targetCopies <= 0 || tierCopies <= 0 || costOdds <= 0.0) return 0f
