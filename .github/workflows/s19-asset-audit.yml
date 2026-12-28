@@ -11,21 +11,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Probe current S19 catalogue endpoint
+      # The season API currently reports 19.19.1 rows. Those rows are not
+      # eligible as 19.2d descriptions or assets. Use the explicit 19.2d
+      # stats-page catalogue as the candidate source instead.
+      - name: Probe explicit S19 19.2d augment catalogue
         run: |
           set -euo pipefail
-          timeout 90s python3 tools/fetch_s19_jcc_augment_icons.py --no-images --out /tmp/jcc_s19_augment_probe/catalog
+          timeout 90s python3 tools/fetch_s19_jcc_augment_icons.py --stats-page-only --allow-external-proof --no-images --out /tmp/jcc_s19_augment_probe/catalog
 
-      - name: Verify all S19 19.2d candidate augment icons
+      - name: Verify all explicit 19.2d candidate augment icons
         run: |
           set -euo pipefail
-          timeout 900s python3 tools/fetch_s19_jcc_augment_icons.py --stats-page-only --allow-external-proof --reconcile-api --api-manifest /tmp/jcc_s19_augment_probe/candidate_manifest.json --no-retain --out /tmp/jcc_s19_augment_probe/patch_full/augments
+          timeout 900s python3 tools/fetch_s19_jcc_augment_icons.py --stats-page-only --allow-external-proof --no-retain --out /tmp/jcc_s19_augment_probe/patch_full/augments
           python3 - <<'PY'
           import json
           path = "/tmp/jcc_s19_augment_probe/patch_full/candidate_manifest.json"
           data = json.load(open(path, encoding="utf-8"))
+          assert data["catalogCount"] > 0, "19.2d augment catalogue is empty"
           assert data["catalogCount"] == data["downloadedCount"] and not data["failed"], "augment icon verification incomplete"
-          assert data.get("apiUnmatchedCount") == 0, "API unmatched rows remain"
+          assert set(data["sourceVersionCounts"]) == {"19.2d"}, "augment rows are not consistently pinned to 19.2d"
+          assert set(data["sourceSetIdCounts"]) == {"19"}, "augment rows are not consistently pinned to set 19"
+          assert data["redistributionAllowed"] is False, "third-party candidate assets must not be marked redistributable"
           PY
 
       - name: Verify all S19 CN candidate equipment icons
@@ -36,7 +42,10 @@ jobs:
           import json
           path = "/tmp/jcc_s19_equipment_probe/candidate_manifest.json"
           data = json.load(open(path, encoding="utf-8"))
+          assert data["catalogCount"] > 0, "19.2d equipment catalogue is empty"
           assert data["catalogCount"] == data["downloadedCount"] and not data["failed"], "equipment icon verification incomplete"
+          assert data["gamePatch"] == "19.2d" and data["setId"] == "19", "equipment manifest identity mismatch"
+          assert data["redistributionAllowed"] is False, "third-party candidate assets must not be marked redistributable"
           PY
 
       - name: Upload non-redistributable audit manifests
