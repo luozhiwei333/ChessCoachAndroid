@@ -1,0 +1,50 @@
+import importlib.util
+import json
+import os
+import unittest
+
+SCRIPT = os.path.join(os.path.dirname(os.path.dirname(__file__)), "fetch_s19_jcc_augment_icons.py")
+SPEC = importlib.util.spec_from_file_location("fetch_s19_jcc_augment_icons", SCRIPT)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+class FetchS19JccAugmentIconsTest(unittest.TestCase):
+    def test_parses_set19_catalog_entries_and_keeps_source_provenance(self):
+        payload = {
+            "data": {
+                "hex": [
+                    {"id": "hex_1", "name": "测试符文", "descText": "测试描述",
+                     "icon": "https://img.dataj.cc/hex_1.png", "level": 2,
+                     "setId": 19, "version": "19.2d"}
+                ]
+            }
+        }
+        entries = MODULE.parse_catalog(json.dumps(payload).encode("utf-8"))
+        self.assertEqual(1, len(entries))
+        self.assertEqual("hex_1", entries[0]["id"])
+        self.assertEqual("测试符文", entries[0]["name"])
+        self.assertEqual("19.2d", entries[0]["sourceVersion"])
+
+    def test_rejects_missing_or_empty_catalog(self):
+        for payload in ({"data": {}}, {"data": {"hex": []}}):
+            with self.assertRaises(ValueError):
+                MODULE.parse_catalog(json.dumps(payload).encode("utf-8"))
+
+    def test_rejects_duplicate_ids(self):
+        row = {"id": "same", "name": "符文", "icon": "https://img.dataj.cc/a.png"}
+        payload = {"data": {"hex": [row, row]}}
+        with self.assertRaises(ValueError):
+            MODULE.parse_catalog(json.dumps(payload).encode("utf-8"))
+
+    def test_detects_png_jpeg_and_webp_signatures(self):
+        self.assertEqual(".png", MODULE.image_extension(b"\x89PNG\r\n\x1a\nrest", ""))
+        self.assertEqual(".jpg", MODULE.image_extension(b"\xff\xd8\xffrest", ""))
+        self.assertEqual(".webp", MODULE.image_extension(b"RIFF0000WEBPrest", ""))
+
+    def test_rejects_non_image_payload(self):
+        self.assertIsNone(MODULE.image_extension(b"<html>blocked</html>", "text/html"))
+
+
+if __name__ == "__main__":
+    unittest.main()
