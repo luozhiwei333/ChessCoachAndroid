@@ -15,6 +15,10 @@ class BoardUnitVisionTest {
         assertEquals(BoardUnitVision.Area.UNKNOWN, found[0].area)
         assertEquals(null, found[0].starLevel)
         assertTrue(found[0].left in 0.32f..0.34f)
+        assertTrue(found[0].right > found[0].left)
+        assertTrue(found[0].bottom > found[0].top)
+        assertTrue(found[0].right - found[0].left in 0.04f..0.08f)
+        assertTrue(found[0].bottom - found[0].top in 0.005f..0.02f)
         assertTrue(found[0].confidence in 0f..1f)
     }
 
