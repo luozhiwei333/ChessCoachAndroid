@@ -7,23 +7,37 @@ import org.junit.Test
 
 class HudObservationParserTest {
     @Test
-    fun stageBadgeNearBottomOfLandscapeFrameIsAccepted() {
+    fun stageBadgeAtTopOfNativeLandscapeFrameIsAccepted() {
+        // Matches the user's OCR log: 3-5 at x=459..494, y=1..24 in 1280x576.
         val observation = HudObservationParser.parse(
-            listOf(OcrLine("1-3", 460, 1020, 500, 1044, 0.97f)),
+            listOf(OcrLine("3-5", 459, 1, 494, 24, 0.999f)),
+            imageWidth = 1280,
+            imageHeight = 576,
+            nowMs = 100L
+        )
+        assertEquals("3-5", observation.stage.value)
+        assertTrue(observation.isLikelyGameScreen)
+    }
+
+    @Test
+    fun stageBadgeAtTopOfDoubledFrameIsAccepted() {
+        // Same normalized position after the 2x retry (2560x1152).
+        val observation = HudObservationParser.parse(
+            listOf(OcrLine("3-6", 961, 12, 1015, 49, 0.999f)),
             imageWidth = 2560,
             imageHeight = 1152,
             nowMs = 100L
         )
-        assertEquals("1-3", observation.stage.value)
+        assertEquals("3-6", observation.stage.value)
         assertTrue(observation.isLikelyGameScreen)
     }
 
     @Test
     fun stageOutsideExpectedHorizontalBandIsRejected() {
         val observation = HudObservationParser.parse(
-            listOf(OcrLine("1-3", 10, 1020, 30, 1044, 0.97f)),
-            imageWidth = 2560,
-            imageHeight = 1152,
+            listOf(OcrLine("1-3", 10, 1, 30, 24, 0.97f)),
+            imageWidth = 1280,
+            imageHeight = 576,
             nowMs = 100L
         )
         assertEquals(null, observation.stage.value)
@@ -31,17 +45,28 @@ class HudObservationParserTest {
     }
 
     @Test
+    fun stageNearBottomIsRejectedAsItIsNotTheObservedHudLocation() {
+        val observation = HudObservationParser.parse(
+            listOf(OcrLine("1-3", 460, 520, 500, 544, 0.97f)),
+            imageWidth = 1280,
+            imageHeight = 576,
+            nowMs = 100L
+        )
+        assertEquals(null, observation.stage.value)
+    }
+
+    @Test
     fun labelledEconomyValuesAreAccepted() {
         val observation = HudObservationParser.parse(
             listOf(
-                OcrLine("金币 42", 100, 900, 190, 930, 0.96f),
-                OcrLine("血量：78", 200, 900, 290, 930, 0.96f),
-                OcrLine("等级 7", 300, 900, 390, 930, 0.96f),
-                OcrLine("经验 12", 400, 900, 490, 930, 0.96f),
-                OcrLine("1-3", 1200, 1020, 1240, 1044, 0.97f)
+                OcrLine("金币 42", 100, 400, 190, 430, 0.96f),
+                OcrLine("血量：78", 200, 400, 290, 430, 0.96f),
+                OcrLine("等级 7", 300, 400, 390, 430, 0.96f),
+                OcrLine("经验 12", 400, 400, 490, 430, 0.96f),
+                OcrLine("1-3", 600, 1, 640, 24, 0.97f)
             ),
-            imageWidth = 2560,
-            imageHeight = 1152,
+            imageWidth = 1280,
+            imageHeight = 576,
             nowMs = 100L
         )
         assertEquals(42, observation.gold.value)
@@ -54,13 +79,13 @@ class HudObservationParserTest {
     fun arbitraryUnlabelledNumbersAreNotGuessedAsHudValues() {
         val observation = HudObservationParser.parse(
             listOf(
-                OcrLine("42", 100, 900, 130, 930, 0.99f),
-                OcrLine("78", 200, 900, 230, 930, 0.99f),
-                OcrLine("7", 300, 900, 320, 930, 0.99f),
-                OcrLine("1-3", 1200, 1020, 1240, 1044, 0.97f)
+                OcrLine("42", 100, 400, 130, 430, 0.99f),
+                OcrLine("78", 200, 400, 230, 430, 0.99f),
+                OcrLine("7", 300, 400, 320, 430, 0.99f),
+                OcrLine("1-3", 600, 1, 640, 24, 0.97f)
             ),
-            imageWidth = 2560,
-            imageHeight = 1152,
+            imageWidth = 1280,
+            imageHeight = 576,
             nowMs = 100L
         )
         assertEquals(null, observation.gold.value)
