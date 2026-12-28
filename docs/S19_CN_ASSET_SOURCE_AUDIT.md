@@ -43,3 +43,24 @@
 - 继续追踪 AITFT / jinchanchan.fun 动态页面资源请求与JSON字段。
 - 研究官方 PC 客户端安装包/资源管理器是否有可合法读取的资源包格式；不下载未知来源的大型安装包，不绕过登录或访问控制。
 - 将候选图标导入离线对照工具，检查与金铲铲 19.2d 客户端实际UI的差异，再决定是否打包。
+
+
+## 2026-12-28 follow-up: discoverable current-patch catalogue entries and loader implementation
+
+Additional public evidence:
+
+- The AITFT JCC builder's live indexed text is labelled S20 · 19.2d and exposes a full equipment-name selector (ordinary items, Radiant, artifacts, support items, emblems and special items), plus a separate augment selector. This is evidence that the page has current-patch catalogue data, but not proof that every displayed icon/description is the JCC client asset or that the page's S20 label maps unambiguously to internal setId 19. The product identity must still be confirmed item-by-item.
+- The AITFT JCC database page is indexed as 棱彩音乐盛典 · 19.2d, updated 2026-12-25, with dedicated 装备 and 强化符文 tabs. The live page's static HTML says “载入赛季资料…”, so search-index content can reveal the page's rendered catalogue while ordinary HTML retrieval does not expose its dynamic image URLs.
+- The official 19.2d patch notice includes an official image next to the 投机者之刃 change (article image link 15). It proves that official patch articles expose at least some current-patch item artwork, but it is not a complete item/augment icon pack.
+- The 19.2d official patch notice confirms 投机者之刃 gold-drop probability changed from 6% to 5%; any item-effect text/strategy data must be pinned to 19.2d rather than copied from 19.1.
+
+Engineering changes:
+
+- Added `VisualAssetCatalog.kt`: a strict loader for `s19_visual_assets_zh_cn.json`, pinned to JCC CN / set 19 / patch 19.2d / zh_CN.
+- Each future image entry must carry a stable ID, Chinese name, kind (equipment/augment), safe asset path, source URL, rights note, and SHA-256.
+- The loader rejects TFT product IDs, stale patches, duplicate IDs/paths, unsafe paths, missing provenance, invalid hashes, and corrupt images.
+- It only exposes templates for entries explicitly marked `redistributionAllowed=true`; a visible third-party image is not enough to authorize packaging it in the APK.
+- It can construct templates for the already-ported `EquipmentIconMatcher` and `AugmentIconMatcher`, but the actual S19 CN image manifest and files are not yet present. No fabricated placeholder icon data is included.
+- Added unit tests for product/patch rejection, provenance/path checks, redistribution gating and SHA-256.
+
+Remaining gap: the dynamic catalogue's actual image URL mapping and rights terms have not yet been recovered. Do not claim the complete S19 asset library is downloaded or integrated.
