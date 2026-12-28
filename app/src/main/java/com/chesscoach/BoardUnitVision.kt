@@ -34,6 +34,37 @@ object BoardUnitVision {
         val equipmentBoxes: List<EquipmentBoxCandidate> = emptyList()
     )
 
+    data class NormalizedBox(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+    /**
+     * Proportional unit-body crop ported from jcc_s18/core/hero_names.py (MIT).
+     * This is geometry only; identity stays unknown until a patch-matched
+     * in-game portrait template passes the matcher threshold.
+     */
+    fun portraitCropBounds(
+        unit: UnitCandidate, imageWidth: Int, imageHeight: Int,
+        padRatio: Float = 0.10f, aboveBarWidth: Float = 0.10f, belowBarWidth: Float = 1.45f
+    ): NormalizedBox? {
+        if (imageWidth <= 0 || imageHeight <= 0 || padRatio !in 0f..0.5f ||
+            aboveBarWidth !in 0f..1f || belowBarWidth !in 0.1f..3f ||
+            unit.left !in 0f..1f || unit.right !in 0f..1f ||
+            unit.top !in 0f..1f || unit.bottom !in 0f..1f ||
+            unit.right <= unit.left || unit.bottom <= unit.top) return null
+        val barLeft = unit.left * imageWidth
+        val barTop = unit.top * imageHeight
+        val barRight = unit.right * imageWidth
+        val barWidth = barRight - barLeft
+        if (barWidth < 2f) return null
+        val pad = barWidth * padRatio
+        val left = (barLeft - pad).toInt().coerceIn(0, imageWidth)
+        val right = (barRight + pad).toInt().coerceIn(0, imageWidth)
+        val top = (barTop - barWidth * aboveBarWidth).toInt().coerceIn(0, imageHeight)
+        val bottom = (barTop + barWidth * belowBarWidth).toInt().coerceIn(0, imageHeight)
+        if (right <= left || bottom <= top) return null
+        return NormalizedBox(left.toFloat() / imageWidth, top.toFloat() / imageHeight,
+            right.toFloat() / imageWidth, bottom.toFloat() / imageHeight)
+    }
+
     private data class Segment(
         var left: Int,
         var top: Int,

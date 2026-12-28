@@ -1,0 +1,54 @@
+package com.chesscoach
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ChampionPortraitMatcherTest {
+    private fun image(seed: Int): ChampionPortraitMatcher.ImageData {
+        val w = 64
+        val h = 64
+        val pixels = IntArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            val v = ((x * (seed + 3) + y * (seed + 7) + x * y * (seed + 1)) % 220) + 20
+            pixels[y * w + x] = (0xff shl 24) or (v shl 16) or
+                (((v * (seed + 2)) % 256) shl 8) or ((v * (seed + 5)) % 256)
+        }
+        return ChampionPortraitMatcher.ImageData(w, h, pixels)
+    }
+
+    @Test fun identicalPortraitMatches() {
+        val source = image(2)
+        val template = ChampionPortraitMatcher.createTemplate("unit_a", "弈子甲", source, 2)!!
+        val result = ChampionPortraitMatcher.match(source, listOf(template), expectedStarLevel = 2)
+        assertTrue(result.reliable)
+        assertEquals("unit_a", result.best?.championId)
+        assertTrue(result.best!!.score > 0.99f)
+    }
+
+    @Test fun identicalTemplatesForDifferentIdsAreRejectedAsAmbiguous() {
+        val source = image(3)
+        val templates = listOf(
+            ChampionPortraitMatcher.createTemplate("unit_a", "弈子甲", source, 1)!!,
+            ChampionPortraitMatcher.createTemplate("unit_b", "弈子乙", source, 1)!!
+        )
+        val result = ChampionPortraitMatcher.match(source, templates, expectedStarLevel = 1)
+        assertFalse(result.reliable)
+        assertTrue(result.gap < ChampionPortraitMatcher.DEFAULT_MIN_GAP)
+    }
+
+    @Test fun rejectsWrongStarAndMissingTemplateSet() {
+        val source = image(4)
+        val template = ChampionPortraitMatcher.createTemplate("unit_a", "弈子甲", source, 1)!!
+        val wrongStar = ChampionPortraitMatcher.match(source, listOf(template), expectedStarLevel = 3)
+        assertFalse(wrongStar.reliable)
+        assertTrue(wrongStar.reason!!.contains("星级"))
+        assertFalse(ChampionPortraitMatcher.match(source, emptyList()).reliable)
+    }
+
+    @Test fun rejectsUniformImage() {
+        val uniform = ChampionPortraitMatcher.ImageData(16, 16, IntArray(256) { 0xff777777.toInt() })
+        assertEquals(null, ChampionPortraitMatcher.createTemplate("x", "未知", uniform))
+    }
+}

@@ -618,7 +618,8 @@ class CaptureService : Service() {
                 log(
                     "SHOP_ROW_STABLE_CANDIDATE support=${stableRow.supportingFrames}/${stableRow.windowSize} " +
                         "band=${stableRow.row.verticalBand} y=${"%.3f".format(Locale.US, stableRow.row.normalizedCenterY)} " +
-                        "(diagnostic_only=true; shop_not_confirmed=true)"
+                        "changedSlots=${stableRow.changedSlotIndices.map { it + 1 }} " +
+                        "(dynamic_row_evidence_only=true; shop_not_confirmed=true)"
                 )
                 val rowParse = ShopChampionParser.parseStableCandidateRow(stableRow.row)
                 log(

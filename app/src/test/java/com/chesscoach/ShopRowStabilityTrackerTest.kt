@@ -2,6 +2,7 @@ package com.chesscoach
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShopRowStabilityTrackerTest {
@@ -30,6 +31,7 @@ class ShopRowStabilityTrackerTest {
         val stable = tracker.observe(listOf(row(shift = -0.003f)), 3_000L)
         assertEquals(3, stable?.supportingFrames)
         assertEquals(3, stable?.windowSize)
+        assertTrue(stable?.changedSlotIndices.isNullOrEmpty())
     }
 
     @Test fun doesNotRequireChampionNamesToRemainTheSameAcrossRerolls() {
@@ -38,6 +40,7 @@ class ShopRowStabilityTrackerTest {
         tracker.observe(listOf(row(suffix = "_b")), 2_000L)
         val stable = tracker.observe(listOf(row(suffix = "_c")), 3_000L)
         assertEquals(3, stable?.supportingFrames)
+        assertEquals(listOf(0, 1, 2, 3, 4), stable?.changedSlotIndices)
     }
 
     @Test fun rejectsUnstableGeometryAndResetsOnEmptyFrame() {

@@ -23,6 +23,27 @@ class BoardUnitVisionTest {
     }
 
     @Test
+    fun derivesPortraitCropProportionallyOnWideMobileFrames() {
+        val unit = BoardUnitVision.UnitCandidate(
+            420f / 1280f, 210f / 576f, 490f / 1280f, 215f / 576f,
+            null, BoardUnitVision.Area.UNKNOWN, 0.7f
+        )
+        val crop = BoardUnitVision.portraitCropBounds(unit, 1280, 576)!!
+        assertTrue(crop.left in 0.32f..0.33f)
+        assertTrue(crop.right in 0.38f..0.39f)
+        assertTrue(crop.top in 0.34f..0.37f)
+        assertTrue(crop.bottom in 0.53f..0.57f)
+    }
+
+    @Test
+    fun rejectsInvalidPortraitCropGeometry() {
+        val invalid = BoardUnitVision.UnitCandidate(
+            0.5f, 0.5f, 0.5f, 0.51f, null, BoardUnitVision.Area.UNKNOWN, 0.5f
+        )
+        assertEquals(null, BoardUnitVision.portraitCropBounds(invalid, 1280, 576))
+    }
+
+    @Test
     fun detectsBenchAreaOnlyForCalibratedPcAspectRatio() {
         val width = 1920
         val height = 1080

@@ -17,7 +17,9 @@ internal class ShopRowStabilityTracker(
     data class StableCandidate(
         val row: ShopChampionDiagnostics.RowHypothesis,
         val supportingFrames: Int,
-        val windowSize: Int
+        val windowSize: Int,
+        /** Zero-based slots whose recognized champion identity changed across supporting frames. */
+        val changedSlotIndices: List<Int> = emptyList()
     )
 
     private data class TimedRows(
@@ -52,7 +54,16 @@ internal class ShopRowStabilityTracker(
             val support = history.count { frame ->
                 frame.rows.any { sameGeometry(candidate, it) }
             }
-            if (support >= requiredFrames) StableCandidate(candidate, support, history.size) else null
+            if (support >= requiredFrames) {
+                val matchingRows = history.mapNotNull { frame ->
+                    frame.rows.firstOrNull { sameGeometry(candidate, it) }
+                }
+                val changedSlots = (0 until 5).filter { slot ->
+                    matchingRows.mapNotNull { it.candidates.getOrNull(slot)?.championId }
+                        .distinct().size > 1
+                }
+                StableCandidate(candidate, support, history.size, changedSlots)
+            } else null
         }.maxByOrNull { it.supportingFrames }
     }
 
