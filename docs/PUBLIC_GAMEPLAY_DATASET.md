@@ -14,6 +14,9 @@ This is a discovery and evidence index for publicly visible JCC CN S19 gameplay 
 | Douyin 7717351705678974271 | https://www.douyin.com/video/7717351705678974271 | 2026-12-10 tutorial description says it builds from 1-1 onward | Page metadata only |
 | Douyin 7716587615515872512 | https://www.douyin.com/video/7716587615515872512 | 2026-12-07 "one-take" S19 strategy tutorial claim | Page metadata only |
 | Bilibili BV11TkBzgEDN | https://www.bilibili.com/video/BV11TkBzgEDN/ | 2026-12-03 S19 match series, 56 parts; individual videos shown around 28–42 minutes | Page metadata only |
+| Bilibili BV1vGyMzGEPP | https://www.bilibili.com/video/BV1vGyMzGEPP/ | 2026-12-13 S19 livestream archive; multiple one-hour segments | Page metadata only |
+| Bilibili BV1sVCvzYEhL | https://www.bilibili.com/video/BV1sVCvzYEhL/ | 2026-12-09 S19 tournament-day archive; multiple 30-minute segments, mixed dates/seasons in collection | Page metadata only |
+| Bilibili BV19NywzXET1 | https://www.bilibili.com/video/BV19NywzXET1/ | 2026-12-12 S19 livestream archive; multiple long segments and adjacent sessions | Page metadata only |
 
 Search-result metadata is not equivalent to having watched the video. Titles can be inaccurate, pages can be unavailable, and a page can contain mixed-date or mixed-patch segments. Do not mark patchVerified until an actual frame or authoritative metadata establishes the game build/patch.
 
@@ -47,7 +50,7 @@ The validator rejects malformed platform URLs, duplicate records, unsafe policy 
 
 ## Current limitations
 
-- Six seed records are indexed: four Bilibili and two Douyin. All are metadata-only candidates.
+- Nine seed records are indexed: seven Bilibili and two Douyin. All are metadata-only candidates.
 - No video file has been downloaded or decoded by this pipeline.
 - No frames have been extracted, annotated, or used for training.
 - No source currently has creator permission recorded.
