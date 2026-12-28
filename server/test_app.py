@@ -9,7 +9,7 @@ from app import ActionPlan, ActionType, AgentRequest, DecisionResponse, _image_d
 
 
 def valid_payload(**overrides):
-    raw = b"\\xff\\xd8\\xff\\xe0test"
+    raw = b"\xff\xd8\xff\xe0test"
     frame = {
         "frameId": "frame-1",
         "width": 1280,
@@ -54,7 +54,7 @@ def fake_client(decision):
 
 class ImagePayloadTests(unittest.TestCase):
     def test_accepts_jpeg_with_signature(self):
-        raw = b"\\xff\\xd8\\xff\\xe0test"
+        raw = b"\xff\xd8\xff\xe0test"
         encoded = base64.b64encode(raw).decode("ascii")
         result = _image_data_url({"mimeType": "image/jpeg", "imageBase64": encoded})
         self.assertTrue(result.startswith("data:image/jpeg;base64,"))
