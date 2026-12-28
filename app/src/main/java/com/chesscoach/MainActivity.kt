@@ -98,27 +98,7 @@ class MainActivity : Activity() {
             startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
         }
         workflow.addView(captureButton, itemParams())
-        recognitionButton = actionButton(if (recognitionEnabled) "暂停对局识别" else "开始对局识别", !recognitionEnabled)
-        recognitionButton.setOnClickListener {
-            recognitionEnabled = !recognitionEnabled
-            prefs.edit().putBoolean("recognition_enabled", recognitionEnabled).apply()
-            startService(Intent(this, CaptureService::class.java)
-                .setAction("com.chesscoach.TOGGLE_RECOGNITION")
-                .putExtra("enabled", recognitionEnabled))
-            refreshControlLabels()
-        }
-        workflow.addView(recognitionButton, itemParams())
-        overlayButton = actionButton("显示游戏内助手", false)
-        overlayButton.setOnClickListener {
-            assistantVisible = !assistantVisible
-            prefs.edit().putBoolean("overlay_visible", assistantVisible).apply()
-            startService(Intent(this, CaptureService::class.java)
-                .setAction("com.chesscoach.TOGGLE_OVERLAY")
-                .putExtra("visible", assistantVisible))
-            refreshControlLabels()
-        }
-        workflow.addView(overlayButton, itemParams())
-        root.addView(workflow, sectionParams())
+        val note = TextView(this).apply {\n            text = "进入游戏后，请直接使用悬浮助手上的「开始识别 / 暂停识别」和「隐藏助手」按钮。主程序仅负责权限授权与外观设置。"\n            textSize = 12f\n            setTextColor(muted)\n            setPadding(dp(4), dp(10), dp(4), dp(4))\n        }\n        workflow.addView(note, itemParams())\n        root.addView(workflow, sectionParams())
 
         val appearance = card()
         addHeading(appearance, "悬浮助手外观", "调节遮挡程度与文字大小，按游戏画面自行调整。")
@@ -260,18 +240,9 @@ class MainActivity : Activity() {
     }
 
     private fun refreshControlLabels() {
-        if (!::recognitionButton.isInitialized) return
-        recognitionButton.text = if (recognitionEnabled) "暂停对局识别" else "开始对局识别"
-        recognitionButton.background = rounded(
-            if (recognitionEnabled) Color.rgb(43, 55, 73) else Color.rgb(48, 112, 205), 12
-        )
-        overlayButton.text = if (assistantVisible) "隐藏游戏内助手" else "显示游戏内助手"
-        lockButton.text = if (prefs.getBoolean("overlay_locked", false)) {
-            "位置已锁定 · 点击解锁"
-        } else {
-            "位置可拖动 · 点击锁定"
-        }
-        statusText.text = if (recognitionEnabled) "识别开关：已开启" else "识别开关：已暂停"
+        if (!::statusText.isInitialized) return
+        recognitionEnabled = prefs.getBoolean("recognition_enabled", false)
+        statusText.text = if (recognitionEnabled) "识别开关：已开启（可在游戏悬浮窗暂停）" else "识别开关：已暂停（进入游戏后在悬浮窗开启）"
         statusText.setTextColor(if (recognitionEnabled) Color.rgb(116, 215, 166) else muted)
     }
 
