@@ -38,15 +38,19 @@ data class ShopRegionCalibration(
             return Validation(false, "缺少游戏构建版本或校准标识")
         }
         if (actualWidth <= 0 || actualHeight <= 0 ||
-            screenAspectRatio <= 1f ||
+            !screenAspectRatio.isFinite() || screenAspectRatio <= 1f ||
             kotlin.math.abs(actualWidth.toFloat() / actualHeight - screenAspectRatio) > 0.04f) {
             return Validation(false, "当前屏幕方向或宽高比与校准不一致")
         }
         if (roiLeft !in 0f..1f || roiTop !in 0f..1f ||
             roiRight !in 0f..1f || roiBottom !in 0f..1f ||
             roiLeft >= roiRight || roiTop >= roiBottom ||
-            slotCentersX.size != 5 || slotCentersX.any { it !in roiLeft..roiRight } ||
-            slotCenterY !in roiTop..roiBottom ||
+            listOf(roiLeft, roiTop, roiRight, roiBottom, slotCenterY,
+                slotHalfWidth, slotHalfHeight, minConfidence).any { !it.isFinite() } ||
+            slotCentersX.size != 5 || slotCentersX.any { !it.isFinite() || it !in roiLeft..roiRight } ||
+            slotCentersX != slotCentersX.sorted() ||
+            slotCentersX.zipWithNext().any { (left, right) -> right - left < 2f * slotHalfWidth } ||
+            slotCenterY - slotHalfHeight < roiTop || slotCenterY + slotHalfHeight > roiBottom ||
             slotHalfWidth <= 0f || slotHalfHeight <= 0f ||
             slotHalfWidth > 0.2f || slotHalfHeight > 0.2f ||
             minConfidence !in 0f..1f) {
@@ -54,8 +58,11 @@ data class ShopRegionCalibration(
         }
         if (row.candidates.size != 5) return Validation(false, "候选数量不是五个槽位")
         val ordered = row.candidates.sortedBy { it.normalizedCenterX }
-        if (slotCentersX != slotCentersX.sorted() ||
-            ordered.any { it.confidence < minConfidence || it.championId.isBlank() || it.cost !in 1..7 }) {
+        if (ordered.any {
+                !it.normalizedCenterX.isFinite() || !it.normalizedCenterY.isFinite() ||
+                    !it.confidence.isFinite() || it.confidence < minConfidence ||
+                    it.championId.isBlank() || it.cost !in 1..7
+            }) {
             return Validation(false, "候选置信度、弈子身份或费用不可靠")
         }
         val slots = mutableListOf<ShopSlotObservation>()
