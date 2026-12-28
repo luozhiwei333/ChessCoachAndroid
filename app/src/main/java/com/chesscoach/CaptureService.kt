@@ -237,7 +237,10 @@ class CaptureService : Service() {
                 captureHandler
             )
 
-            overlayEnabled = true\n            overlayCollapsed = false\n            getSharedPreferences("coach_settings", MODE_PRIVATE).edit().putBoolean("overlay_visible", true).apply()\n            showOverlay("教练运行中\n屏幕采集已启动")
+            overlayEnabled = true
+            overlayCollapsed = false
+            getSharedPreferences("coach_settings", MODE_PRIVATE).edit().putBoolean("overlay_visible", true).apply()
+            showOverlay("教练运行中\n屏幕采集已启动")
             updateNotification("屏幕采集运行中")
             registerDisplayRotationListener(density)
             log("屏幕采集启动成功")
@@ -546,7 +549,7 @@ class CaptureService : Service() {
         return Button(this).apply {
             text = label
             isAllCaps = false
-            textSize = 11f
+            this.textSize = 11f
             minHeight = dp(38)
             minimumHeight = dp(38)
             setPadding(dp(8), 0, dp(8), 0)
@@ -578,7 +581,7 @@ class CaptureService : Service() {
                     }
                     val header = TextView(this).apply {
                         text = "CHESS COACH · 第十一版（拖动此处移动）"
-                        textSize = 11f
+                        this.textSize = 11f
                         setTextColor(android.graphics.Color.rgb(125, 180, 255))
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
                         setPadding(dp(2), dp(2), dp(2), dp(7))
