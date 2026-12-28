@@ -62,6 +62,16 @@ class FetchS19JccEquipmentIconsTest(unittest.TestCase):
         entries = MODULE.parse_equipment_page(html, allow_external_proof=True)
         self.assertEqual("external_web_audit", entries[0]["patchProofMethod"])
 
+
+    def test_reads_official_tencent_picture_field(self):
+        rows = [{"equipId": 2028, "name": "石像鬼石板甲",
+                 "picture": "https://game.gtimg.cn/images/lol/act/jkzlk/gamedata/equip/2248.png"}]
+        flight = '"initialRows":' + json.dumps(rows, ensure_ascii=False)
+        html = "self.__next_f.push([1," + json.dumps(flight, ensure_ascii=False) + "])"
+        entry = MODULE.parse_equipment_page(html, identity_html="S19 19.2d")[0]
+        self.assertEqual("2028", entry["id"])
+        self.assertEqual("https://game.gtimg.cn/images/lol/act/jkzlk/gamedata/equip/2248.png", entry["sourceUrl"])
+
     def test_rejects_wrong_patch_or_missing_icon(self):
         with self.assertRaises(ValueError):
             MODULE.parse_equipment_page("S19 19.1")
