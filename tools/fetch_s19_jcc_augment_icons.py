@@ -97,7 +97,7 @@ def parse_catalog(payload: bytes) -> list[dict]:
 def parse_stats_page(html: str) -> list[dict]:
     """Parse DataJ Next.js Flight initialRows, following the proven S18 extractor."""
     parts = []
-    for raw in re.findall(r'self\\.__next_f\\.push\\(\\[1,("(?:[^"\\\\]|\\\\.)*")\\]\\)', html, re.S):
+    for raw in re.findall(r'self\.__next_f\.push\(\[1,("(?:[^"\\\\]|\\\\.)*")\]\)', html, re.S):
         try:
             parts.append(json.loads(raw))
         except ValueError:
@@ -116,7 +116,7 @@ def parse_stats_page(html: str) -> list[dict]:
         if in_string:
             if escaped:
                 escaped = False
-            elif char == "\\\\":
+            elif char == "\\":
                 escaped = True
             elif char == '"':
                 in_string = False
