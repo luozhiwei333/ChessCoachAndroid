@@ -3,8 +3,8 @@ package com.chesscoach
 import kotlin.math.sqrt
 
 /**
- * Blurred 16x16 grayscale nearest-neighbour matcher adapted from
- * zhansan379/jcc_s18/core/hero_match.py (MIT).
+ * Lanczos 16x16 grayscale + Gaussian blur descriptor adapted from
+ * zhansan379/jcc_s18/core/hero_names.py (MIT).
  * Only templates captured from the matching JCC CN patch/render are valid.
  */
 object ChampionPortraitMatcher {

@@ -77,6 +77,12 @@ Third-party notices
    and rewritten in Kotlin for Android MediaProjection ARGB frames. The
    adaptation scales thresholds by frame height and reports UNKNOWN rather than
    assuming board/bench or star level on uncalibrated wide mobile layouts.
+   The proportional body crop (health bar above the unit, body below) and
+   portrait descriptor pipeline from core/hero_names.py are also adapted:
+   grayscale, Lanczos resize to 16x16, Gaussian blur (sigma 1.4), then
+   zero-mean/unit-variance normalization. The upstream 0.94 similarity cutoff
+   is only a starting point; it has not been calibrated against JCC CN S19
+   match frames.
    Equipment boxes are candidates only. The three-feature equipment-icon
    matcher (grayscale NCC + HSV histogram similarity + 3×3 cell similarity)
    from the same MIT source is also ported in EquipmentIconMatcher.kt; it
@@ -87,6 +93,7 @@ Third-party notices
    - app/src/main/java/com/chesscoach/BoardUnitVision.kt
    - app/src/main/java/com/chesscoach/EquipmentIconMatcher.kt
    - app/src/main/java/com/chesscoach/ChampionPortraitMatcher.kt
+   - app/src/main/java/com/chesscoach/BoardVisionAnalyzer.kt
    - app/src/main/java/com/chesscoach/EconomyPlanner.kt
    EconomyPlanner.kt ports the generic stage/health/gold candidate-action rules
    from core/economy.py. Its timing and thresholds remain configurable defaults;

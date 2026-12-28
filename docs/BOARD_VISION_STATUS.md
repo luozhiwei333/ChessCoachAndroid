@@ -51,3 +51,19 @@
 - Ported the reference project's three-feature item matcher into `EquipmentIconMatcher.kt`: normalized grayscale NCC, HSV histogram Bhattacharyya similarity, and 3×3 grayscale-cell similarity, combined with the upstream 0.42/0.30/0.28 weights.
 - The Android implementation also requires a best-vs-runner-up margin before calling a match reliable, so similar-looking templates remain unknown.
 - This module accepts supplied templates, but no S18 or unverified equipment artwork is packaged. It is not yet connected to live capture because a version-pinned S19 CN equipment icon set is still missing.
+
+
+## 2026-12-28 portrait and equipment pipeline integration
+
+- Added `BoardVisionAnalyzer` to connect detected health-bar rectangles to proportional unit-body crops, champion portrait matching, equipment-box crops and equipment icon matching.
+- Added end-to-end synthetic tests using caller-supplied templates, plus explicit fail-closed tests when templates are absent.
+- Reworked the portrait descriptor to follow the upstream preprocessing order: grayscale, Lanczos 16×16 resize, Gaussian blur (sigma 1.4), and zero-mean/unit-variance normalization. Similarity is the mean product of standardized descriptors; tests cover different portraits, ambiguous duplicate templates and small horizontal capture jitter.
+- Lower-screen green health-bar candidates are no longer discarded on wide mobile captures. They remain `Area.UNKNOWN`; this broadens candidate coverage but does not establish bench classification.
+- No verified S19/19.2d JCC CN 3D champion portrait or equipment icon template pack is packaged. The live capture pipeline therefore returns UNKNOWN for identities rather than guessing.
+
+## Remaining acceptance gaps
+
+- Obtain or build a patch-pinned, game-rendered JCC CN S19 portrait/equipment template set and validate it on actual match frames.
+- Calibrate board/bench separation and star markers for the 2.22:1 mobile layout.
+- Track unit identities through stable temporal observations and confirmed purchase events where image templates are unavailable.
+- Validate the complete analyzer against combat effects, occlusion, multiple star levels, equipment overlap and changing game themes before sending unit observations to the strategy engine.
