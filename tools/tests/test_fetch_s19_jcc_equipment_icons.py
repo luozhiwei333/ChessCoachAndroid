@@ -52,6 +52,16 @@ class FetchS19JccEquipmentIconsTest(unittest.TestCase):
             MODULE.parse_equipment_page(html, identity_html="S19 19.2d")[0]["name"]
         )
 
+
+    def test_external_audit_can_supply_version_proof_explicitly(self):
+        rows = [{"name": "装备丁", "icon": "https://img.dataj.cc/d.png"}]
+        flight = '"initialRows":' + json.dumps(rows, ensure_ascii=False)
+        html = "self.__next_f.push([1," + json.dumps(flight, ensure_ascii=False) + "])"
+        with self.assertRaises(ValueError):
+            MODULE.parse_equipment_page(html)
+        entries = MODULE.parse_equipment_page(html, allow_external_proof=True)
+        self.assertEqual("external_web_audit", entries[0]["patchProofMethod"])
+
     def test_rejects_wrong_patch_or_missing_icon(self):
         with self.assertRaises(ValueError):
             MODULE.parse_equipment_page("S19 19.1")
