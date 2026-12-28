@@ -100,7 +100,15 @@ class SingleStepAgentCoordinator(
             return@withLock AgentCycleResult(decision.action, decision.strategicSummary, ActionVerification(VerificationStatus.NOT_CONFIRMED, "executor_did_not_complete"), "executor_did_not_complete")
         }
         val after = observations.capture()
-        val verification = ActionResultVerifier.verify(decision.action, report, before, after?.observation)
+        // The coordinator owns the post-action capture, so it must bind that exact
+        // fresh frame to the execution report when the executor cannot know its ID.
+        // Preserve any executor-supplied ID so mismatches remain fail-closed.
+        val reportWithObservedAfterFrame = if (report.afterFrameId == null && after != null) {
+            report.copy(afterFrameId = after.observation.frame.frameId)
+        } else report
+        val verification = ActionResultVerifier.verify(
+            decision.action, reportWithObservedAfterFrame, before, after?.observation
+        )
         val stopReason = if (verification.status == VerificationStatus.CONFIRMED) null else "action_not_confirmed:${verification.reason}"
         AgentCycleResult(decision.action, decision.strategicSummary, verification, stopReason)
     }
