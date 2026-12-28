@@ -39,3 +39,9 @@
 - Wired the upstream JCC S18 silver/gold star-marker color classifier into the Android board-bar detector only when the captured aspect ratio is within the source's calibrated PC range (1.65–1.90). This is an explicit reuse of the MIT reference algorithm, with its attribution in `THIRD_PARTY_NOTICES.md`.
 - The user's wide mobile capture (about 2.22:1) is still gated: star level remains null and board/bench area remains UNKNOWN. The S18 color thresholds are not being extrapolated to mobile without device-specific validation.
 - Added synthetic tests for silver=2-star and gold=3-star marker detection on the calibrated PC layout, plus a mobile-layout test that verifies the classifier is not applied there.
+
+## Equipment-box locator port
+
+- Also ported the MIT reference's dark-framed equipment-square localization into `BoardUnitVision.kt`: search below each detected health bar, detect dark square borders, and reject low-texture empty slots.
+- Capture logs now include equipment-box candidate counts. These are rectangles only; item identity is not inferred because no current-patch CN equipment-template catalogue has been packaged or validated.
+- Synthetic tests cover a textured equipment box and an empty low-texture square. This does not yet validate the detector against real mobile match frames.
