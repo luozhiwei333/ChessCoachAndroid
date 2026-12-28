@@ -80,6 +80,65 @@ class BoardUnitVisionTest {
         assertEquals(BoardUnitVision.Area.UNKNOWN, found.area)
     }
 
+
+    @Test
+    fun locatesDarkFramedHighTextureEquipmentBoxBelowHealthBar() {
+        val width = 1920
+        val height = 1080
+        val pixels = IntArray(width * height) { 0xff555555.toInt() }
+        val barX = 700
+        val barY = 400
+        for (y in barY until barY + 6) for (x in barX until barX + 85) {
+            pixels[y * width + x] = 0xff32c878.toInt()
+        }
+        for (y in barY - 3 until barY) for (x in barX until barX + 85) {
+            pixels[y * width + x] = 0xff000000.toInt()
+        }
+        for (y in barY + 6 until barY + 10) for (x in barX until barX + 85) {
+            pixels[y * width + x] = 0xff000000.toInt()
+        }
+        val itemX = 710
+        val itemY = barY + 10
+        for (y in itemY until itemY + 30) for (x in itemX until itemX + 30) {
+            val border = x < itemX + 2 || x >= itemX + 28 || y < itemY + 2 || y >= itemY + 28
+            pixels[y * width + x] = if (border) 0xff000000.toInt()
+                else if (x < itemX + 16) 0xffe02020.toInt() else 0xff808080.toInt()
+        }
+        val found = BoardUnitVision.detect(width, height, pixels).single()
+        assertEquals(1, found.equipmentBoxes.size)
+        val box = found.equipmentBoxes.single()
+        assertTrue(box.left in 0.36f..0.38f)
+        assertTrue(box.top in 0.37f..0.39f)
+        assertTrue(box.right > box.left)
+        assertTrue(box.bottom > box.top)
+    }
+
+    @Test
+    fun ignoresEmptyLowTextureDarkFramedSquare() {
+        val width = 1920
+        val height = 1080
+        val pixels = IntArray(width * height) { 0xff555555.toInt() }
+        val barX = 700
+        val barY = 400
+        for (y in barY until barY + 6) for (x in barX until barX + 85) {
+            pixels[y * width + x] = 0xff32c878.toInt()
+        }
+        for (y in barY - 3 until barY) for (x in barX until barX + 85) {
+            pixels[y * width + x] = 0xff000000.toInt()
+        }
+        for (y in barY + 6 until barY + 10) for (x in barX until barX + 85) {
+            pixels[y * width + x] = 0xff000000.toInt()
+        }
+        val itemX = 710
+        val itemY = barY + 10
+        for (y in itemY until itemY + 30) for (x in itemX until itemX + 30) {
+            val border = x < itemX + 2 || x >= itemX + 28 || y < itemY + 2 || y >= itemY + 28
+            pixels[y * width + x] = if (border) 0xff000000.toInt() else 0xff777777.toInt()
+        }
+        val found = BoardUnitVision.detect(width, height, pixels).single()
+        assertTrue(found.equipmentBoxes.isEmpty())
+    }
+
     private fun frameWithBar(
         width: Int, height: Int, x: Int, y: Int, barWidth: Int, barHeight: Int
     ): IntArray {
