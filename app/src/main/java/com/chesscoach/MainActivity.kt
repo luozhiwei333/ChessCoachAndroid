@@ -20,6 +20,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import com.chesscoach.automation.agent.AgentDiagnosticJournal
 import java.io.File
 
 class MainActivity : Activity() {
@@ -135,14 +136,18 @@ class MainActivity : Activity() {
         root.addView(strategy, sectionParams())
 
         val diagnostics = card()
-        addHeading(diagnostics, "诊断与反馈", "遇到识别异常时，可复制本机日志发回给我分析。")
-        val copyButton = actionButton("复制诊断报告", false)
+        addHeading(diagnostics, "诊断与反馈", "优先分享脱敏事件日志；完整日志可能包含屏幕 OCR 文字。")
+        val safeCopyButton = actionButton("复制脱敏诊断报告（推荐）", true)
+        safeCopyButton.setOnClickListener { copySafeDiagnostics() }
+        diagnostics.addView(safeCopyButton, itemParams())
+        val copyButton = actionButton("复制完整原始日志（含 OCR 文字）", false)
         copyButton.setOnClickListener { copyDiagnostics() }
         diagnostics.addView(copyButton, itemParams())
         val clearButton = actionButton("清空旧诊断日志", false)
         clearButton.setOnClickListener {
             try {
                 File(filesDir, "coach.log").writeText("")
+                AgentDiagnosticJournal(filesDir).clear()
                 Toast.makeText(this, "旧日志已清空", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Toast.makeText(this, "清空失败：" + e.message, Toast.LENGTH_LONG).show()
@@ -257,6 +262,22 @@ class MainActivity : Activity() {
 
     private fun updateOverlay() {
         startService(Intent(this, CaptureService::class.java).setAction("com.chesscoach.UPDATE_OVERLAY"))
+    }
+
+    private fun copySafeDiagnostics() {
+        try {
+            val journal = AgentDiagnosticJournal(filesDir)
+            if (!journal.hasEvents()) {
+                Toast.makeText(this, "暂时没有脱敏诊断事件，请先启动教练并开启识别", Toast.LENGTH_LONG).show()
+                return
+            }
+            val report = journal.exportJsonLines().takeLast(24000)
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("金铲铲教练脱敏诊断报告", report))
+            Toast.makeText(this, "脱敏诊断报告已复制，可返回聊天粘贴发送", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "复制脱敏报告失败：" + e.message, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun copyDiagnostics() {
