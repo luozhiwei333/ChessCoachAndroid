@@ -71,7 +71,7 @@ object TraitCatalogLoader {
 
             val bpJson = item.optJSONArray("breakpoints") ?: return null
             val breakpoints = (0 until bpJson.length()).map { bpJson.optInt(it, -1) }
-            if (breakpoints.isEmpty() || breakpoints.any { it !in 1..12 } ||
+            if (breakpoints.isEmpty() || breakpoints.any { it !in 1..15 } ||
                 breakpoints != breakpoints.distinct().sorted()
             ) return null
 
@@ -84,7 +84,12 @@ object TraitCatalogLoader {
                 if (championId.isBlank() || championName.isBlank() || cost !in 1..7) return null
                 TraitMember(championId, championName, cost)
             }
-            if (members.isEmpty() || members.map { it.championId }.distinct().size != members.size) return null
+            if (members.map { it.championId }.distinct().size != members.size) return null
+            if (!item.has("unique") || !item.has("hasEmblem")) return null
+            val unique = item.optBoolean("unique")
+            val hasEmblem = item.optBoolean("hasEmblem")
+            // A small number of S19 unlock-only traits have no ordinary champion members.
+            if (members.isEmpty() && (!unique || hasEmblem)) return null
 
             val tierJson = item.optJSONArray("tiers")
             val tiers = if (tierJson == null) emptyList() else (0 until tierJson.length()).map { tierIndex ->
@@ -94,10 +99,9 @@ object TraitCatalogLoader {
                 if (label.isBlank() || effect.isBlank()) return null
                 TraitTier(label, effect)
             }
-            if (!item.has("unique") || !item.has("hasEmblem")) return null
             TraitCatalogEntry(
                 id, name, category, breakpoints,
-                item.optBoolean("unique"), item.optBoolean("hasEmblem"),
+                unique, hasEmblem,
                 members, tiers
             )
         }
