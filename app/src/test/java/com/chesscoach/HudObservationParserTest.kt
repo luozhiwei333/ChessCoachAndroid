@@ -92,4 +92,42 @@ class HudObservationParserTest {
         assertEquals(null, observation.health.value)
         assertEquals(null, observation.level.value)
     }
+
+    @Test
+    fun lowConfidenceStageIsRejected() {
+        val observation = HudObservationParser.parse(
+            listOf(OcrLine("3-5", 459, 1, 494, 24, 0.60f)),
+            imageWidth = 1280,
+            imageHeight = 576,
+            nowMs = 100L
+        )
+        assertEquals(null, observation.stage.value)
+    }
+
+    @Test
+    fun normalizedStagePositionWorksAtDifferentCaptureResolution() {
+        // Same relative top-center badge location at a different capture size.
+        val observation = HudObservationParser.parse(
+            listOf(OcrLine("4-2", 940, 2, 990, 44, 0.99f)),
+            imageWidth = 1920,
+            imageHeight = 1080,
+            nowMs = 100L
+        )
+        assertEquals("4-2", observation.stage.value)
+    }
+
+    @Test
+    fun lowConfidenceLabelledEconomyValueIsRejected() {
+        val observation = HudObservationParser.parse(
+            listOf(
+                OcrLine("金币 42", 100, 400, 190, 430, 0.60f),
+                OcrLine("1-3", 600, 1, 640, 24, 0.97f)
+            ),
+            imageWidth = 1280,
+            imageHeight = 576,
+            nowMs = 100L
+        )
+        assertEquals(null, observation.gold.value)
+    }
+
 }
