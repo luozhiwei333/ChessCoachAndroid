@@ -29,6 +29,10 @@ class ChampionCatalogAndShopParserTest {
         assertEquals(94, catalog!!.entries.size)
         assertEquals(mapOf(1 to 15, 2 to 18, 3 to 16, 4 to 22, 5 to 19, 7 to 4),
             catalog.entries.groupingBy { it.cost }.eachCount())
+        val akaliVariants = catalog.entries.filter { it.name.startsWith("阿卡丽") }
+        assertEquals(2, akaliVariants.size)
+        assertEquals(setOf("阿卡丽（K/DA）", "阿卡丽（真实伤害）"), akaliVariants.map { it.name }.toSet())
+        assertEquals(2, akaliVariants.map { it.id }.distinct().size)
         assertTrue(catalog.source.contains("third_party_unverified"))
         assertTrue(catalog.source.contains("app-local IDs"))
     }
