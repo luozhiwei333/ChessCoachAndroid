@@ -238,3 +238,13 @@ For each future work session, append:
   - `fc7a0861f8b11f34bb02a1f5c4906a18099ab2c1` coordinator event-sequence test
 - The journal is now persisted and exported locally from the main screen. CaptureService lifecycle/recognition/frame publish-reject events are wired. Coordinator telemetry is exposed through an injectable callback but is not yet connected to a concrete Android runtime owner because the coordinator itself is not currently instantiated by the app service pipeline.
 - CI for these commits is not yet verified. This WORKLOG checkpoint should trigger the authoritative build. Inspect the final run and artifact before any release/test-install claim.
+
+
+### Diagnostic export integrity hardening — 2026-12-29
+- Updated `AgentDiagnosticJournal.kt` (commit `8ef3035b8327e73516f75938093c47025c04f73e`).
+  - Export now retains the newest complete JSONL records within a character budget, never truncating a JSON object mid-line.
+  - Header is always preserved; event order remains chronological among retained records.
+- Updated `MainActivity.kt` (commit `18cdc3b97e862026db02aced59485306fc6c7dff`) to use the journal's bounded whole-line export rather than cutting the last N characters.
+- Updated `AgentDiagnosticJournalTest.kt` (commit `7a9cf60e711463196ea8a3c37afff4d59fb71269`) to assert output size and valid JSONL line boundaries.
+- Current code HEAD before this WORKLOG checkpoint: `7a9cf60e711463196ea8a3c37afff4d59fb71269`.
+- This WORKLOG commit is the final checkpoint for the current diagnostic implementation. The next workflow run must validate all changes together; do not treat intermediate cancelled runs as failures in source code or as successful tests.
