@@ -1,5 +1,10 @@
 package com.chesscoach
 
+import com.chesscoach.automation.agent.BoardUnitObservation
+import com.chesscoach.automation.agent.FrameDescriptor
+import com.chesscoach.automation.agent.GameObservation
+import com.chesscoach.automation.agent.GameScreenState
+import com.chesscoach.automation.agent.RecognizedValue
 import org.junit.Assert.*
 import java.io.File
 import org.junit.Test
