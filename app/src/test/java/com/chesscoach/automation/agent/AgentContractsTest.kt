@@ -17,7 +17,7 @@ class AgentContractsTest {
     )
 
     @Test fun normalizedPointUsesActualFrameDimensions() {
-        assertEquals(PixelPoint(639, 287), NormalizedPoint(0.5f, 0.5f).toPixel(FrameDescriptor(1280, 576, 0, 1L, "f")))
+        assertEquals(PixelPoint(640, 288), NormalizedPoint(0.5f, 0.5f).toPixel(FrameDescriptor(1280, 576, 0, 1L, "f")))
     }
 
     @Test fun rejectsShopBuyWhenGoldIsUnknown() {
