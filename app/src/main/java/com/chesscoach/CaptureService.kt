@@ -50,6 +50,7 @@ class CaptureService : Service() {
     private var overlay: TextView? = null
     private var overlayParams: WindowManager.LayoutParams? = null
     @Volatile private var overlayEnabled = false
+    @Volatile private var recognitionEnabled = false
     private var windowManager: WindowManager? = null
 
     private var captureThread: HandlerThread? = null
@@ -142,6 +143,17 @@ class CaptureService : Service() {
             }
             "com.chesscoach.UPDATE_OVERLAY" -> {
                 if (overlayEnabled) showOverlay(overlay?.text?.toString() ?: "助手运行中")
+                return START_STICKY
+            }
+            "com.chesscoach.TOGGLE_RECOGNITION" -> {
+                recognitionEnabled = intent.getBooleanExtra("enabled", false)
+                getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
+                    .putBoolean("recognition_enabled", recognitionEnabled).apply()
+                log(if (recognitionEnabled) "用户手动开启对局识别" else "用户手动暂停对局识别")
+                if (overlayEnabled) {
+                    showOverlay(if (recognitionEnabled) "对局识别已开启\\n正在分析游戏画面" else "对局识别已暂停\\n点击开始识别后继续")
+                }
+                updateNotification(if (recognitionEnabled) "对局识别已开启" else "对局识别已暂停")
                 return START_STICKY
             }
         }
@@ -245,12 +257,16 @@ class CaptureService : Service() {
                 }
                 if (image != null) {
                     frameCount++
-                    val now = SystemClock.elapsedRealtime()
-                    if (now - lastOcrTime >= 5000 && ocrBusy.compareAndSet(false, true)) {
-                        lastOcrTime = now
-                        processImage(image)
-                    } else {
+                    if (!recognitionEnabled) {
                         image.close()
+                    } else {
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastOcrTime >= 5000 && ocrBusy.compareAndSet(false, true)) {
+                            lastOcrTime = now
+                            processImage(image)
+                        } else {
+                            image.close()
+                        }
                     }
                     if (frameCount == 1) {
                         showOverlay("教练运行中\\n屏幕采集正常\\n正在检测画面…")
@@ -326,7 +342,8 @@ class CaptureService : Service() {
             recognizer.process(inputImage)
                 .addOnSuccessListener { visionText ->
                     // 只将 OCR 结果用于本地结构化状态提取，不向用户展示原始识别文本
-                    val state = parseGameState(visionText.text)
+                    val ocrLines = visionText.textBlocks.flatMap { it.lines }
+                    val state = parseGameState(ocrLines, sourceBitmap.width)
                     log("OCR完成 frame=$frameCount stage=${state.stage ?: "-"} gold=${state.gold ?: -1} hp=${state.hp ?: -1} level=${state.level ?: -1}")
                     // 诊断信息仅保存在本机日志，记录 OCR 行文本及坐标，供适配游戏 HUD 使用
                     visionText.textBlocks.flatMap { it.lines }.take(80).forEach { line ->
@@ -368,8 +385,22 @@ class CaptureService : Service() {
         val isGameScreen: Boolean = false
     )
 
-    // OCR文本布局会随版本和分辨率变化，因此只采信带明确标签的数字。
-    private fun parseGameState(text: String): GameState {
+    // 排除助手自身文字；阶段只从屏幕顶部中央HUD窄区域读取，
+    // 避免强化符文说明、聊天内容和悬浮窗中的旧阶段污染结果。
+    private fun parseGameState(
+        lines: List<com.google.mlkit.vision.text.Text.Line>,
+        imageWidth: Int
+    ): GameState {
+        val overlayMarkers = listOf(
+            "金铲铲AI棋手", "疑似对局画面", "未确认处于真实对局画面",
+            "关键数据缺失", "暂不编造", "商店买卖", "棋子管理",
+            "经济升级", "装备分配", "阵容规划", "站位调整",
+            "已暂停运营建议", "请回到对局棋盘"
+        )
+        val cleanLines = lines.filterNot { line ->
+            overlayMarkers.any { marker -> line.text.contains(marker, ignoreCase = true) }
+        }
+        val text = cleanLines.joinToString("\n") { it.text }
         fun number(patterns: List<String>): Int? {
             for (pattern in patterns) {
                 val match = Regex(pattern, RegexOption.IGNORE_CASE).find(text) ?: continue
@@ -378,8 +409,18 @@ class CaptureService : Service() {
             }
             return null
         }
-        val stage = Regex("(?:阶段)?\\s*([1-6]\\s*[-－]\\s*[1-7])").find(text)
-            ?.groupValues?.get(1)?.replace(" ", "")?.replace('－', '-')
+        val stagePattern = Regex("(?:阶段)?\\s*([1-6]\\s*[-－]\\s*[1-7])")
+        val stageLine = cleanLines.firstOrNull { line ->
+            val bounds = line.boundingBox
+            bounds != null &&
+                bounds.top <= 12 &&
+                bounds.left >= imageWidth * 0.25f &&
+                bounds.left <= imageWidth * 0.55f
+        }
+        val stage = stageLine?.let { line ->
+            stagePattern.find(line.text)?.groupValues?.get(1)
+                ?.replace(" ", "")?.replace('－', '-')
+        }
         val gold = number(listOf("(?:金币|金钱)\\s*[:：]?\\s*(\\d{1,3})", "(\\d{1,3})\\s*(?:金币|金钱)"))
         val hp = number(listOf("(?:生命值|血量|小小英雄)\\s*[:：]?\\s*(\\d{1,3})", "(\\d{1,3})\\s*(?:生命值|血量)"))
         val level = number(listOf("(?:等级|人口)\\s*[:：]?\\s*(\\d{1,2})", "(\\d{1,2})\\s*级"))
@@ -533,7 +574,8 @@ class CaptureService : Service() {
                             @Suppress("DEPRECATION")
                             WindowManager.LayoutParams.TYPE_PHONE
                         },
-                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                            WindowManager.LayoutParams.FLAG_SECURE,
                         PixelFormat.TRANSLUCENT
                     )
 
