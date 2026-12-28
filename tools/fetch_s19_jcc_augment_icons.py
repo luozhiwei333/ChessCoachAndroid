@@ -177,7 +177,7 @@ def entries_from_stats_page(html: str, identity_html: str = "", allow_external_p
 
 
 def _norm_name(value: str) -> str:
-    return re.sub(r"[\\s\\p{Punct}，。！？、；：‘’“”【】（）《》·]+", "", (value or "").lower())
+    return re.sub(r"[\\s\\W_]+", "", (value or "").lower(), flags=re.UNICODE)
 
 
 def _icon_key(value: str) -> str:
