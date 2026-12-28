@@ -59,6 +59,64 @@ object AugmentChoiceParser {
         return AugmentChoiceResult(choices.sortedBy { it.slot }, true, null)
     }
 
+
+    /**
+     * Fuses OCR card-title reads with per-card icon-template results.
+     * Visual results are accepted only when the template matcher passes both
+     * absolute-score and runner-up-gap thresholds. Conflicting OCR and icon
+     * identities are rejected instead of silently preferring either source.
+     */
+    fun parseWithVisualFallback(
+        lines: List<OcrLine>,
+        imageWidth: Int,
+        aliases: Map<String, String>,
+        visualBySlot: Map<Int, AugmentIconMatcher.Result>
+    ): AugmentChoiceResult {
+        val textResult = parse(lines, imageWidth, aliases)
+        if (textResult.complete) {
+            val conflict = textResult.choices.firstOrNull { choice ->
+                val visual = visualBySlot[choice.slot]?.takeIf { it.reliable }?.best
+                visual != null && visual.id != choice.augmentId
+            }
+            return if (conflict == null) textResult else AugmentChoiceResult(
+                textResult.choices, false, "第" + (conflict.slot + 1) + "个符文的文字与图标识别冲突，拒绝猜测"
+            )
+        }
+        if (textResult.reason?.contains("多个符文名称") == true) return textResult
+        if (aliases.isEmpty()) return textResult
+
+        val merged = mutableListOf<AugmentChoice>()
+        for (slot in 0 until SLOT_COUNT) {
+            val textChoice = textResult.choices.firstOrNull { it.slot == slot }
+            val visualResult = visualBySlot[slot]
+            val visual = visualResult?.takeIf { it.reliable }?.best
+            if (textChoice != null) {
+                if (visual != null && visual.id != textChoice.augmentId) {
+                    return AugmentChoiceResult(
+                        merged + textChoice, false,
+                        "第" + (slot + 1) + "个符文的文字与图标识别冲突，拒绝猜测"
+                    )
+                }
+                merged.add(textChoice)
+                continue
+            }
+            if (visual == null) continue
+            val catalogName = aliases.entries.firstOrNull { it.value == visual.id }?.key
+                ?: continue
+            merged.add(AugmentChoice(slot, visual.id, catalogName, visual.score))
+        }
+        if (merged.map { it.augmentId }.distinct().size != merged.size) {
+            return AugmentChoiceResult(merged, false, "不同卡片识别到相同符文ID，暂不推荐")
+        }
+        if (merged.size != SLOT_COUNT) {
+            return AugmentChoiceResult(
+                merged.sortedBy { it.slot }, false,
+                "文字与可靠图标合并后仍只识别到" + merged.size + "个选项；其余卡片保持未知"
+            )
+        }
+        return AugmentChoiceResult(merged.sortedBy { it.slot }, true, null)
+    }
+
     private fun normalize(value: String): String = value.lowercase()
         .replace(Regex("[\\s\\p{Punct}，。！？、；：‘’“”【】（）《》·]+"), "")
 }
