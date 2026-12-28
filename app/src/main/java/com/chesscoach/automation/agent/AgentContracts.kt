@@ -119,6 +119,8 @@ object ActionPreconditionGate {
         maxFrameAgeMs: Long = 1_500L,
         minimumConfidence: Float = 0.90f
     ): ActionGateResult {
+        require(maxFrameAgeMs >= 0)
+        require(minimumConfidence in 0f..1f)
         if (observation.screenState != GameScreenState.IN_GAME) return ActionGateResult.Rejected("not_in_game")
         if (action.basedOnFrameId != observation.frame.frameId) return ActionGateResult.Rejected("frame_mismatch")
         val age = nowEpochMs - observation.frame.capturedAtEpochMs
@@ -127,10 +129,14 @@ object ActionPreconditionGate {
         if (action.type == GameActionType.BUY_SHOP_SLOT) {
             val index = action.targetIndex ?: return ActionGateResult.Rejected("missing_shop_slot")
             val slot = observation.shop.firstOrNull { it.slot == index } ?: return ActionGateResult.Rejected("shop_slot_unobserved")
-            if (slot.championId?.value.isNullOrBlank()) return ActionGateResult.Rejected("unknown_champion")
-            if ((slot.championId?.confidence ?: 0f) < minimumConfidence) return ActionGateResult.Rejected("low_champion_confidence")
+            val champion = slot.championId ?: return ActionGateResult.Rejected("unknown_champion")
+            if (champion.value.isNullOrBlank()) return ActionGateResult.Rejected("unknown_champion")
+            if (champion.frameId != observation.frame.frameId) return ActionGateResult.Rejected("stale_champion_observation")
+            if (champion.confidence < minimumConfidence) return ActionGateResult.Rejected("low_champion_confidence")
             val cost = slot.cost ?: return ActionGateResult.Rejected("unknown_cost")
             val gold = observation.gold ?: return ActionGateResult.Rejected("unknown_gold")
+            if (cost.frameId != observation.frame.frameId) return ActionGateResult.Rejected("stale_cost_observation")
+            if (gold.frameId != observation.frame.frameId) return ActionGateResult.Rejected("stale_gold_observation")
             if (cost.value == null || cost.confidence < minimumConfidence) return ActionGateResult.Rejected("unknown_cost")
             if (gold.value == null || gold.confidence < minimumConfidence) return ActionGateResult.Rejected("unknown_gold")
             if (gold.value < cost.value) return ActionGateResult.Rejected("insufficient_gold")
@@ -144,6 +150,7 @@ object ActionPreconditionGate {
             if (choice?.value.isNullOrBlank() || (choice?.confidence ?: 0f) < minimumConfidence) {
                 return ActionGateResult.Rejected("augment_uncertain")
             }
+            if (choice.frameId != observation.frame.frameId) return ActionGateResult.Rejected("stale_augment_observation")
         }
         return ActionGateResult.Allowed
     }
