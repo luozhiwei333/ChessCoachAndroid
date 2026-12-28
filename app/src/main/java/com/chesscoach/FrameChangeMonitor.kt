@@ -94,7 +94,7 @@ class FrameChangeMonitor {
         for (y in 0 until 8) {
             val row = y * 9
             for (x in 0 until 8) {
-                hash = (hash shl 1) or if (samples[row + x] > samples[row + x + 1]) 1L else 0L
+                hash = (hash shl 1) or (if (samples[row + x] > samples[row + x + 1]) 1L else 0L)
             }
         }
         return hash
