@@ -39,7 +39,7 @@ class CalibratedShopObservationAdapterTest {
         slots: List<ShopSlotObservation>? = null
     ): FrameShopEvidence? {
         val calibration = calibration(verified)
-        val validation = calibration.validate(row(), 2000, 1000, "jcc-cn-build")
+        val validation = calibration.validate(row(), "frame-1", 2000, 1000, "jcc-cn-build")
         val adjusted = if (slots == null) validation else validation.copy(slots = slots)
         return FrameShopEvidence.fromValidation(frameId, calibration, adjusted)
     }
@@ -55,6 +55,12 @@ class CalibratedShopObservationAdapterTest {
         assertTrue(result.all { it.championId?.frameId == "frame-1" && it.cost?.frameId == "frame-1" })
     }
 
+    @Test fun validationCannotBeRelabeledAsAnotherFrame() {
+        val calibration = calibration()
+        val validation = calibration.validate(row(), "frame-1", 2000, 1000, "jcc-cn-build")
+        assertNull(FrameShopEvidence.fromValidation("frame-2", calibration, validation))
+    }
+
     @Test fun mismatchedFrameIsRejected() {
         assertTrue(CalibratedShopObservationAdapter.convert(evidence(), "frame-2", "device-calibration-1", "jcc-cn-build").isEmpty())
     }
@@ -65,7 +71,7 @@ class CalibratedShopObservationAdapterTest {
 
     @Test fun validationCannotBeReusedWithDifferentCalibrationIdentity() {
         val original = calibration()
-        val validation = original.validate(row(), 2000, 1000, "jcc-cn-build")
+        val validation = original.validate(row(), "frame-1", 2000, 1000, "jcc-cn-build")
         val substituted = original.copy(calibrationId = "different-calibration")
         assertNull(FrameShopEvidence.fromValidation("frame-1", substituted, validation))
     }
