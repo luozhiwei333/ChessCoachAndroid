@@ -33,7 +33,8 @@ object EconomyPlanner {
         val stageKey = parseStage(state.stage)
         val targetLevel = stageKey?.let { current ->
             rules.levelTiming.mapNotNull { row -> parseStage(row.stage)?.let { it to row.level } }
-                .filter { (it.first.first < current.first) || (it.first.first == current.first && it.first.second <= current.second) }.maxByOrNull { it.first }?.second
+                .filter { it.first.first * 10 + it.first.second <= current.first * 10 + current.second }
+                .maxByOrNull { it.first.first * 10 + it.first.second }?.second
         }
 
         if (state.health != null && state.health < rules.hpDanger) {
