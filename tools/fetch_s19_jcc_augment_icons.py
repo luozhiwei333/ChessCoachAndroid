@@ -85,6 +85,7 @@ def parse_catalog(payload: bytes) -> list[dict]:
             "setId": row.get("setId"),
             "sourceVersion": str(row.get("version") or ""),
             "sourceUrl": icon_url,
+            "templateMode": "TRANSPARENT_ALPHA",
         })
     if not result:
         raise ValueError("API response contained no valid augment entries")
