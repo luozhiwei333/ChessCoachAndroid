@@ -809,7 +809,7 @@ class CaptureService : Service() {
                         lastOverlayMessage = if (recognitionEnabled) "识别已开启\n正在读取游戏画面" else "识别已暂停\n点击开始识别后继续"
                         renderOverlay(lastOverlayMessage)
                     }
-                    val collapse = overlayButton("隐藏助手") {
+                    val collapse = overlayButton("最小化") {
                         overlayCollapsed = true
                         renderOverlay(lastOverlayMessage)
                         log("用户通过悬浮窗收起助手")
