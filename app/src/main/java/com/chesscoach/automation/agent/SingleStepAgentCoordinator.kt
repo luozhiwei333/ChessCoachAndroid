@@ -99,7 +99,15 @@ class SingleStepAgentCoordinator(
         if (report.status == ActionExecutionStatus.REJECTED || report.status == ActionExecutionStatus.FAILED) {
             return@withLock AgentCycleResult(decision.action, decision.strategicSummary, ActionVerification(VerificationStatus.NOT_CONFIRMED, "executor_did_not_complete"), "executor_did_not_complete")
         }
-        val after = observations.capture()
+        val after = try {
+            observations.capture()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The gesture may already have reached the game. A failed verification
+            // capture must never escape as an apparent success or trigger a retry.
+            null
+        }
         // The coordinator owns the post-action capture, so it must bind that exact
         // fresh frame to the execution report when the executor cannot know its ID.
         // Preserve any executor-supplied ID so mismatches remain fail-closed.
