@@ -25,7 +25,7 @@ class SingleStepAgentCoordinatorTest {
             cloud = CloudDecisionProvider { CloudDecisionResponse(it.requestId, action, "buy", emptyList(), false) },
             observations = AgentObservationSource { before },
             executor = AgentActionExecutor { _, _ -> executeCount++; ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", "f2", "ok") },
-            isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d"
+            isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true }
         )
         val result = coordinator.runOneStep("r1", emptyList(), setOf(GameActionType.NO_OP))
         assertEquals("action_not_allowed", result.stoppedReason)
@@ -44,11 +44,48 @@ class SingleStepAgentCoordinatorTest {
                 executeCount++
                 ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", "f2", "gesture completed")
             },
-            isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d"
+            isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true }
         )
         val result = coordinator.runOneStep("r1", emptyList(), setOf(GameActionType.BUY_SHOP_SLOT))
         assertEquals(1, executeCount)
         assertEquals(VerificationStatus.CONFIRMED, result.verification?.status)
         assertNull(result.stoppedReason)
     }
+
+    @Test fun offlineNetworkBlocksBeforeScreenCapture() = runBlocking {
+        var captureCount = 0
+        var cloudCount = 0
+        val coordinator = SingleStepAgentCoordinator(
+            cloud = CloudDecisionProvider { cloudCount++; CloudDecisionResponse(it.requestId, PlannedGameAction("noop", GameActionType.NO_OP, rationale = "test", basedOnFrameId = "f1"), "wait", emptyList(), false) },
+            observations = AgentObservationSource { captureCount++; captured("f1", 10_000L, 10) },
+            executor = AgentActionExecutor { _, _ -> throw AssertionError("must not execute") },
+            isAutomationEnabled = { true },
+            currentTimeMs = { 10_100L },
+            gamePatch = "19.2d",
+            isNetworkAvailable = { false }
+        )
+        val result = coordinator.runOneStep("offline", emptyList(), setOf(GameActionType.NO_OP))
+        assertEquals("network_unavailable_before_capture", result.stoppedReason)
+        assertEquals(0, captureCount)
+        assertEquals(0, cloudCount)
+    }
+
+    @Test fun networkLossAfterCloudDecisionBlocksActionExecution() = runBlocking {
+        var networkChecks = 0
+        var executeCount = 0
+        val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f1")
+        val coordinator = SingleStepAgentCoordinator(
+            cloud = CloudDecisionProvider { CloudDecisionResponse(it.requestId, action, "buy", emptyList(), false) },
+            observations = AgentObservationSource { captured("f1", 10_000L, 10) },
+            executor = AgentActionExecutor { _, _ -> executeCount++; throw AssertionError("must not execute") },
+            isAutomationEnabled = { true },
+            currentTimeMs = { 10_100L },
+            gamePatch = "19.2d",
+            isNetworkAvailable = { ++networkChecks == 1 }
+        )
+        val result = coordinator.runOneStep("drop", emptyList(), setOf(GameActionType.BUY_SHOP_SLOT))
+        assertEquals("network_lost_before_execution", result.stoppedReason)
+        assertEquals(0, executeCount)
+    }
+
 }
