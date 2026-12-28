@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "productId": "jcc_cn",
+  "region": "CN",
+  "setId": "19",
+  "gamePatch": "19.2d",
+  "locale": "zh_CN",
+  "source": "project-curated manifest; no image assets have passed source-rights and in-client visual validation yet",
+  "assets": []
+}
