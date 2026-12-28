@@ -103,3 +103,9 @@ Crucial version finding:
 - The DataJ `/equip` page raw response similarly did not expose the expected version marker. A separate equipment scraper now checks both the equipment page and homepage payload. Until it returns rows and image hashes, equipment images remain unavailable.
 
 This separation is intentional: the image-download smoke test proves that the URL and file format work; it does not prove the image belongs to the exact 19.2d game client.
+
+### Exact 19.2d augment stats page extraction verified
+
+The DataJ `/hex` page and its homepage version metadata were successfully parsed together in CI. The page yielded **299 current-page augment statistics rows**. A 12-icon sample was downloaded in memory, each response passed PNG/JPEG/WebP signature validation and SHA-256 calculation, with **12/12 successful and 0 failures**. The CI run used the explicit 19.2d page, not the ambiguous 368-row season API; image binaries were deleted immediately after hashing (`--no-retain`). Only the JSON candidate manifest is retained as a workflow artifact.
+
+The public DataJ page itself identifies S19 / 19.2d / 94,121 games; see the current homepage and `/hex` page. This is a third-party statistical source, not an official Tencent asset pack, so the images remain candidates pending game-client visual comparison and rights review.
