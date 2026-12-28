@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "productId": "jcc_cn",
+  "region": "CN",
+  "targetSet": "19",
+  "targetPatch": "19.2d",
+  "locale": "zh_CN",
+  "policy": {
+    "fetchMode": "metadata_only",
+    "automaticVideoDownload": false,
+    "redistributeVideo": false,
+    "extractFramesWithoutRightsReview": false,
+    "packageGameArtwork": false,
+    "note": "Public discoverability is not permission to download, transform, train on, redistribute, or package creator footage/game artwork."
+  },
+  "entries": [
+    {
+      "id": "bilibili_BV1d6CTzgExe",
+      "platform": "bilibili",
+      "url": "https://www.bilibili.com/video/BV1d6CTzgExe/",
+      "title": "[录播] 可乐金铲铲之战 2026-12-06 07点场 S19新赛季冲第一",
+      "creatorOrUploader": "格温的录像机",
+      "publishedAt": "2026-12-06",
+      "contentType": "livestream_archive_collection",
+      "durationEvidence": "Page lists multiple continuous segments, including approximately one-hour parts.",
+      "gameVersionClaim": "S19",
+      "gameVersionConfidence": "title_claim_only",
+      "patchVerified": false,
+      "pageMetadataObserved": true,
+      "playableVideoVerified": false,
+      "downloadable": false,
+      "creatorPermission": "not_verified",
+      "platformTermsReview": "pending",
+      "allowedUse": [
+        "discovery",
+        "metadata_indexing"
+      ],
+      "excludedUse": [
+        "video_download",
+        "frame_extraction",
+        "model_training",
+        "redistribution",
+        "apk_packaging"
+      ],
+      "notes": "Promising long-form source for future rights-cleared review; page metadata only."
+    },
+    {
+      "id": "bilibili_BV1fJCYzSEQ3",
+      "platform": "bilibili",
+      "url": "https://www.bilibili.com/video/BV1fJCYzSEQ3/",
+      "title": "[录播] 可乐金铲铲之战 2026-12-09 07点场 S19新赛季冲第一",
+      "creatorOrUploader": "格温的录像机",
+      "publishedAt": "2026-12-09",
+      "contentType": "livestream_archive_collection",
+      "durationEvidence": "Page lists multiple continuous segments, including approximately one-hour parts.",
+      "gameVersionClaim": "S19",
+      "gameVersionConfidence": "title_claim_only",
+      "patchVerified": false,
+      "pageMetadataObserved": true,
+      "playableVideoVerified": false,
+      "downloadable": false,
+      "creatorPermission": "not_verified",
+      "platformTermsReview": "pending",
+      "allowedUse": [
+        "discovery",
+        "metadata_indexing"
+      ],
+      "excludedUse": [
+        "video_download",
+        "frame_extraction",
+        "model_training",
+        "redistribution",
+        "apk_packaging"
+      ],
+      "notes": "Candidate source; page metadata only."
+    },
+    {
+      "id": "bilibili_BV1DZkqzjEjd",
+      "platform": "bilibili",
+      "url": "https://www.bilibili.com/video/BV1DZkqzjEjd/",
+      "title": "[录播] 可乐金铲铲之战 2026-12-03 07点场 S19新赛季冲第一",
+      "creatorOrUploader": "格温的录像机",
+      "publishedAt": "2026-12-03",
+      "contentType": "livestream_archive_collection",
+      "durationEvidence": "Page lists multiple continuous segments, including approximately one-hour parts.",
+      "gameVersionClaim": "S19",
+      "gameVersionConfidence": "title_claim_only",
+      "patchVerified": false,
+      "pageMetadataObserved": true,
+      "playableVideoVerified": false,
+      "downloadable": false,
+      "creatorPermission": "not_verified",
+      "platformTermsReview": "pending",
+      "allowedUse": [
+        "discovery",
+        "metadata_indexing"
+      ],
+      "excludedUse": [
+        "video_download",
+        "frame_extraction",
+        "model_training",
+        "redistribution",
+        "apk_packaging"
+      ],
+      "notes": "Candidate source; page metadata only."
+    }
+  ]
+}
