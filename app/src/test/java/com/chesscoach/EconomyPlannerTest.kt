@@ -12,7 +12,7 @@ class EconomyPlannerTest {
     )
 
     @Test fun unverifiedDefaultsFailClosed() {
-        val actions = EconomyPlanner.plan(EconomyPlanner.State("4-1", 6, 40, 28), rules = verifiedRules())
+        val actions = EconomyPlanner.plan(EconomyPlanner.State("4-1", 6, 40, 28))
         assertTrue(actions.isEmpty())
     }
 
