@@ -16,6 +16,13 @@ import kotlin.math.min
 object BoardUnitVision {
     enum class Area { BOARD, BENCH, UNKNOWN }
 
+    data class EquipmentBoxCandidate(
+        val left: Float,
+        val top: Float,
+        val right: Float,
+        val bottom: Float
+    )
+
     data class UnitCandidate(
         val left: Float,
         val top: Float,
@@ -23,7 +30,8 @@ object BoardUnitVision {
         val bottom: Float,
         val starLevel: Int?,
         val area: Area,
-        val confidence: Float
+        val confidence: Float,
+        val equipmentBoxes: List<EquipmentBoxCandidate> = emptyList()
     )
 
     private data class Segment(
@@ -126,12 +134,107 @@ object BoardUnitVision {
                     bottom = bar.bottom.toFloat() / height,
                     starLevel = star,
                     area = area,
-                    confidence = if (star == null) geometryScore * 0.85f else geometryScore
+                    confidence = if (star == null) geometryScore * 0.85f else geometryScore,
+                    equipmentBoxes = findItemBoxes(argb, width, height, bar, scale)
                 )
             )
         }
         return out.sortedWith(compareBy<UnitCandidate> { it.top }.thenBy { it.left })
     }
+
+
+    /**
+     * Port of jcc_s18's dark-frame equipment-square locator. This returns
+     * candidate rectangles only; no item identity is assigned without a
+     * version-appropriate icon template catalogue.
+     */
+    private data class PixelBox(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+    private fun findItemBoxes(
+        pixels: IntArray, width: Int, height: Int, bar: Segment, scale: Float
+    ): List<EquipmentBoxCandidate> {
+        val barHeight = bar.bottom - bar.top
+        val minWidth = max(4, (22f * scale).toInt())
+        val maxWidth = max(minWidth, (42f * scale).toInt())
+        val minHeight = max(4, (24f * scale).toInt())
+        val maxHeight = max(minHeight + 1, (46f * scale).toInt())
+        val yStart = (bar.bottom + (4f * scale).toInt()).coerceAtLeast(0)
+        val yEnd = min(height, bar.bottom + (barHeight * 7f).toInt())
+        val xStart = (bar.left - barHeight * 2).coerceAtLeast(0)
+        val xEnd = (bar.right + barHeight).coerceAtMost(width)
+        if (yStart >= yEnd || xStart >= xEnd) return emptyList()
+
+        val found = mutableListOf<PixelBox>()
+        for (y in yStart until (yEnd - minHeight).coerceAtLeast(yStart)) {
+            var x = xStart
+            while (x < xEnd) {
+                while (x < xEnd && maxRgb(pixels[y * width + x]) >= 40) x++
+                val start = x
+                while (x < xEnd && maxRgb(pixels[y * width + x]) < 40) x++
+                val end = x
+                if (end - start !in minWidth..maxWidth) continue
+                if (found.any { absInt(it.left - start) < max(2, (5f * scale).toInt()) &&
+                        absInt(it.top - y) < max(2, (5f * scale).toInt()) }) continue
+
+                var bottom = y
+                val scanEnd = min(height, y + maxHeight)
+                for (yy in y + 1 until scanEnd) {
+                    val leftDark = edgeHasDarkPixel(pixels, width, yy, start - 1, start + 1)
+                    val rightDark = edgeHasDarkPixel(pixels, width, yy, end - 2, end)
+                    if (!leftDark && !rightDark) break
+                    bottom = yy
+                }
+                if (bottom - y !in minHeight..maxHeight) continue
+                if (interiorSaturationStdDev(pixels, width, height, start, y, end, bottom) < 18f) continue
+                found.add(PixelBox(start, y, end, bottom + 1))
+                if (found.size >= 3) break
+            }
+            if (found.size >= 3) break
+        }
+        return found.sortedBy { it.left }.map { box ->
+            EquipmentBoxCandidate(
+                box.left.toFloat() / width,
+                box.top.toFloat() / height,
+                box.right.toFloat() / width,
+                box.bottom.toFloat() / height
+            )
+        }
+    }
+
+    private fun edgeHasDarkPixel(
+        pixels: IntArray, width: Int, y: Int, xStart: Int, xEndInclusive: Int
+    ): Boolean {
+        for (x in xStart.coerceAtLeast(0)..xEndInclusive.coerceAtMost(width - 1)) {
+            if (maxRgb(pixels[y * width + x]) < 40) return true
+        }
+        return false
+    }
+
+    private fun interiorSaturationStdDev(
+        pixels: IntArray, width: Int, height: Int,
+        left: Int, top: Int, right: Int, bottom: Int
+    ): Float {
+        val x0 = left + 3
+        val x1 = right - 3
+        val y0 = top + 3
+        val y1 = bottom - 1
+        if (x0 >= x1 || y0 >= y1 || x0 < 0 || y0 < 0 || x1 > width || y1 > height) return 0f
+        var count = 0
+        var sum = 0.0
+        var sumSquares = 0.0
+        for (y in y0 until y1) for (x in x0 until x1) {
+            val p = pixels[y * width + x]
+            val saturation = (maxRgb(p) - minRgb(p)).toDouble()
+            sum += saturation
+            sumSquares += saturation * saturation
+            count++
+        }
+        if (count == 0) return 0f
+        val mean = sum / count
+        return kotlin.math.sqrt((sumSquares / count - mean * mean).coerceAtLeast(0.0)).toFloat()
+    }
+
+    private fun absInt(value: Int): Int = if (value < 0) -value else value
 
     private fun isMintGreen(pixel: Int): Boolean {
         val r = (pixel shr 16) and 0xff
