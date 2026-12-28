@@ -17,6 +17,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = "https://www.dataj.cc/api/web/gamedata?setId=19"
@@ -322,6 +323,11 @@ def main() -> int:
             entry["imageVerified"] = False
         time.sleep(0.08)
 
+    host_counts = {}
+    for entry in entries:
+        host = urlparse(entry.get("sourceUrl") or "").hostname or "(missing)"
+        host_counts[host] = host_counts.get(host, 0) + 1
+
     version_counts = {}
     set_id_counts = {}
     api_match_count = sum(1 for entry in entries if entry.get("apiMatched"))
@@ -351,6 +357,7 @@ def main() -> int:
         "binaryRetention": not args.no_retain,
         "catalogCount": len(entries),
         "sourceCatalogCount": source_catalog_count,
+        "sourceHostCounts": host_counts,
         "sourceVersionCounts": version_counts,
         "sourceSetIdCounts": set_id_counts,
         "apiMatchCount": api_match_count,
@@ -373,6 +380,7 @@ def main() -> int:
     print(json.dumps({
         "catalog": len(entries),
         "sourceCatalog": source_catalog_count,
+        "sourceHosts": host_counts,
         "apiDataKeys": api_data_keys,
         "sourceVersions": version_counts,
         "sourceSetIds": set_id_counts,
