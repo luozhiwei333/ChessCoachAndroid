@@ -16,6 +16,13 @@ object ShopChampionDiagnostics {
         val text: String
     )
 
+    data class RowHypothesis(
+        val candidates: List<Candidate>,
+        val normalizedCenterY: Float,
+        val verticalBand: String,
+        val spacingCoefficientOfVariation: Float
+    )
+
     fun findCandidates(
         lines: List<OcrLine>,
         imageWidth: Int,
@@ -45,6 +52,67 @@ object ShopChampionDiagnostics {
                 text = line.text
             )
         }
+    }
+
+    /**
+     * Produces a weak geometric hypothesis for a five-card horizontal row.
+     * This is not proof that the row is the shop: board labels and bench OCR
+     * can also form rows. Callers must keep it diagnostic-only until validated.
+     */
+    fun findFiveCardRowHypotheses(
+        candidates: List<Candidate>,
+        maxVerticalSpread: Float = 0.055f,
+        minHorizontalSpan: Float = 0.42f,
+        maxGapVariation: Float = 0.65f
+    ): List<RowHypothesis> {
+        if (maxVerticalSpread <= 0f || minHorizontalSpan !in 0f..1f ||
+            maxGapVariation < 0f || candidates.size < 5) return emptyList()
+
+        val rows = mutableListOf<RowHypothesis>()
+        val seeds = candidates.sortedBy { it.normalizedCenterY }
+        for (seed in seeds) {
+            val band = seeds.filter {
+                kotlin.math.abs(it.normalizedCenterY - seed.normalizedCenterY) <= maxVerticalSpread
+            }
+            val byX = band.sortedBy { it.normalizedCenterX }
+            val distinctX = mutableListOf<Candidate>()
+            for (candidate in byX) {
+                val previous = distinctX.lastOrNull()
+                if (previous == null ||
+                    kotlin.math.abs(candidate.normalizedCenterX - previous.normalizedCenterX) > 0.045f) {
+                    distinctX.add(candidate)
+                } else if (candidate.confidence > previous.confidence) {
+                    distinctX[distinctX.lastIndex] = candidate
+                }
+            }
+            if (distinctX.size < 5) continue
+
+            for (start in 0..distinctX.size - 5) {
+                val five = distinctX.subList(start, start + 5)
+                if (five.map { it.championId }.distinct().size != 5) continue
+                val gaps = (0 until 4).map {
+                    five[it + 1].normalizedCenterX - five[it].normalizedCenterX
+                }
+                val mean = gaps.average().toFloat()
+                if (mean <= 0f || five.last().normalizedCenterX - five.first().normalizedCenterX < minHorizontalSpan) continue
+                val variance = gaps.map { (it - mean) * (it - mean) }.average().toFloat()
+                val cv = kotlin.math.sqrt(variance) / mean
+                if (cv > maxGapVariation) continue
+                val centerY = five.map { it.normalizedCenterY }.average().toFloat()
+                val bandName = when {
+                    centerY < 0.33f -> "top"
+                    centerY > 0.67f -> "bottom"
+                    else -> "middle"
+                }
+                val hypothesis = RowHypothesis(five.toList(), centerY, bandName, cv)
+                if (rows.none { old ->
+                    old.candidates.map { it.championId }.toSet() == five.map { it.championId }.toSet() &&
+                        kotlin.math.abs(old.normalizedCenterY - centerY) < 0.025f
+                }) rows.add(hypothesis)
+            }
+        }
+        return rows.sortedWith(compareBy<RowHypothesis> { it.spacingCoefficientOfVariation }
+            .thenByDescending { it.candidates.minOf { c -> c.confidence } })
     }
 
     private fun normalize(value: String): String =
