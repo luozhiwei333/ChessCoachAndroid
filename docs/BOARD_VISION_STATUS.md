@@ -33,3 +33,9 @@
 - Build a multi-signal association layer: health-bar geometry + portrait/template evidence + OCR text (when present) + temporal tracking. Each signal must retain its own confidence.
 - Add board-grid calibration and bench segmentation only after the mobile coordinate transform is verified.
 - Keep strategy actions disabled for units whose identity, star level or position is uncertain.
+
+## 2026-12-28 MIT reference-code port update
+
+- Wired the upstream JCC S18 silver/gold star-marker color classifier into the Android board-bar detector only when the captured aspect ratio is within the source's calibrated PC range (1.65–1.90). This is an explicit reuse of the MIT reference algorithm, with its attribution in `THIRD_PARTY_NOTICES.md`.
+- The user's wide mobile capture (about 2.22:1) is still gated: star level remains null and board/bench area remains UNKNOWN. The S18 color thresholds are not being extrapolated to mobile without device-specific validation.
+- Added synthetic tests for silver=2-star and gold=3-star marker detection on the calibrated PC layout, plus a mobile-layout test that verifies the classifier is not applied there.
