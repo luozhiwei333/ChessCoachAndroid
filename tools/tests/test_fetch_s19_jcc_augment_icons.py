@@ -42,7 +42,7 @@ class FetchS19JccAugmentIconsTest(unittest.TestCase):
     def test_reconciles_by_name_and_icon_when_ids_differ(self):
         stats = [{"id": "stats_1", "name": "测试符文", "sourceUrl": "https://img.dataj.cc/a.png"}]
         api = [{"id": "api_9", "name": "测试符文", "sourceUrl": "https://cdn.example/a.png",
-                "description": "效果", "sourceVersion": "19.19.1", "setId": "19"}]
+                "description": "效果", "sourceVersion": "19.2d", "setId": "19"}]
         result = MODULE.reconcile_stats_with_catalog(stats, api)[0]
         self.assertTrue(result["apiMatched"])
         self.assertEqual("name_and_icon", result["apiMatchMethod"])
