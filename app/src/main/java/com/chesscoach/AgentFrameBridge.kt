@@ -152,7 +152,7 @@ class FrameBoardEvidence private constructor(
             )
             if (units.isEmpty() || units.any { unit ->
                     unit.championId?.frameId != frameId ||
-                        unit.championId.value.isNullOrBlank()
+                        unit.championId?.value.isNullOrBlank()
                 }
             ) return null
             return FrameBoardEvidence(
