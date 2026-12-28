@@ -69,6 +69,29 @@ class SharedPoolTrackerTest {
   assertFalse(r.isComplete)
   assertTrue(r.predictions.isEmpty())
  }
+ @Test fun fiveSlotChanceUsesWithoutReplacementWithinTheCostPool() {
+  val r = SharedPoolTracker.predict(
+   profile,setOf("me"),
+   listOf(SharedPoolTracker.PlayerSight("me",1000,true,emptyList())),
+   SharedPoolTracker.ShopSight(1000,true,emptyList()),
+   SharedPoolTracker.CostOdds(mapOf(1 to 1f)),setOf("A"),1000
+  )
+  val expectedNoHit = (0 until 5).fold(1.0) { acc, i -> acc * (29.0 - i) / (58.0 - i) }
+  assertEquals((1.0 - expectedNoHit).toFloat(),r.predictions.single().chanceAtLeastOneInFiveSlots,0.00001f)
+ }
+
+ @Test fun missingTargetCostOddsBlocksExactPrediction() {
+  val r = SharedPoolTracker.predict(
+   profile,setOf("me"),
+   listOf(SharedPoolTracker.PlayerSight("me",1000,true,emptyList())),
+   SharedPoolTracker.ShopSight(1000,true,emptyList()),
+   SharedPoolTracker.CostOdds(mapOf(2 to 1f)),setOf("A"),1000
+  )
+  assertFalse(r.isComplete)
+  assertTrue(r.predictions.isEmpty())
+  assertTrue(r.explanation.contains("缺少目标弈子费用档位概率"))
+ }
+
  @Test fun lockedUnitsDoNotDiluteAvailableTierPool() {
   val p = SharedPoolTracker.PoolProfile(
    "TEST_UNLOCK",mapOf(1 to 29),mapOf(1 to setOf("A","B","LOCKED")),setOf("LOCKED")
