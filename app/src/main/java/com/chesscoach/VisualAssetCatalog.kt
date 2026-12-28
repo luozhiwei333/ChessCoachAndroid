@@ -16,7 +16,8 @@ data class VisualAssetEntry(
     val sha256: String,
     val sourceUrl: String,
     val rightsNote: String,
-    val redistributionAllowed: Boolean
+    val redistributionAllowed: Boolean,
+    val templateMode: String
 )
 
 data class VisualAssetCatalog(
@@ -69,10 +70,12 @@ object VisualAssetCatalogLoader {
             val url = item.optString("sourceUrl")
             val rights = item.optString("rightsNote")
             val redistributionAllowed = item.optBoolean("redistributionAllowed", false)
-            if (id.isBlank() || name.isBlank() || kind == null ||
+            val templateMode = item.optString("templateMode", "TRANSPARENT_ALPHA")
+            val validTemplateMode = templateMode in setOf("TRANSPARENT_ALPHA", "IN_GAME_GOLD")
+            if (id.isBlank() || name.isBlank() || kind == null || !validTemplateMode ||
                 !path.startsWith("s19_visual/") || path.contains("..") ||
                 !HASH_REGEX.matches(hash) || url.isBlank() || rights.isBlank()
-            ) null else VisualAssetEntry(id, name, kind, path, hash, url, rights, redistributionAllowed)
+            ) null else VisualAssetEntry(id, name, kind, path, hash, url, rights, redistributionAllowed, templateMode)
         }
         if (entries.size != data.length() ||
             entries.map { it.id }.distinct().size != entries.size ||
@@ -108,7 +111,8 @@ object VisualAssetCatalogLoader {
             val pixels = verifiedBitmapPixels(assets, entry) ?: return@mapNotNull null
             val mask = AugmentIconMatcher.referenceMask(
                 pixels.first, pixels.second, pixels.third,
-                AugmentIconMatcher.ReferenceKind.TRANSPARENT_ALPHA
+                runCatching { AugmentIconMatcher.ReferenceKind.valueOf(entry.templateMode) }
+                    .getOrNull() ?: return@mapNotNull null
             ) ?: return@mapNotNull null
             AugmentIconMatcher.Template(entry.id, entry.name, mask)
         }
