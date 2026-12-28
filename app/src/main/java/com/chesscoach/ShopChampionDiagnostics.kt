@@ -15,7 +15,9 @@ object ShopChampionDiagnostics {
         val confidence: Float,
         val text: String,
         val normalizedBoxWidth: Float = 0f,
-        val normalizedBoxHeight: Float = 0f
+        val normalizedBoxHeight: Float = 0f,
+        val matchMethod: String = "exact",
+        val identityScore: Float = 1f
     )
 
     data class RowHypothesis(
@@ -39,21 +41,19 @@ object ShopChampionDiagnostics {
         return lines.mapNotNull { line ->
             if (line.confidence < minConfidence) return@mapNotNull null
             val text = normalize(line.text)
-            val match = aliases.firstOrNull { (alias, _) ->
-                val key = normalize(alias)
-                key.isNotEmpty() && text.contains(key)
-            } ?: return@mapNotNull null
-            val entry = match.value
+            val match = findChampionMatch(text, aliases) ?: return@mapNotNull null
             Candidate(
-                championId = entry.id,
-                championName = entry.name,
-                cost = entry.cost,
+                championId = match.entry.id,
+                championName = match.entry.name,
+                cost = match.entry.cost,
                 normalizedCenterX = ((line.left + line.right) / 2f / imageWidth).coerceIn(0f, 1f),
                 normalizedCenterY = ((line.top + line.bottom) / 2f / imageHeight).coerceIn(0f, 1f),
-                confidence = line.confidence,
+                confidence = (line.confidence * match.identityScore).coerceIn(0f, 1f),
                 text = line.text,
                 normalizedBoxWidth = ((line.right - line.left).coerceAtLeast(0)).toFloat() / imageWidth,
-                normalizedBoxHeight = ((line.bottom - line.top).coerceAtLeast(0)).toFloat() / imageHeight
+                normalizedBoxHeight = ((line.bottom - line.top).coerceAtLeast(0)).toFloat() / imageHeight,
+                matchMethod = match.method,
+                identityScore = match.identityScore
             )
         }
     }
@@ -139,6 +139,79 @@ object ShopChampionDiagnostics {
         }
         return rows.sortedWith(compareBy<RowHypothesis> { it.spacingCoefficientOfVariation }
             .thenByDescending { it.candidates.minOf { c -> c.confidence } })
+    }
+
+    private data class ChampionTextMatch(
+        val entry: ChampionCatalogEntry,
+        val method: String,
+        val identityScore: Float
+    )
+
+    /**
+     * Exact alias matching remains primary. A one-edit fallback is allowed
+     * only for aliases of 3+ characters and only when one champion is uniquely
+     * closest. Fuzzy matches are down-weighted rather than treated as exact.
+     */
+    private fun findChampionMatch(
+        text: String,
+        aliases: List<Map.Entry<String, ChampionCatalogEntry>>
+    ): ChampionTextMatch? {
+        aliases.firstOrNull { (alias, _) ->
+            val key = normalize(alias)
+            key.isNotEmpty() && text.contains(key)
+        }?.let { return ChampionTextMatch(it.value, "exact", 1f) }
+
+        val bestByChampion = mutableMapOf<String, Pair<ChampionCatalogEntry, Int>>()
+        for ((alias, entry) in aliases) {
+            val key = normalize(alias)
+            if (key.length < 3 || text.isEmpty()) continue
+            var bestDistance = 2
+            val lengths = (key.length - 1..key.length + 1).filter { it > 0 }
+            for (windowLength in lengths) {
+                if (windowLength > text.length) continue
+                for (start in 0..text.length - windowLength) {
+                    val distance = levenshteinAtMostOne(key, text.substring(start, start + windowLength))
+                    if (distance < bestDistance) bestDistance = distance
+                    if (bestDistance == 0) break
+                }
+                if (bestDistance == 0) break
+            }
+            if (bestDistance <= 1) {
+                val previous = bestByChampion[entry.id]
+                if (previous == null || bestDistance < previous.second) {
+                    bestByChampion[entry.id] = entry to bestDistance
+                }
+            }
+        }
+        if (bestByChampion.isEmpty()) return null
+        val bestDistance = bestByChampion.values.minOf { it.second }
+        val winners = bestByChampion.values.filter { it.second == bestDistance }
+        if (winners.size != 1) return null
+        return ChampionTextMatch(winners.single().first, "fuzzy_1_edit", 0.88f)
+    }
+
+    /** Returns 0, 1, or 2 (meaning more than one edit is required). */
+    private fun levenshteinAtMostOne(a: String, b: String): Int {
+        if (kotlin.math.abs(a.length - b.length) > 1) return 2
+        var i = 0
+        var j = 0
+        var edits = 0
+        while (i < a.length && j < b.length) {
+            if (a[i] == b[j]) {
+                i++
+                j++
+            } else {
+                edits++
+                if (edits > 1) return 2
+                when {
+                    a.length > b.length -> i++
+                    b.length > a.length -> j++
+                    else -> { i++; j++ }
+                }
+            }
+        }
+        if (i < a.length || j < b.length) edits++
+        return if (edits <= 1) edits else 2
     }
 
     private fun normalize(value: String): String =

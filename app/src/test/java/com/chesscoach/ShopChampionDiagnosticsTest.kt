@@ -48,6 +48,66 @@ class ShopChampionDiagnosticsTest {
         assertTrue(result.isEmpty())
     }
 
+    @Test fun allowsUniqueOneCharacterOcrTypoWithReducedConfidence() {
+        val typoCatalog = ChampionCatalog(
+            setId = "19", gamePatch = "19.2d", locale = "zh_CN", source = "unit-test",
+            productId = GameDataIdentity.PRODUCT_JCC_CN, region = GameDataIdentity.REGION_CN,
+            entries = listOf(
+                ChampionCatalogEntry("akali", "阿卡丽", 2, emptyList()),
+                ChampionCatalogEntry("yasuo", "亚索", 2, emptyList())
+            )
+        )
+        val result = ShopChampionDiagnostics.findCandidates(
+            listOf(OcrLine("阿卡利", 10, 10, 70, 35, 0.99f)),
+            100, 50, typoCatalog
+        )
+        assertEquals(1, result.size)
+        assertEquals("akali", result.single().championId)
+        assertEquals("fuzzy_1_edit", result.single().matchMethod)
+        assertTrue(result.single().confidence < 0.99f)
+        assertTrue(result.single().confidence > 0.85f)
+    }
+
+    @Test fun rejectsAmbiguousAndMultiEditOcrMatches() {
+        val ambiguous = ChampionCatalog(
+            setId = "19", gamePatch = "19.2d", locale = "zh_CN", source = "unit-test",
+            productId = GameDataIdentity.PRODUCT_JCC_CN, region = GameDataIdentity.REGION_CN,
+            entries = listOf(
+                ChampionCatalogEntry("a", "阿卡丽", 2, emptyList()),
+                ChampionCatalogEntry("b", "阿卡利", 2, emptyList())
+            )
+        )
+        val ambiguousResult = ShopChampionDiagnostics.findCandidates(
+            listOf(OcrLine("阿卡黎", 10, 10, 70, 35, 0.99f)),
+            100, 50, ambiguous
+        )
+        assertTrue(ambiguousResult.isEmpty())
+
+        val strict = ChampionCatalog(
+            setId = "19", gamePatch = "19.2d", locale = "zh_CN", source = "unit-test",
+            productId = GameDataIdentity.PRODUCT_JCC_CN, region = GameDataIdentity.REGION_CN,
+            entries = listOf(ChampionCatalogEntry("akali", "阿卡丽", 2, emptyList()))
+        )
+        val multiEditResult = ShopChampionDiagnostics.findCandidates(
+            listOf(OcrLine("阿克黎", 10, 10, 70, 35, 0.99f)),
+            100, 50, strict
+        )
+        assertTrue(multiEditResult.isEmpty())
+    }
+
+    @Test fun doesNotFuzzyMatchShortTwoCharacterAliases() {
+        val short = ChampionCatalog(
+            setId = "19", gamePatch = "19.2d", locale = "zh_CN", source = "unit-test",
+            productId = GameDataIdentity.PRODUCT_JCC_CN, region = GameDataIdentity.REGION_CN,
+            entries = listOf(ChampionCatalogEntry("short", "阿狸", 2, emptyList()))
+        )
+        val result = ShopChampionDiagnostics.findCandidates(
+            listOf(OcrLine("阿理", 10, 10, 50, 35, 0.99f)),
+            100, 50, short
+        )
+        assertTrue(result.isEmpty())
+    }
+
     @Test fun findsFiveEvenlySpacedCardsAtTopAndBottom() {
         for (y in listOf(0.18f, 0.82f)) {
             val candidates = (0..4).map { i ->
