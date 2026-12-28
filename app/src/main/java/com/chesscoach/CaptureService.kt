@@ -40,6 +40,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import kotlin.math.ceil
 import kotlin.math.max
 
@@ -71,6 +77,8 @@ class CaptureService : Service() {
     }
 
     private val ocrBusy = AtomicBoolean(false)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var paddleOcrEngine: PaddleOcrEngine? = null
     private val frameChangeMonitor = FrameChangeMonitor()
     // Per-match temporal context; bounded and reset with this capture-service session.
     private val matchMemory = GameSessionMemory()
@@ -115,6 +123,19 @@ class CaptureService : Service() {
             start()
         }
         captureHandler = Handler(captureThread!!.looper)
+
+        // Initialize official PP-OCRv6 once per service session.
+        // ML Kit remains a fallback if model/native loading fails.
+        serviceScope.launch {
+            try {
+                val engine = PaddleOcrEngine(applicationContext)
+                engine.initialize()
+                paddleOcrEngine = engine
+                log("PP-OCRv6 初始化成功 coldLoad=${engine.coldLoadTimeMs}ms")
+            } catch (e: Exception) {
+                log("PP-OCRv6 初始化失败，降级使用 ML Kit：${e.message}")
+            }
+        }
     }
 
     private fun buildNotification(message: String): Notification {
@@ -339,97 +360,168 @@ class CaptureService : Service() {
     }
 
     private fun processImage(image: Image) {
-        var bitmap: Bitmap? = null
-
-        try {
-            bitmap = imageToSmallBitmap(image)
+        val sourceBitmap = try {
+            imageToSmallBitmap(image)
         } catch (e: Exception) {
             log("图片转换失败：${e.message}")
+            null
         } finally {
             image.close()
         }
-
-        val sourceBitmap = bitmap
 
         if (sourceBitmap == null) {
             ocrBusy.set(false)
             return
         }
 
-        try {
-            recognizerCreated = true
+        serviceScope.launch {
+            var enlargedBitmap: Bitmap? = null
+            try {
+                val paddle = paddleOcrEngine
+                var selectedLines: List<OcrLine>
+                var selectedWidth: Int
+                var selectedHeight: Int
+                var selectedEngine = "MLKit"
 
-            // OCR boxes in diagnostics were only 6-10 px high on 1280x576.
-            // Upscale the compact landscape frame before ML Kit recognition.
-            val ocrBitmap = Bitmap.createScaledBitmap(
-                sourceBitmap,
-                sourceBitmap.width * 2,
-                sourceBitmap.height * 2,
-                true
-            )
-            val inputImage = InputImage.fromBitmap(ocrBitmap, 0)
-
-            recognizer.process(inputImage)
-                .addOnSuccessListener { visionText ->
-                    // 只将 OCR 结果用于本地结构化状态提取，不向用户展示原始识别文本
-                    val ocrLines = visionText.textBlocks.flatMap { it.lines }
-                    val coachUiMarkers = listOf("CHESS COACH", "对局控制", "悬浮助手外观", "复制诊断报告", "授权屏幕采集")
-                    val isCoachUi = sourceBitmap.height > sourceBitmap.width ||
-                        ocrLines.any { line -> coachUiMarkers.any { marker -> line.text.contains(marker, ignoreCase = true) } }
-                    if (isCoachUi) {
-                        log("跳过非游戏画面：检测到教练主界面/竖屏界面 ${sourceBitmap.width}x${sourceBitmap.height}")
-                        showOverlay("已连接屏幕采集\n请切换到横屏金铲铲对局\n识别会在游戏画面中启动")
-                        return@addOnSuccessListener
-                    }
-                    log("OCR_META bitmap=${ocrBitmap.width}x${ocrBitmap.height} blocks=${visionText.textBlocks.size} lines=${ocrLines.size}")
-                    val state = parseGameState(ocrLines, ocrBitmap.width, ocrBitmap.height)
-                    if (state.isGameScreen) {
-                        matchMemory.record(
-                            MatchObservation(
-                                capturedAtMs = SystemClock.elapsedRealtime(),
-                                stage = state.stage,
-                                gold = state.gold,
-                                health = state.hp,
-                                level = state.level,
-                                experience = state.experience
-                            )
+                if (paddle != null && paddle.isReady) {
+                    val result = paddle.recognize(sourceBitmap)
+                    selectedLines = result.results.map { item ->
+                        val points = item.box.points
+                        OcrLine(
+                            text = item.text,
+                            left = points.minOf { it.x }.toInt(),
+                            top = points.minOf { it.y }.toInt(),
+                            right = points.maxOf { it.x }.toInt(),
+                            bottom = points.maxOf { it.y }.toInt(),
+                            confidence = item.confidence
                         )
                     }
-                    val memorySummary = matchMemory.summary()
-                    log("OCR完成 frame=$frameCount stage=${state.stage ?: "-"} gold=${state.gold ?: -1} hp=${state.hp ?: -1} level=${state.level ?: -1} xp=${state.experience ?: -1}")
-                    if (state.isGameScreen) {
-                        log("对局记忆 observations=${memorySummary.observationCount} stages=${memorySummary.stagesSeen.joinToString(",")} lowestHp=${memorySummary.lowestHealth ?: -1}")
+                    selectedWidth = sourceBitmap.width
+                    selectedHeight = sourceBitmap.height
+                    selectedEngine = "PP-OCRv6"
+                    log("PADDLE_META lines=${result.lineCount} total=${result.totalTimeMs}ms det=${result.detectionTimeMs}ms rec=${result.recognitionTimeMs}ms")
+
+                    // Tiny HUD glyphs may be missed at native resolution.
+                    // Retry once at 2x only when the first pass cannot read a stage.
+                    if (parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
+                        enlargedBitmap = Bitmap.createScaledBitmap(
+                            sourceBitmap,
+                            sourceBitmap.width * 2,
+                            sourceBitmap.height * 2,
+                            true
+                        )
+                        val retry = paddle.recognize(enlargedBitmap!!)
+                        val retryLines = retry.results.map { item ->
+                            val points = item.box.points
+                            OcrLine(
+                                text = item.text,
+                                left = points.minOf { it.x }.toInt(),
+                                top = points.minOf { it.y }.toInt(),
+                                right = points.maxOf { it.x }.toInt(),
+                                bottom = points.maxOf { it.y }.toInt(),
+                                confidence = item.confidence
+                            )
+                        }
+                        val retryState = parseGameState(retryLines, enlargedBitmap!!.width, enlargedBitmap!!.height)
+                        if (retryState.stage != null || retryLines.size > selectedLines.size) {
+                            selectedLines = retryLines
+                            selectedWidth = enlargedBitmap!!.width
+                            selectedHeight = enlargedBitmap!!.height
+                            log("PADDLE_RETRY_META lines=${retry.lineCount} total=${retry.totalTimeMs}ms")
+                        }
                     }
-                    // 诊断信息仅保存在本机日志，记录 OCR 行文本及坐标，供适配游戏 HUD 使用
-                    visionText.textBlocks.flatMap { it.lines }.take(80).forEach { line ->
-                        val b = line.boundingBox
-                        val pos = if (b == null) "?" else "${b.left},${b.top},${b.right},${b.bottom}"
-                        log("OCR_LINE [$pos] ${line.text.take(120)}")
+                } else {
+                    recognizerCreated = true
+                    enlargedBitmap = Bitmap.createScaledBitmap(
+                        sourceBitmap,
+                        sourceBitmap.width * 2,
+                        sourceBitmap.height * 2,
+                        true
+                    )
+                    val visionText = recognizer.process(InputImage.fromBitmap(enlargedBitmap!!, 0)).await()
+                    selectedLines = visionText.textBlocks.flatMap { it.lines }.map { line ->
+                        val box = line.boundingBox
+                        OcrLine(
+                            text = line.text,
+                            left = box?.left ?: 0,
+                            top = box?.top ?: 0,
+                            right = box?.right ?: 0,
+                            bottom = box?.bottom ?: 0,
+                            confidence = 0.90f
+                        )
                     }
-                    val advice = buildBasicAdvice(state)
-                    showOverlay(advice)
-                }
-                .addOnFailureListener { error ->
-                    log("识别失败：${error.message}")
-                    showOverlay("教练运行中\n画面识别暂不可用")
-                }
-                .addOnCompleteListener {
-                    try {
-                        sourceBitmap.recycle()
-                        if (ocrBitmap !== sourceBitmap) ocrBitmap.recycle()
-                    } catch (_: Exception) {
-                    }
-                    ocrBusy.set(false)
+                    selectedWidth = enlargedBitmap!!.width
+                    selectedHeight = enlargedBitmap!!.height
+                    log("MLKIT_META blocks=${visionText.textBlocks.size} lines=${selectedLines.size}")
                 }
 
-        } catch (e: Exception) {
-            log("识别启动异常：${e.message}")
-            try {
-                sourceBitmap.recycle()
-            } catch (_: Exception) {
+                handleOcrResult(
+                    sourceBitmap = sourceBitmap,
+                    lines = selectedLines,
+                    imageWidth = selectedWidth,
+                    imageHeight = selectedHeight,
+                    engineName = selectedEngine
+                )
+            } catch (e: Exception) {
+                log("识别启动/推理异常：${e.message}")
+                showOverlay("教练运行中\\n画面识别暂不可用")
+            } finally {
+                try {
+                    sourceBitmap.recycle()
+                    enlargedBitmap?.recycle()
+                } catch (_: Exception) {
+                }
+                ocrBusy.set(false)
             }
-            ocrBusy.set(false)
         }
+    }
+
+    private fun handleOcrResult(
+        sourceBitmap: Bitmap,
+        lines: List<OcrLine>,
+        imageWidth: Int,
+        imageHeight: Int,
+        engineName: String
+    ) {
+        val coachUiMarkers = listOf(
+            "CHESS COACH", "对局控制", "悬浮助手外观",
+            "复制诊断报告", "授权屏幕采集"
+        )
+        val isCoachUi = sourceBitmap.height > sourceBitmap.width ||
+            lines.any { line ->
+                coachUiMarkers.any { marker ->
+                    line.text.contains(marker, ignoreCase = true)
+                }
+            }
+        if (isCoachUi) {
+            log("跳过非游戏画面：检测到教练主界面/竖屏界面 ${sourceBitmap.width}x${sourceBitmap.height}")
+            showOverlay("已连接屏幕采集\\n请切换到横屏金铲铲对局\\n识别会在游戏画面中启动")
+            return
+        }
+
+        log("OCR_META engine=$engineName bitmap=${imageWidth}x${imageHeight} lines=${lines.size}")
+        val state = parseGameState(lines, imageWidth, imageHeight)
+        if (state.isGameScreen) {
+            matchMemory.record(
+                MatchObservation(
+                    capturedAtMs = SystemClock.elapsedRealtime(),
+                    stage = state.stage,
+                    gold = state.gold,
+                    health = state.hp,
+                    level = state.level,
+                    experience = state.experience
+                )
+            )
+        }
+        val memorySummary = matchMemory.summary()
+        log("OCR完成 engine=$engineName frame=$frameCount stage=${state.stage ?: "-"} gold=${state.gold ?: -1} hp=${state.hp ?: -1} level=${state.level ?: -1} xp=${state.experience ?: -1}")
+        if (state.isGameScreen) {
+            log("对局记忆 observations=${memorySummary.observationCount} stages=${memorySummary.stagesSeen.joinToString(",")} lowestHp=${memorySummary.lowestHealth ?: -1}")
+        }
+        lines.take(80).forEach { line ->
+            log("OCR_LINE [${line.left},${line.top},${line.right},${line.bottom}] conf=${line.confidence} ${line.text.take(120)}")
+        }
+        showOverlay(buildBasicAdvice(state))
     }
 
     private data class GameState(
@@ -447,7 +539,7 @@ class CaptureService : Service() {
     // All HUD numbers now come from explicitly labelled OCR lines.
     // Unlabelled screen-wide numbers are never treated as economy values.
     private fun parseGameState(
-        lines: List<com.google.mlkit.vision.text.Text.Line>,
+        lines: List<OcrLine>,
         imageWidth: Int,
         imageHeight: Int
     ): GameState {
@@ -791,6 +883,18 @@ class CaptureService : Service() {
             try {
                 recognizer.close()
             } catch (_: Exception) {
+            }
+        }
+
+        val engineToRelease = paddleOcrEngine
+        paddleOcrEngine = null
+        serviceScope.cancel()
+        if (engineToRelease != null) {
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    engineToRelease.release()
+                } catch (_: Exception) {
+                }
             }
         }
 
