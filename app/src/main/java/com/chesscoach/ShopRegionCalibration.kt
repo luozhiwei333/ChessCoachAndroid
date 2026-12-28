@@ -1,0 +1,75 @@
+package com.chesscoach
+
+/**
+ * Explicit gate between screen-wide champion-name hypotheses and shop-slot evidence.
+ *
+ * A calibration must come from a measured, device/build-specific shop panel.
+ * No default coordinates are supplied: until calibration exists, callers cannot
+ * promote a five-name row to actionable shop observations.
+ */
+data class ShopRegionCalibration(
+    val calibrationId: String,
+    val gameBuild: String,
+    val screenAspectRatio: Float,
+    val roiLeft: Float,
+    val roiTop: Float,
+    val roiRight: Float,
+    val roiBottom: Float,
+    val slotCentersX: List<Float>,
+    val slotCenterY: Float,
+    val slotHalfWidth: Float,
+    val slotHalfHeight: Float,
+    val verifiedOnDevice: Boolean
+) {
+    data class Validation(
+        val accepted: Boolean,
+        val reason: String,
+        val slots: List<ShopSlotObservation> = emptyList()
+    )
+
+    fun validate(
+        row: ShopChampionDiagnostics.RowHypothesis,
+        actualWidth: Int,
+        actualHeight: Int,
+        minConfidence: Float = 0.85f
+    ): Validation {
+        if (!verifiedOnDevice) return Validation(false, "商店区域尚未经过真机校准")
+        if (calibrationId.isBlank() || gameBuild.isBlank()) {
+            return Validation(false, "缺少游戏构建版本或校准标识")
+        }
+        if (actualWidth <= 0 || actualHeight <= 0 ||
+            screenAspectRatio <= 1f ||
+            kotlin.math.abs(actualWidth.toFloat() / actualHeight - screenAspectRatio) > 0.04f) {
+            return Validation(false, "当前屏幕方向或宽高比与校准不一致")
+        }
+        if (roiLeft !in 0f..1f || roiTop !in 0f..1f ||
+            roiRight !in 0f..1f || roiBottom !in 0f..1f ||
+            roiLeft >= roiRight || roiTop >= roiBottom ||
+            slotCentersX.size != 5 || slotCentersX.any { it !in roiLeft..roiRight } ||
+            slotCenterY !in roiTop..roiBottom ||
+            slotHalfWidth <= 0f || slotHalfHeight <= 0f ||
+            slotHalfWidth > 0.2f || slotHalfHeight > 0.2f ||
+            minConfidence !in 0f..1f) {
+            return Validation(false, "校准参数无效")
+        }
+        if (row.candidates.size != 5) return Validation(false, "候选数量不是五个槽位")
+        val ordered = row.candidates.sortedBy { it.normalizedCenterX }
+        if (slotCentersX != slotCentersX.sorted() ||
+            ordered.any { it.confidence < minConfidence || it.championId.isBlank() || it.cost !in 1..7 }) {
+            return Validation(false, "候选置信度、弈子身份或费用不可靠")
+        }
+        val slots = mutableListOf<ShopSlotObservation>()
+        for (index in 0 until 5) {
+            val candidate = ordered[index]
+            val centerX = slotCentersX[index]
+            if (candidate.normalizedCenterX !in (centerX - slotHalfWidth)..(centerX + slotHalfWidth) ||
+                candidate.normalizedCenterY !in (slotCenterY - slotHalfHeight)..(slotCenterY + slotHalfHeight) ||
+                candidate.normalizedCenterX !in roiLeft..roiRight ||
+                candidate.normalizedCenterY !in roiTop..roiBottom) {
+                return Validation(false, "候选行与已校准商店槽位位置不匹配")
+            }
+            slots += ShopSlotObservation(index, candidate.championId, candidate.cost, candidate.confidence)
+        }
+        return Validation(true, "五个候选均落入已验证的商店槽位", slots)
+    }
+}
