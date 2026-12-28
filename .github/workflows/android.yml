@@ -32,7 +32,7 @@ jobs:
 
       - name: Probe explicitly versioned S19 19.2d augment icon URLs
         continue-on-error: true
-        run: timeout 90s python3 tools/fetch_s19_jcc_augment_icons.py --stats-page-only --allow-external-proof --reconcile-api --api-manifest /tmp/jcc_s19_augment_probe/candidate_manifest.json --limit 12 --no-images --out /tmp/jcc_s19_augment_probe/patch_sample/augments || echo '19.2d stats-page icon sample unavailable; build continues.'
+        run: timeout 300s python3 tools/fetch_s19_jcc_augment_icons.py --stats-page-only --allow-external-proof --reconcile-api --api-manifest /tmp/jcc_s19_augment_probe/candidate_manifest.json --no-retain --out /tmp/jcc_s19_augment_probe/patch_full/augments || echo '19.2d stats-page icon sample unavailable; build continues.'
 
       - name: Upload S19 augment icon candidate sample (non-redistributable)
         if: always()
@@ -44,7 +44,7 @@ jobs:
 
       - name: Probe S19 CN equipment icon URLs
         continue-on-error: true
-        run: timeout 90s python3 tools/fetch_s19_jcc_equipment_icons.py --limit 12 --no-retain --allow-external-proof --out /tmp/jcc_s19_equipment_probe || echo 'DataJ equipment page or image CDN probe unavailable; build continues.'
+        run: timeout 300s python3 tools/fetch_s19_jcc_equipment_icons.py --no-retain --allow-external-proof --out /tmp/jcc_s19_equipment_probe || echo 'DataJ equipment page or image CDN probe unavailable; build continues.'
 
       - name: Upload S19 equipment candidate manifest
         if: always()
