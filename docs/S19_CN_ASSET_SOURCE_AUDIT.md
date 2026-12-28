@@ -80,3 +80,13 @@ Important limitations:
 - Every staged record is explicitly marked third-party/unverified and `redistributionAllowed=false`; no staging image is packaged into the APK.
 - The current script handles augment icon candidates only. It does not yet retrieve equipment artwork. Equipment assets still require an independently verified JCC CN 19.2d source and rights decision.
 - Added offline Python unit tests and a CI step for catalog schema parsing, duplicate-ID rejection, and image signature checks.
+
+### Live CI probe result (2026-12-28)
+
+The GitHub Actions runner successfully queried `https://www.dataj.cc/api/web/gamedata?setId=19` using the adapted extractor. It returned **368 candidate augment rows**. The first probe used `--no-images`, so it verified endpoint reachability and the `data.hex` response shape only; it did not download any icon bytes. The per-row `setId` and `version` values are now recorded and checked, and the next CI smoke test downloads a small sample of icon URLs and records their SHA-256 hashes.
+
+This is a major lead, not yet a final game-client asset catalogue:
+- DataJ is a third-party source. A successful `setId=19` API response does not alone prove every entry belongs to the exact 19.2d CN game client.
+- Per-entry `setId` must be 19; per-entry version values must be inspected. Rows without explicit set/version identity remain candidates only.
+- The full 368 icon URLs have not yet been downloaded or image-inspected.
+- Candidate art remains non-redistributable in the manifest and is not bundled into the APK.
