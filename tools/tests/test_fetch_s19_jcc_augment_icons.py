@@ -65,6 +65,15 @@ class FetchS19JccAugmentIconsTest(unittest.TestCase):
         self.assertEqual("四喜临门", entries[0]["name"])
         self.assertEqual("19.2d", entries[0]["sourceVersion"])
 
+
+    def test_accepts_patch_identity_from_homepage_when_stats_page_is_dynamic(self):
+        rows = [{"hexId": "augment_b", "name": "便携锻炉",
+                 "icon": "https://img.dataj.cc/b.png"}]
+        flight = '"initialRows":' + json.dumps(rows, ensure_ascii=False)
+        html = "self.__next_f.push([1," + json.dumps(flight, ensure_ascii=False) + "])"
+        entries = MODULE.entries_from_stats_page(html, identity_html="S19 19.2d")
+        self.assertEqual("便携锻炉", entries[0]["name"])
+
     def test_rejects_stats_page_from_wrong_patch(self):
         with self.assertRaises(ValueError):
             MODULE.entries_from_stats_page("S19 19.1 no data payload")
