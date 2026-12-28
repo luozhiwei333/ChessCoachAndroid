@@ -27,6 +27,31 @@ class ActionResultVerifierTest {
         assertEquals(VerificationStatus.NOT_CONFIRMED, ActionResultVerifier.verify(action, report, before, after).status)
     }
 
+    @Test fun lowConfidencePurchaseEvidenceCannotConfirmAction() {
+        val reliableBefore = obs("f1", 10)
+        val lowConfidenceGold = reliableBefore.copy(
+            gold = RecognizedValue(10, 0.60f, "test", "f1")
+        )
+        val lowConfidenceCost = reliableBefore.copy(
+            shop = reliableBefore.shop.map { slot ->
+                if (slot.slot == 0) slot.copy(
+                    cost = RecognizedValue(1, 0.60f, "test", "f1")
+                ) else slot
+            }
+        )
+        val after = obs("f2", 9)
+        val action = PlannedGameAction("buy-1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "buy", basedOnFrameId = "f1")
+        val report = ActionExecutionReport("buy-1", ActionExecutionStatus.EXECUTED, "f1", "f2", "gesture accepted")
+        assertEquals(
+            VerificationStatus.INCONCLUSIVE,
+            ActionResultVerifier.verify(action, report, lowConfidenceGold, after).status
+        )
+        assertEquals(
+            VerificationStatus.INCONCLUSIVE,
+            ActionResultVerifier.verify(action, report, lowConfidenceCost, after).status
+        )
+    }
+
     @Test fun providerMustBeS19MainlandChina() {
         try {
             CloudDecisionRequest("r1", productId = "tft_cn", gamePatch = "19.2d", frame = FrameDescriptor(1, 1, 0, 1, "f"), frameImage = CloudFramePayload("f", "image/jpeg", "AA==", 1, 1), screenState = GameScreenState.IN_GAME, recentMemory = emptyList(), observation = obs("f", 1), allowedActions = setOf(GameActionType.NO_OP))
