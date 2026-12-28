@@ -346,8 +346,8 @@ class CaptureService : Service() {
                 .addOnSuccessListener { visionText ->
                     // 只将 OCR 结果用于本地结构化状态提取，不向用户展示原始识别文本
                     val ocrLines = visionText.textBlocks.flatMap { it.lines }
-                    val state = parseGameState(ocrLines, sourceBitmap.width)
-                    log("OCR完成 frame=$frameCount stage=${state.stage ?: "-"} gold=${state.gold ?: -1} hp=${state.hp ?: -1} level=${state.level ?: -1}")
+                    val state = parseGameState(ocrLines, sourceBitmap.width, sourceBitmap.height)
+                    log("OCR完成 frame=$frameCount stage=${state.stage ?: "-"} gold=${state.gold ?: -1} hp=${state.hp ?: -1} level=${state.level ?: -1} xp=${state.experience ?: -1}")
                     // 诊断信息仅保存在本机日志，记录 OCR 行文本及坐标，供适配游戏 HUD 使用
                     visionText.textBlocks.flatMap { it.lines }.take(80).forEach { line ->
                         val b = line.boundingBox
@@ -390,65 +390,40 @@ class CaptureService : Service() {
 
     // 排除助手自身文字；阶段只从屏幕顶部中央HUD窄区域读取，
     // 避免强化符文说明、聊天内容和悬浮窗中的旧阶段污染结果。
+    // All HUD numbers now come from explicitly labelled OCR lines.
+    // Unlabelled screen-wide numbers are never treated as economy values.
     private fun parseGameState(
         lines: List<com.google.mlkit.vision.text.Text.Line>,
-        imageWidth: Int
+        imageWidth: Int,
+        imageHeight: Int
     ): GameState {
-        val overlayMarkers = listOf(
-            "金铲铲AI棋手", "疑似对局画面", "未确认处于真实对局画面",
-            "关键数据缺失", "暂不编造", "商店买卖", "棋子管理",
-            "经济升级", "装备分配", "阵容规划", "站位调整",
-            "已暂停运营建议", "请回到对局棋盘"
+        val observation = HudObservationParser.parse(
+            lines,
+            imageWidth,
+            imageHeight,
+            SystemClock.elapsedRealtime()
         )
-        val cleanLines = lines.filterNot { line ->
-            overlayMarkers.any { marker -> line.text.contains(marker, ignoreCase = true) }
-        }
-        val text = cleanLines.joinToString("\n") { it.text }
-        fun number(patterns: List<String>): Int? {
-            for (pattern in patterns) {
-                val match = Regex(pattern, RegexOption.IGNORE_CASE).find(text) ?: continue
-                val value = match.groupValues.lastOrNull()?.toIntOrNull()
-                if (value != null && value in 0..200) return value
-            }
-            return null
-        }
-        val stagePattern = Regex("(?:阶段)?\\s*([1-6]\\s*[-－]\\s*[1-7])")
-        val stageLine = cleanLines.firstOrNull { line ->
-            val bounds = line.boundingBox
-            bounds != null &&
-                bounds.top <= 12 &&
-                bounds.left >= imageWidth * 0.25f &&
-                bounds.left <= imageWidth * 0.55f
-        }
-        val stage = stageLine?.let { line ->
-            stagePattern.find(line.text)?.groupValues?.get(1)
-                ?.replace(" ", "")?.replace('－', '-')
-        }
-        val gold = number(listOf("(?:金币|金钱)\\s*[:：]?\\s*(\\d{1,3})", "(\\d{1,3})\\s*(?:金币|金钱)"))
-        val hp = number(listOf("(?:生命值|血量|小小英雄)\\s*[:：]?\\s*(\\d{1,3})", "(\\d{1,3})\\s*(?:生命值|血量)"))
-        val level = number(listOf("(?:等级|人口)\\s*[:：]?\\s*(\\d{1,2})", "(\\d{1,2})\\s*级"))
-            ?.takeIf { it in 1..11 }
-        // Set 10 对局画面常见词条。OCR 经常漏字，因此同时采信羁绊名、
-        // 棋手/赛季专属词和战斗状态；仍要求阶段号，避免大厅误触发。
-        val gameKeywords = listOf(
-            "商店", "刷新", "购买经验", "买经验", "备战席", "羁绊", "装备",
-            "选秀", "强化符文", "棋子", "弈士", "出售", "等待战斗结束",
-            "超级巨星", "K/DA", "古典乐", "护卫", "经纪人", "五杀乐队",
-            "真实伤害", "心之钢", "朋克", "爵士乐", "电子舞曲"
+        val rawText = lines.joinToString("\n") { it.text }
+        return GameState(
+            stage = observation.stage.value,
+            gold = observation.gold.value,
+            hp = observation.health.value,
+            level = observation.level.value,
+            experience = observation.experience.value,
+            rawText = rawText,
+            isGameScreen = observation.isLikelyGameScreen
         )
-        val isGameScreen = stage != null && gameKeywords.any { text.contains(it, ignoreCase = true) }
-        return GameState(stage, gold, hp, level, text, isGameScreen)
     }
 
     private fun buildBasicAdvice(state: GameState): String {
         if (!state.isGameScreen) {
-            return "金铲铲 AI 棋手 · 第十版\n未确认处于真实对局画面\n已暂停运营建议，避免把大厅/聊天文字误判成棋盘数据\n请回到对局棋盘，等待重新识别"
+            return "金铲铲 AI 棋手 · 第十一版\n未确认处于真实对局画面\n已暂停运营建议，避免把大厅/聊天文字误判成棋盘数据\n请回到对局棋盘，等待重新识别"
         }
         val detected = mutableListOf<String>()
         state.stage?.let { detected.add("阶段 $it") }
         state.gold?.let { detected.add("金币 $it") }
         state.hp?.let { detected.add("血量 $it") }
-        state.level?.let { detected.add("等级 $it") }
+        state.level?.let { detected.add("等级 $it") }\n        state.experience?.let { detected.add("经验 $it") }
         val missing = mutableListOf<String>()
         if (state.stage == null) missing.add("阶段")
         if (state.gold == null) missing.add("金币")
