@@ -183,3 +183,39 @@ For each future work session, append:
 1. Verify the branch HEAD and final workflow run after this checkpoint commit.
 2. Confirm the freshness step passes in GitHub Actions.
 3. Continue with the P0 build/artifact verification and P1 diagnostics integration listed above.
+
+
+## Session update — 2026-12-29 (diagnostic journal integration)
+
+### Baseline build verification
+- Verified branch HEAD before this work: `89df0a0841c2dfc043b273675695d1bf0e82b4c6`.
+- Android workflow run `52350250580` completed successfully for that SHA.
+- The new `Check project work log freshness` step passed.
+- Visual asset fetcher tests, cloud gateway tests, PP-OCRv6 model verification, `testDebugUnitTest`, and `assembleDebug` all completed successfully.
+- Confirmed non-expired artifact `ChessCoach-debug`, artifact ID `18073611116`, size 52,547,200 bytes. This artifact belongs to the baseline SHA above, not the later diagnostic integration commits.
+- Earlier diagnostics test run `52349381830` was cancelled during APK build and produced no artifact; do not treat it as a successful build.
+
+### Changes made after the verified baseline
+- Added `AgentDiagnosticJournal.kt` (commit `d05b131901ae3a8e1b44ef30854cc4e85f68638b`).
+  - App-private local JSONL persistence.
+  - Per-file byte cap, two rotating backups by default, explicit export and clear.
+  - Export includes schema header and retained events oldest-first.
+  - No network upload.
+- Added `AgentDiagnosticJournalTest.kt` (commit `c22bb609e04b8b3e24e82f196a4a7cb29719677b`).
+  - Covers rotation/order, structured allowlisted export, and clearing current/backup files.
+- Wired `CaptureService` (commit `d0c90bee9ea0f413561f61f848191f9b8cc3b1d7`).
+  - Records service lifecycle, recognition enable/pause, projection revocation, frame publication, and frame rejection.
+  - Diagnostic-write failures are swallowed and cannot interrupt capture.
+  - Existing raw `coach.log` remains separate and unchanged.
+- Updated `MainActivity` (commit `3219fd603a981908b673e1c46d157edc8de719c2`).
+  - Adds a recommended explicit "copy redacted diagnostic report" action.
+  - Keeps raw OCR-containing log copy as a separately labelled legacy action.
+  - Clear-log action clears both raw and redacted logs.
+- Current branch HEAD after code commits: `3219fd603a981908b673e1c46d157edc8de719c2`.
+- These code changes have not yet been CI-verified. The required next WORKLOG checkpoint commit will trigger the next Android workflow; inspect its result before calling the integration tested or APK-produced.
+
+### Scope and remaining diagnostic gaps
+- Implemented/persisted: capture-service lifecycle and basic observation publish/reject events; explicit local redacted export.
+- Not yet integrated: `AgentNetworkMonitor`, `SingleStepAgentCoordinator`, concrete action executor, action precondition/verifier events, app/game version metadata, and a true device/game version probe.
+- Coordinator/runtime wiring remains incomplete; no claim of automated play or complete agent telemetry.
+- Next: verify this build and tests; then extend safe events to network and coordinator decision/execution/verifier paths, with tests. Preserve the raw log as a separate, clearly labelled diagnostic source because it can contain OCR text.
