@@ -104,6 +104,7 @@ class FrameShopEvidence private constructor(
             if (frameId.isBlank() || !calibration.verifiedOnDevice ||
                 calibration.calibrationId.isBlank() || calibration.gameBuild.isBlank() ||
                 !validation.accepted ||
+                validation.frameId != frameId ||
                 validation.calibrationId != calibration.calibrationId ||
                 validation.gameBuild != calibration.gameBuild ||
                 validation.slots.size != 5 ||
