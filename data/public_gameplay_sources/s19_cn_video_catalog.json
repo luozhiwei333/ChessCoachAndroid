@@ -103,6 +103,66 @@
         "apk_packaging"
       ],
       "notes": "Candidate source; page metadata only."
+    },
+    {
+      "id": "douyin_7717351705678974271",
+      "platform": "douyin",
+      "url": "https://www.douyin.com/video/7717351705678974271",
+      "title": "纯正大成琴女十七手把手带你从头来过",
+      "creatorOrUploader": "北大瓦学弟",
+      "publishedAt": "2026-12-10",
+      "contentType": "full_gameplay_tutorial_claim",
+      "durationEvidence": "Description states the game is built from 1-1 onward; actual continuous playback not verified.",
+      "gameVersionClaim": "S19",
+      "gameVersionConfidence": "title_claim_only",
+      "patchVerified": false,
+      "pageMetadataObserved": true,
+      "playableVideoVerified": false,
+      "downloadable": false,
+      "creatorPermission": "not_verified",
+      "platformTermsReview": "pending",
+      "allowedUse": [
+        "discovery",
+        "metadata_indexing"
+      ],
+      "excludedUse": [
+        "video_download",
+        "frame_extraction",
+        "model_training",
+        "redistribution",
+        "apk_packaging"
+      ],
+      "notes": "Potentially useful full-game operation example; metadata only; verify client and patch before any use."
+    },
+    {
+      "id": "douyin_7716587615515872512",
+      "platform": "douyin",
+      "url": "https://www.douyin.com/video/7716587615515872512",
+      "title": "琴女十七一镜到底保姆级教程",
+      "creatorOrUploader": "北大瓦学弟",
+      "publishedAt": "2026-12-07",
+      "contentType": "one_take_strategy_tutorial_claim",
+      "durationEvidence": "Uploader describes it as one-take tutorial; duration and continuous gameplay not independently verified.",
+      "gameVersionClaim": "S19",
+      "gameVersionConfidence": "title_claim_only",
+      "patchVerified": false,
+      "pageMetadataObserved": true,
+      "playableVideoVerified": false,
+      "downloadable": false,
+      "creatorPermission": "not_verified",
+      "platformTermsReview": "pending",
+      "allowedUse": [
+        "discovery",
+        "metadata_indexing"
+      ],
+      "excludedUse": [
+        "video_download",
+        "frame_extraction",
+        "model_training",
+        "redistribution",
+        "apk_packaging"
+      ],
+      "notes": "Potentially useful for stage-by-stage strategy review; metadata only."
     }
   ]
 }
