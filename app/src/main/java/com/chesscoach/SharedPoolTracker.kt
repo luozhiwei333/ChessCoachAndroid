@@ -17,13 +17,18 @@ object SharedPoolTracker {
         val unlockableChampionIds: Set<String> = emptySet(),
         val productId: String,
         val region: String,
-        val gamePatch: String
+        val gamePatch: String,
+        val locale: String = GameDataIdentity.LOCALE_ZH_CN,
+        val sourceRef: String = "",
+        val verifiedForTarget: Boolean = false
     ) {
         init {
             require(productId == GameDataIdentity.PRODUCT_JCC_CN) { "TFT pool profiles cannot be used for 金铲铲" }
             require(region == GameDataIdentity.REGION_CN) { "Only CN pool profiles are accepted" }
-            require(gamePatch.isNotBlank())
-            require(seasonId.isNotBlank())
+            require(seasonId == "S19") { "Only JCC CN S19 pool profiles are accepted" }
+            require(gamePatch == "19.2d") { "Only the pinned JCC CN 19.2d patch is accepted" }
+            require(locale == GameDataIdentity.LOCALE_ZH_CN)
+            require(verifiedForTarget && sourceRef.isNotBlank()) { "Pool profile provenance is required" }
             require(copiesPerChampionByCost.keys.all { it in 1..7 } && copiesPerChampionByCost.values.all { it > 0 })
             require(championIdsByCost.keys.all { it in 1..7 })
             require(championIdsByCost.values.flatten().all { it.isNotBlank() })
@@ -42,8 +47,23 @@ object SharedPoolTracker {
         init { require(playerId.isNotBlank()); require(capturedAtMs >= 0L); require(observationConfidence in 0f..1f) }
     }
     data class ShopSight(val capturedAtMs: Long, val isComplete: Boolean, val units: List<SeenUnit>, val observationConfidence: Float = 1f) { init { require(capturedAtMs >= 0L); require(observationConfidence in 0f..1f) } }
-    data class CostOdds(val oddsByCost: Map<Int, Float>) {
+    data class CostOdds(
+        val oddsByCost: Map<Int, Float>,
+        val productId: String = "",
+        val region: String = "",
+        val gamePatch: String = "",
+        val locale: String = "",
+        val sourceRef: String = "",
+        val verifiedForTarget: Boolean = false
+    ) {
         init { require(oddsByCost.keys.all { it in 1..7 } && oddsByCost.values.all { it in 0f..1f }) }
+        fun isVerifiedFor(profile: PoolProfile): Boolean =
+            verifiedForTarget &&
+                productId == profile.productId &&
+                region == profile.region &&
+                gamePatch == profile.gamePatch &&
+                locale == profile.locale &&
+                sourceRef.isNotBlank()
     }
     data class Prediction(val championId: String, val cost: Int, val initialCopies: Int, val observedCopies: Int, val remainingCopies: Int, val remainingTierPool: Int, val chancePerShopSlot: Float, val chanceAtLeastOneInFiveSlots: Float, val confidence: Float)
     data class Result(val seasonId: String, val predictions: List<Prediction>, val unknownPlayers: List<String>, val isComplete: Boolean, val explanation: String, val confirmedObservedCopies: Map<String, Int> = emptyMap(), val maximumPossibleRemainingCopies: Map<String, Int> = emptyMap())
@@ -79,10 +99,11 @@ object SharedPoolTracker {
             val cost = profile.costOf(id) ?: return@mapNotNull null
             if (id in activeIds && levelOdds?.oddsByCost?.containsKey(cost) != true) cost else null
         }.toSet()
-        if (unknown.isNotEmpty() || levelOdds == null || missingTargetCosts.isNotEmpty() || unlockStateMissing) {
+        val oddsVerified = levelOdds?.isVerifiedFor(profile) == true
+        if (unknown.isNotEmpty() || !oddsVerified || missingTargetCosts.isNotEmpty() || unlockStateMissing) {
             val missing = mutableListOf<String>()
             if (unknown.isNotEmpty()) missing.add("未完整侦察玩家 " + unknown.joinToString("、"))
-            if (levelOdds == null) missing.add("缺少当前等级商店概率")
+            if (!oddsVerified) missing.add("缺少已核验的金铲铲国服当前等级商店概率")
             if (missingTargetCosts.isNotEmpty()) missing.add("缺少目标弈子费用档位概率：" + missingTargetCosts.sorted().joinToString("、"))
             if (unlockStateMissing) missing.add("缺少本局解锁弈子状态")
             return Result(profile.seasonId, emptyList(), unknown, false, "精确概率暂不可用：" + missing.joinToString("；") + "。已显示的持有量仅为确认下限，剩余张数仅为理论上限。", confirmed, maxRemaining)
