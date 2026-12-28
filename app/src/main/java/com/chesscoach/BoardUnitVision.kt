@@ -103,10 +103,12 @@ object BoardUnitVision {
             if (!hasDarkFrame(argb, width, height, bar, scale)) continue
             if (looksLikePlayerHealthBar(argb, width, height, bar, scale)) continue
 
-            // Star level is intentionally unknown until the three-star badge ROI
-            // is calibrated on real CN mobile captures. Color heuristics were
-            // producing false 1-star labels on unrelated champion artwork.
-            val star: Int? = null
+            // Port the upstream star-marker color classifier only on the same
+            // calibrated PC aspect-ratio family. The mobile 2.2:1 layout has no
+            // validated badge ROI, so it must remain unknown rather than guess.
+            val star: Int? = if (calibratedPcLayout) {
+                classifyStar(argb, width, height, bar, scale)
+            } else null
             val centerY = (bar.top + bar.bottom) * 0.5f / height
             val area = when {
                 calibratedPcLayout && centerY >= 0.580f -> Area.BENCH
