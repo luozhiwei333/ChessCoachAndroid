@@ -62,7 +62,11 @@ def parse_equipment_page(html: str, identity_html: str = "", allow_external_proo
             "patchProofMethod": patch_proof_method,
         })
     if not entries:
-        raise ValueError("DataJ S19 equipment page yielded no usable icon rows")
+        sample = rows[0] if rows else {}
+        raise ValueError(
+            "DataJ S19 equipment page yielded no usable icon rows; "
+            f"rowKeys={sorted(sample.keys())}; sample={json.dumps(sample, ensure_ascii=False)[:1200]}"
+        )
     return entries
 
 
