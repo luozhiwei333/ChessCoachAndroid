@@ -6,7 +6,6 @@ import com.chesscoach.automation.agent.AgentObservationSource
 import com.chesscoach.automation.agent.CapturedAgentFrame
 import com.chesscoach.automation.agent.CloudFramePayload
 import com.chesscoach.automation.agent.FrameDescriptor
-import com.chesscoach.automation.agent.GameActionType
 import com.chesscoach.automation.agent.GameObservation
 import com.chesscoach.automation.agent.GameScreenState
 import com.chesscoach.automation.agent.RecognizedValue
