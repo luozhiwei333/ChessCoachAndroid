@@ -7,7 +7,9 @@ data class ChampionCatalogEntry(
     val id: String,
     val name: String,
     val cost: Int,
-    val aliases: List<String>
+    val aliases: List<String>,
+    val traits: List<String> = emptyList(),
+    val requiresUnlock: Boolean = false
 )
 
 data class ChampionCatalog(
@@ -66,8 +68,14 @@ object ChampionCatalogLoader {
                 val aliasesJson = item.optJSONArray("aliases")
                 val aliases = if (aliasesJson == null) emptyList() else
                     (0 until aliasesJson.length()).mapNotNull { aliasesJson.optString(it).takeIf(String::isNotBlank) }
-                if (id.isBlank() || name.isBlank() || cost !in 1..7) null
-                else ChampionCatalogEntry(id, name, cost, aliases)
+                val traitsJson = item.optJSONArray("traits")
+                val traits = if (traitsJson == null) emptyList() else
+                    (0 until traitsJson.length()).mapNotNull { traitsJson.optString(it).takeIf(String::isNotBlank) }
+                val requiresUnlock = item.optBoolean("requiresUnlock", false)
+                if (id.isBlank() || name.isBlank() || cost !in 1..7 ||
+                    traits.distinct().size != traits.size
+                ) null
+                else ChampionCatalogEntry(id, name, cost, aliases, traits, requiresUnlock)
             }
             if (entries.size != data.length() ||
                 entries.map { it.id }.distinct().size != entries.size ||
