@@ -33,8 +33,18 @@ internal val FRAME_MONITOR_REGIONS = listOf(
     FrameMonitorRegion("carry_zone", 0.08f, 0.10f, 0.65f, 0.65f, 22)
 )
 
+internal fun shopCandidateRegionForBand(band: String): String? = when (band) {
+    "top" -> "shop_upper_candidate"
+    "bottom" -> "shop_lower_candidate"
+    else -> null
+}
+
 class FrameChangeMonitor {
     private val previous = mutableMapOf<String, Long>()
+    private var lastChangedRegions: Set<String> = emptySet()
+
+    @Synchronized
+    fun changedRegionNames(): Set<String> = lastChangedRegions
 
     @Synchronized
     fun shouldAnalyze(image: Image): Boolean {
@@ -46,6 +56,7 @@ class FrameChangeMonitor {
         val pixelStride = plane.pixelStride
         val firstFrame = previous.isEmpty()
         var decisionEvent = false
+        val changedRegions = linkedSetOf<String>()
 
         for (region in FRAME_MONITOR_REGIONS) {
             val left = (region.x * image.width).toInt().coerceIn(0, image.width - 1)
@@ -58,15 +69,18 @@ class FrameChangeMonitor {
             )
             val old = previous.put(region.name, current)
             if (old != null && hammingDistance(old, current) >= region.threshold) {
+                changedRegions.add(region.name)
                 if (region.name != "carry_zone") decisionEvent = true
             }
         }
+        lastChangedRegions = changedRegions
         return firstFrame || decisionEvent
     }
 
     @Synchronized
     fun reset() {
         previous.clear()
+        lastChangedRegions = emptySet()
     }
 
     private fun differenceHash(

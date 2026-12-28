@@ -5,6 +5,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FrameChangeMonitorTest {
+    @Test fun mapsCandidateRowsToTheirCorrespondingVisualBands() {
+        assertEquals("shop_upper_candidate", shopCandidateRegionForBand("top"))
+        assertEquals("shop_lower_candidate", shopCandidateRegionForBand("bottom"))
+        assertEquals(null, shopCandidateRegionForBand("middle"))
+    }
+
     @Test fun monitorsBothUpperAndLowerShopCandidateBands() {
         val shops = FRAME_MONITOR_REGIONS.filter { it.name.contains("shop_") }
         assertEquals(setOf("shop_upper_candidate", "shop_lower_candidate"), shops.map { it.name }.toSet())

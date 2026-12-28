@@ -315,10 +315,11 @@ class CaptureService : Service() {
                         val elapsed = now - lastOcrTime
                         // Do not advance the hash baseline while OCR is busy; retain changes for the next available frame.
                         val changed = if (ocrBusy.get()) false else frameChangeMonitor.shouldAnalyze(image)
+                        val changedRegions = if (changed) frameChangeMonitor.changedRegionNames() else emptySet()
                         val shouldRunOcr = lastOcrTime == 0L || (changed && elapsed >= 1200L) || elapsed >= 5000L
                         if (shouldRunOcr && ocrBusy.compareAndSet(false, true)) {
                             lastOcrTime = now
-                            if (changed) log("画面关键区域发生变化，触发识别")
+                            if (changed) log("画面关键区域发生变化，触发识别 regions=${changedRegions.joinToString(",")}")
                             processImage(image)
                         } else {
                             image.close()
@@ -624,11 +625,15 @@ class CaptureService : Service() {
             }
             val stableRow = shopRowStabilityTracker.observe(rowHypotheses, SystemClock.elapsedRealtime())
             if (stableRow != null) {
+                val expectedRegion = shopCandidateRegionForBand(stableRow.row.verticalBand)
+                val changedRegions = frameChangeMonitor.changedRegionNames()
+                val bandVisualChange = expectedRegion != null && expectedRegion in changedRegions
                 log(
                     "SHOP_ROW_STABLE_CANDIDATE support=${stableRow.supportingFrames}/${stableRow.windowSize} " +
                         "band=${stableRow.row.verticalBand} y=${"%.3f".format(Locale.US, stableRow.row.normalizedCenterY)} " +
                         "changedSlots=${stableRow.changedSlotIndices.map { it + 1 }} " +
-                        "(dynamic_row_evidence_only=true; shop_not_confirmed=true)"
+                        "sameBandVisualChange=$bandVisualChange region=${expectedRegion ?: "none"} " +
+                        "(dynamic_text_and_region_evidence_only=true; shop_not_confirmed=true)"
                 )
                 val rowParse = ShopChampionParser.parseStableCandidateRow(stableRow.row)
                 log(
