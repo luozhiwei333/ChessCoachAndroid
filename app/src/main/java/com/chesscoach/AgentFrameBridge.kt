@@ -16,7 +16,16 @@ import java.util.UUID
 
 /** Converts the existing conservative HUD parser output into the cloud-agent contract. */
 object HudAgentObservationAdapter {
-    fun convert(hud: HudObservation, width: Int, height: Int, frameId: String, capturedAtEpochMs: Long, shopEvidence: FrameShopEvidence? = null): GameObservation {
+    fun convert(
+        hud: HudObservation,
+        width: Int,
+        height: Int,
+        frameId: String,
+        capturedAtEpochMs: Long,
+        shopEvidence: FrameShopEvidence? = null,
+        expectedCalibrationId: String? = null,
+        expectedGameBuild: String? = null
+    ): GameObservation {
         val frame = FrameDescriptor(width, height, 0, capturedAtEpochMs, frameId)
         fun <T> value(observed: ObservedValue<T>) = RecognizedValue(
             observed.value, observed.confidence, observed.source.name, frameId
@@ -29,7 +38,11 @@ object HudAgentObservationAdapter {
             health = value(hud.health),
             level = value(hud.level),
             experience = value(hud.experience),
-            shop = CalibratedShopObservationAdapter.convert(shopEvidence, frameId),
+            shop = if (expectedCalibrationId != null && expectedGameBuild != null) {
+                CalibratedShopObservationAdapter.convert(
+                    shopEvidence, frameId, expectedCalibrationId, expectedGameBuild
+                )
+            } else emptyList(),
             board = emptyList(),
             augmentChoices = emptyList()
         )
@@ -92,11 +105,15 @@ data class FrameShopEvidence(
 object CalibratedShopObservationAdapter {
     fun convert(
         evidence: FrameShopEvidence?,
-        expectedFrameId: String
+        expectedFrameId: String,
+        expectedCalibrationId: String,
+        expectedGameBuild: String
     ): List<com.chesscoach.automation.agent.ShopSlotObservation> {
         if (evidence == null || !evidence.verifiedOnDevice ||
             evidence.frameId != expectedFrameId ||
-            evidence.calibrationId.isBlank() || evidence.gameBuild.isBlank() ||
+            expectedCalibrationId.isBlank() || expectedGameBuild.isBlank() ||
+            evidence.calibrationId != expectedCalibrationId ||
+            evidence.gameBuild != expectedGameBuild ||
             evidence.slots.size != 5 ||
             evidence.slots.map { it.slotIndex }.sorted() != (0..4).toList()
         ) return emptyList()
