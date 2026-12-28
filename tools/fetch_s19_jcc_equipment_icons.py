@@ -65,6 +65,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--no-retain", action="store_true")
+    parser.add_argument("--out", default=OUT)
     args = parser.parse_args()
 
     html, _ = get_bytes(PAGE)
@@ -72,7 +73,7 @@ def main() -> int:
     source_count = len(entries)
     if args.limit > 0:
         entries = entries[:args.limit]
-    os.makedirs(OUT, exist_ok=True)
+    os.makedirs(args.out, exist_ok=True)
     downloaded = 0
     failures = []
     for entry in entries:
@@ -87,7 +88,7 @@ def main() -> int:
                 entry["stagedPath"] = None
             else:
                 filename = re.sub(r"[^A-Za-z0-9_-]", "_", entry["id"]) + ext
-                path = os.path.join(OUT, filename)
+                path = os.path.join(args.out, filename)
                 with open(path, "wb") as output:
                     output.write(blob)
                 entry["stagedPath"] = os.path.relpath(path, ROOT).replace(os.sep, "/")
@@ -118,7 +119,7 @@ def main() -> int:
         "entries": entries,
         "notice": "DataJ S19 19.2d equipment-page candidates; client parity and rights are unverified.",
     }
-    manifest_path = os.path.join(OUT, "candidate_manifest.json")
+    manifest_path = os.path.join(args.out, "candidate_manifest.json")
     with open(manifest_path, "w", encoding="utf-8") as output:
         json.dump(manifest, output, ensure_ascii=False, indent=2)
     print(json.dumps({
