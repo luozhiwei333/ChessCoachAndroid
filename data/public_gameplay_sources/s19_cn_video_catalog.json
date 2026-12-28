@@ -163,6 +163,36 @@
         "apk_packaging"
       ],
       "notes": "Potentially useful for stage-by-stage strategy review; metadata only."
+    },
+    {
+      "id": "bilibili_BV11TkBzgEDN",
+      "platform": "bilibili",
+      "url": "https://www.bilibili.com/video/BV11TkBzgEDN/",
+      "title": "〖金铲铲之战〗S19冲分，已大师，不玩了有点无聊",
+      "creatorOrUploader": "兰士英",
+      "publishedAt": "2026-12-03",
+      "contentType": "multi_match_gameplay_collection",
+      "durationEvidence": "Page shows a 56-part series with individual match videos around 28–42 minutes.",
+      "gameVersionClaim": "S19",
+      "gameVersionConfidence": "title_claim_only",
+      "patchVerified": false,
+      "pageMetadataObserved": true,
+      "playableVideoVerified": false,
+      "downloadable": false,
+      "creatorPermission": "not_verified",
+      "platformTermsReview": "pending",
+      "allowedUse": [
+        "discovery",
+        "metadata_indexing"
+      ],
+      "excludedUse": [
+        "video_download",
+        "frame_extraction",
+        "model_training",
+        "redistribution",
+        "apk_packaging"
+      ],
+      "notes": "Potential source of multiple near-full-match examples; actual video playback and mobile/PC client identity are not verified."
     }
   ]
 }
