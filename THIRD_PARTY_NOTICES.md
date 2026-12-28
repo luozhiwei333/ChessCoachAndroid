@@ -138,12 +138,25 @@ Third-party notices
    https://jcc.aitft.com/jcc/database
    https://jcc.aitft.com/jcc/rate
    These pages are used as research references for the S19 / 19.2d champion
-   catalog, unlock mechanics, and shop-pool concepts only. The probability
-   page explicitly states that shop odds and per-champion copy counts refer
-   to TFT S19 19.2, and that 7-cost copy counts are estimates; cross-region
-   rules are marked as unverified. Those values are NOT treated as verified
-   China-server constants in this project. No AITFT source code or data files
-   are copied into this repository.
+   catalog, champion-to-trait memberships, trait breakpoints, unlock mechanics,
+   and shop-pool concepts. The champion roster and costs were independently
+   cross-checked against the public JCC S19 catalog at:
+   https://github.com/xtaps/jcc-s19-lineup (site/data.json, snapshot 2026-12-28).
+   That repository has no declared open-source license; no source code or
+   packaged assets from it are copied. The cross-check was limited to factual
+   roster/cost/trait membership consistency, and source provenance remains
+   third_party_unverified until confirmed against the CN client.
+   The probability page explicitly states that shop odds and per-champion copy
+   counts refer to TFT S19 19.2, and that 7-cost copy counts are estimates;
+   cross-region rules are marked as unverified. Those values are NOT treated
+   as verified China-server constants in this project. No AITFT source code or
+   data files are copied into this repository.
+   New structured data:
+   - app/src/main/assets/s19_champions_zh_cn.json
+   - app/src/main/assets/s19_traits_zh_cn.json
+   New loaders/evaluator:
+   - app/src/main/java/com/chesscoach/TraitCatalog.kt
+   - app/src/main/java/com/chesscoach/BoardSynergyEvaluator.kt
 
 
 8. jcc_s18 augment-icon matching algorithm
