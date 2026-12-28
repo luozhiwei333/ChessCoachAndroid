@@ -110,3 +110,17 @@
 - The capture pipeline now records S19 champion-name candidates with normalized screen coordinates. A new diagnostic helper can propose a five-card horizontal row when five distinct champion labels have broad horizontal coverage and approximately regular spacing.
 - These row hypotheses are explicitly diagnostic-only. They can still be confused with board/bench/opponent labels; they must not be passed to ShopChampionParser as a confirmed shop crop or used for purchase advice until independently validated.
 - Next validation target: observe stable row coordinates across several frames/stages and screen aspect ratios, then define an adaptive shop ROI and verify all five slot centers against real captured frames. Keep refusing exact shop actions when this evidence is absent.
+
+
+## 2026-12-28 follow-up: 19.2d patch and augment evidence
+
+- 19.2d official-patch mirror (17173, dated 2026-12-23; update effective 2026-12-24): https://news.17173.com/content/12232026/234523405.shtml . It lists current CN changes including Annie shield 325/375/525→300/350/475, Jax damage 200/300/480→190/285/450, Illaoi healing 300/350/550→285/335/520, Seraphine damage and note damage reductions, Ashe arrow damage reduction, Mordekaiser damage reduction, Ezreal and Syndra damage increases, Jhin changes, Guardian and Synthesizer Wave changes, and Opportunist's Blade gold-drop probability 6%→5%. Treat this as patch-change evidence; it does not provide the complete unit/augment database.
+- dataj 19.2d augment statistics: https://www.dataj.cc/hex . Search snapshot reports 94,121 games and fields for augment name, selection stage, pick rate, average placement, top-four rate and win rate. This is a performance-statistics source, not a full mechanics catalogue; it must not be used to invent augment descriptions or numeric effects.
+- AITFT 19.2d data snapshot: https://www.aitft.com/jcc/data . Search snapshot reports 65,689 aggregated samples and a 2026-12-27 03:13 Beijing-time update, while also warning that 19.2d statistics were pending and table snapshots may differ. Record sample size and timestamp per dataset; do not mix snapshots or infer causality from pick/placement stats.
+- AITFT probability page: https://jcc.aitft.com/jcc/rate . It explicitly says shop odds and copies per unit reference TFT S19 19.2 and 7-cost copies are estimated. These values remain excluded from JCC exact pool prediction.
+- The current augment catalog is still missing. The 19.1 patch notes contain specific augment changes (for example True Damage prism tour, Ion Spark, K/DA+, and other set-specific effects), but those 19.1 details are not a substitute for a complete 19.2d CN augment catalog. Runtime augment recognition/scoring remains disabled unless a version-pinned JCC CN catalog is present and validated.
+
+## OCR diagnostics refinement (not a shop confirmation)
+
+- Champion-name OCR candidates now also retain normalized text-box width and height, in addition to center coordinates and OCR confidence. Capture logs record these dimensions so future analysis can compare text geometry across top/bottom candidate bands and aspect ratios.
+- This is diagnostic metadata only. It does not prove a five-label row is the shop, and does not enable shop purchase recommendations. Shop crop boundaries remain uncalibrated on actual device frames.
