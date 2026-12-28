@@ -31,23 +31,27 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 CTX = ssl.create_default_context()
 
 
-def get_bytes(url: str, tries: int = 2) -> tuple[bytes, str]:
+def get_bytes(url: str, tries: int = 4) -> tuple[bytes, str]:
+    """Fetch a catalogue/image URL with bounded retries for transient CDN/TLS failures."""
+    if tries < 1:
+        raise ValueError("tries must be at least 1")
     last = None
     for attempt in range(tries):
         try:
             req = urllib.request.Request(
                 url, headers={"User-Agent": UA, "Referer": "https://www.dataj.cc/"}
             )
-            with urllib.request.urlopen(req, timeout=15, context=CTX) as response:
+            with urllib.request.urlopen(req, timeout=25, context=CTX) as response:
                 return response.read(), response.headers.get("Content-Type", "")
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 raise
             last = exc
-        except Exception as exc:  # network errors are retried
+        except Exception as exc:  # TLS handshake/read timeouts and connection resets are retried
             last = exc
-        time.sleep(1.0 + attempt)
-    raise RuntimeError(f"download failed: {url}: {last}")
+        if attempt + 1 < tries:
+            time.sleep(min(2 ** attempt, 8))
+    raise RuntimeError(f"download failed after {tries} attempts: {url}: {last}")
 
 
 def image_extension(blob: bytes, content_type: str) -> str | None:
