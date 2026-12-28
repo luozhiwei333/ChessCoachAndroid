@@ -619,7 +619,8 @@ class CaptureService : Service() {
         val level: Int? = null,
         val experience: Int? = null,
         val rawText: String = "",
-        val isGameScreen: Boolean = false
+        val isGameScreen: Boolean = false,
+        val hudObservation: HudObservation? = null
     )
 
     // 排除助手自身文字；阶段只从屏幕顶部中央HUD窄区域读取，
@@ -645,7 +646,8 @@ class CaptureService : Service() {
             level = observation.level.value,
             experience = observation.experience.value,
             rawText = rawText,
-            isGameScreen = observation.isLikelyGameScreen
+            isGameScreen = observation.isLikelyGameScreen,
+            hudObservation = observation
         )
     }
 
@@ -668,25 +670,49 @@ class CaptureService : Service() {
         if (missing.isNotEmpty()) {
             return "金铲铲 AI 教练 · 第十一版\n疑似对局画面：${detected.joinToString(" | ")}\n关键数据缺失：${missing.joinToString("、")}\n暂不编造买牌/升级/D牌指令\n${checklist.joinToString("\n")}"
         }
-        val economyActions = EconomyPlanner.plan(
-            EconomyPlanner.State(state.stage, state.level, state.gold, state.hp)
+        val observation = state.hudObservation
+        if (observation == null) {
+            return "金铲铲 AI 教练\\nHUD观测数据不可用\\n暂不生成操作建议"
+        }
+        val snapshotTime = observation.stage.capturedAtMs
+        val snapshot = GameSnapshot(
+            capturedAtMs = snapshotTime,
+            stage = observation.stage,
+            playerLevel = observation.level,
+            experience = observation.experience,
+            gold = observation.gold,
+            health = observation.health,
+            shop = emptyList(),
+            boardUnits = emptyList(),
+            benchUnits = emptyList(),
+            inventoryItemIds = emptyList(),
+            augmentIds = emptyList(),
+            activeTraitIds = emptyList(),
+            isCombat = ObservedValue(null, 0f, ObservationSource.OCR, snapshotTime)
         )
-        val actionLines = economyActions.map { action ->
+        val evaluation = CoachDecisionEngine.evaluate(snapshot, SystemClock.elapsedRealtime())
+        if (!evaluation.safeToShow) {
+            return "金铲铲 AI 教练\\n决策安全校验未通过\\n" +
+                evaluation.validationIssues.joinToString("、") +
+                "\\n请等待新画面重新识别，不按过期或不完整数据操作"
+        }
+        val actionLines = evaluation.plan.actions.map { action ->
             val label = when (action.type) {
-                EconomyPlanner.ActionType.STABILIZE -> "稳血优先"
-                EconomyPlanner.ActionType.LEVEL -> "人口节奏"
-                EconomyPlanner.ActionType.SAVE -> "经济管理"
-                EconomyPlanner.ActionType.BUY -> "买牌候选"
-                EconomyPlanner.ActionType.ROLL -> "刷新候选"
+                CoachActionType.STABILIZE -> "稳血优先"
+                CoachActionType.LEVEL_UP -> "升级节奏参考"
+                CoachActionType.REROLL -> "刷新策略提醒"
+                CoachActionType.HOLD_GOLD -> "经济管理"
+                CoachActionType.NO_ACTION -> "稳血提示"
+                else -> "待识别"
             }
             "• $label：${action.explanation}"
         }
         val economyText = if (actionLines.isEmpty()) {
-            "当前阶段暂无足够依据生成经济动作"
+            "当前没有足够依据生成经济动作"
         } else {
-            actionLines.joinToString("\n")
+            actionLines.joinToString("\\n")
         }
-        return "金铲铲 AI 教练 · 经济规则试运行\n已识别：${detected.joinToString(" | ")}\n候选运营提示（参考节奏，非自动操作）：\n$economyText\n商店/棋盘/装备/符文尚未接入完整策略链，暂不编造具体买卖与D牌指令\n${checklist.joinToString("\n")}"
+        return "金铲铲 AI 教练 · 决策链试运行\\n已识别：${detected.joinToString(" | ")}\\n安全校验：通过\\n经济层建议（非自动操作）：\\n$economyText\\n商店、棋盘、装备和强化符文尚未进入结构化决策，暂不生成具体买卖/站位指令\\n${checklist.joinToString("\\n")}"
     }
     private fun imageToSmallBitmap(image: Image): Bitmap {
         val plane = image.planes[0]
