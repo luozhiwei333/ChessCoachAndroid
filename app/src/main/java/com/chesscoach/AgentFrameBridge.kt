@@ -157,6 +157,7 @@ object AgentFrameEncoder {
         bitmap: Bitmap,
         hud: HudObservation,
         frameId: String,
+        capturedAtEpochMs: Long,
         shopEvidence: FrameShopEvidence? = null,
         expectedCalibrationId: String? = null,
         expectedGameBuild: String? = null
@@ -167,9 +168,9 @@ object AgentFrameEncoder {
         if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)) return null
         val bytes = output.toByteArray()
         if (bytes.isEmpty() || bytes.size > 8_000_000) return null
-        val now = System.currentTimeMillis()
+        if (capturedAtEpochMs <= 0L || capturedAtEpochMs > System.currentTimeMillis()) return null
         val observation = HudAgentObservationAdapter.convert(
-            hud, bitmap.width, bitmap.height, frameId, now, shopEvidence,
+            hud, bitmap.width, bitmap.height, frameId, capturedAtEpochMs, shopEvidence,
             expectedCalibrationId, expectedGameBuild
         )
         val payload = CloudFramePayload(
