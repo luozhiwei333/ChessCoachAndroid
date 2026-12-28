@@ -11,169 +11,315 @@
       "id": "jcc_s19_1_01",
       "name": "伊莉丝",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "离子火花",
+        "主唱"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_1_02",
       "name": "纳尔",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "五杀乐队",
+        "花式射手"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_1_03",
       "name": "卡特琳娜",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "古典乐",
+        "舞者"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_1_04",
       "name": "凯隐",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "心之钢",
+        "舞者"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_1_05",
       "name": "凯南",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "真实伤害",
+        "护卫"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_1_06",
       "name": "可酷伯",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "高能流行",
+        "主唱"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_1_07",
       "name": "莉莉娅",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "K/DA",
+        "护卫"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_1_08",
       "name": "妮蔻",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "K/DA",
+        "安可",
+        "天才"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_1_09",
       "name": "奥拉夫",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "五杀乐队",
+        "摇滚恶魔",
+        "主宰"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_1_10",
       "name": "瑟提",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "心之钢",
+        "主唱"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_1_11",
       "name": "塔里克",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "海之歌",
+        "主宰"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_1_12",
       "name": "韦鲁斯",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "摇滚恶魔",
+        "安可"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_1_13",
       "name": "芸阿娜",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "离子火花",
+        "迅击鼓手"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_1_14",
       "name": "吉格斯",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "高能流行",
+        "法师",
+        "迅击鼓手"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_1_15",
       "name": "佐伊",
       "cost": 1,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "海之歌",
+        "法师"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_2_01",
       "name": "安妮",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "离子火花",
+        "法师",
+        "主宰"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_2_02",
       "name": "艾希",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "海之歌",
+        "迅击鼓手"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_2_03",
       "name": "卡蜜尔",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "摇滚恶魔",
+        "舞者"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_2_04",
       "name": "伊泽瑞尔",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "心之钢",
+        "安可"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_2_05",
       "name": "古拉加斯",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "K/DA",
+        "主宰"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_2_06",
       "name": "俄洛伊",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "大触打击乐",
+        "主唱"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_2_07",
       "name": "贾克斯",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "电子舞曲",
+        "护卫",
+        "迅击鼓手"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_2_08",
       "name": "卡尔萨斯",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "五杀乐队",
+        "法师"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_2_09",
       "name": "卢锡安",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "爵士乐",
+        "音乐制作人",
+        "安可"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_2_10",
       "name": "璐璐",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "高能流行",
+        "编舞师"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_2_11",
       "name": "拉克丝",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "离子火花",
+        "天才"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_2_12",
       "name": "内瑟斯",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "古典乐",
+        "护卫"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_2_13",
       "name": "奇亚娜",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "真实伤害",
+        "非主流"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_2_14",
@@ -181,259 +327,476 @@
       "cost": 2,
       "aliases": [
         "烈娜塔"
-      ]
+      ],
+      "traits": [
+        "古典乐",
+        "编舞师"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_2_15",
       "name": "雷克顿",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "海之歌",
+        "主唱"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_2_16",
       "name": "莎弥拉",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "古典乐",
+        "非主流",
+        "花式射手"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_2_17",
       "name": "崔丝塔娜",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "高能流行",
+        "音乐制作人"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_2_18",
       "name": "萨勒芬妮",
       "cost": 2,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "独立音乐人"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_3_01",
       "name": "阿木木",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "EMO"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_3_02",
       "name": "布隆",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "大触打击乐",
+        "主宰"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_3_03",
       "name": "贝蕾亚",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "离子火花",
+        "舞者"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_3_04",
       "name": "巴德",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "爵士乐",
+        "迅击鼓手"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_3_05",
       "name": "艾克",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "真实伤害",
+        "主宰",
+        "天才"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_3_06",
       "name": "伊芙琳",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "K/DA",
+        "非主流"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_3_07",
       "name": "加里奥",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "爵士乐",
+        "主唱"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_3_08",
       "name": "奎桑提",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "心之钢",
+        "护卫"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_3_09",
       "name": "卡莎",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "K/DA",
+        "花式射手"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_3_10",
       "name": "玛尔扎哈",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "作曲家",
+        "天才"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_3_11",
       "name": "赛娜",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "真实伤害",
+        "音乐制作人"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_3_12",
       "name": "斯维因",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "摇滚恶魔",
+        "法师",
+        "主唱"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_3_13",
       "name": "辛德拉",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "海之歌",
+        "编舞师"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_3_14",
       "name": "提伯斯",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "离子火花",
+        "护卫"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_3_15",
       "name": "佛耶戈",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "五杀乐队",
+        "编舞师",
+        "舞者"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_3_16",
       "name": "德莱文",
       "cost": 3,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "大触打击乐",
+        "花式射手"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_4_01",
       "name": "拉露恩",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "心之钢",
+        "经纪人",
+        "天才"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_4_02",
       "name": "悠米",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "大触打击乐",
+        "安可"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_4_03",
       "name": "阿狸",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "K/DA",
+        "编舞师"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_4_04",
       "name": "阿利斯塔",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "乡村音乐"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_4_05",
       "name": "阿萝拉",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "离子火花",
+        "非主流"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_4_06",
       "name": "盖伦",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "合成器浪潮",
+        "编舞师"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_4_07",
       "name": "格雷福斯",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "海之歌",
+        "非主流"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_4_08",
       "name": "烬",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "古典乐",
+        "安可"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_4_09",
       "name": "金克丝",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "离子火花",
+        "音乐制作人"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_4_10",
       "name": "凯尔",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "五杀乐队",
+        "迅击鼓手"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_4_11",
       "name": "蕾欧娜",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "K/DA",
+        "护卫",
+        "经纪人"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_4_12",
       "name": "洛克",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "摇滚恶魔",
+        "迅击鼓手"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_4_13",
       "name": "梅尔",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "R&B",
+        "法师"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_4_14",
       "name": "希瓦娜",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "离子火花",
+        "主唱"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_4_15",
       "name": "锤石",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "古典乐",
+        "主唱"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_4_16",
       "name": "薇恩",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "摇滚恶魔",
+        "花式射手"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_4_17",
       "name": "孙悟空",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "国风"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_4_18",
       "name": "霞",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "国风",
+        "音乐制作人"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_4_19",
       "name": "亚索",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "真实伤害",
+        "舞者"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_4_20",
       "name": "永恩",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "心之钢",
+        "舞者"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_4_21",
       "name": "约里克",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "五杀乐队",
+        "主宰"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_4_22",
       "name": "扎克",
       "cost": 4,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "海之歌",
+        "主宰"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_5_01",
@@ -441,7 +804,11 @@
       "cost": 5,
       "aliases": [
         "K/DA阿卡丽"
-      ]
+      ],
+      "traits": [
+        "K/DA"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_5_02",
@@ -449,127 +816,229 @@
       "cost": 5,
       "aliases": [
         "真实伤害阿卡丽"
-      ]
+      ],
+      "traits": [
+        "真实伤害",
+        "说唱女王"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_5_03",
       "name": "厄斐琉斯",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "心之钢"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_5_04",
       "name": "蒙多医生",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "唱片大亨",
+        "经纪人"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_5_05",
       "name": "格温",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "灵罗吉他",
+        "离子火花"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_5_06",
       "name": "李青",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "国风"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_5_07",
       "name": "厄运小姐",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "8比特音乐",
+        "音乐制作人"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_5_08",
       "name": "莫德凯撒",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "五杀乐队"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_5_09",
       "name": "奈德丽",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "马里亚奇",
+        "编舞师"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_5_10",
       "name": "努努和威朗普",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "迪斯科",
+        "主唱"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_5_11",
       "name": "派克",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "摇滚恶魔",
+        "非主流"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_5_12",
       "name": "芮尔",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "R&B",
+        "节奏大师"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_5_13",
       "name": "塔莉垭",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "海之歌",
+        "安可"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_5_14",
       "name": "崔斯特",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "探戈",
+        "花式射手"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_5_15",
       "name": "蔚",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "电子舞曲",
+        "主宰"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_5_16",
       "name": "弗拉基米尔",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "古典乐",
+        "法师"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_5_17",
       "name": "泽丽",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "哥特",
+        "迅击鼓手"
+      ],
+      "requiresUnlock": false
     },
     {
       "id": "jcc_s19_5_18",
       "name": "迦娜",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "风仙子",
+        "国风",
+        "天才"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_5_19",
       "name": "提莫",
       "cost": 5,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "气氛大王",
+        "高能流行"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_7_01",
       "name": "纳什男爵",
       "cost": 7,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "一只怪乐团"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_7_02",
       "name": "史密奇",
       "cost": 7,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "爵士乐",
+        "舞者"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_7_03",
       "name": "娑娜",
       "cost": 7,
-      "aliases": []
+      "aliases": [],
+      "traits": [
+        "音乐总监",
+        "合奏"
+      ],
+      "requiresUnlock": true
     },
     {
       "id": "jcc_s19_7_04",
@@ -577,7 +1046,12 @@
       "cost": 7,
       "aliases": [
         "洛幻翎"
-      ]
+      ],
+      "traits": [
+        "幻翎BOYS",
+        "编舞师"
+      ],
+      "requiresUnlock": true
     }
   ]
 }
