@@ -23,6 +23,10 @@
 - 新增云端图像载荷校验、跨帧陈旧数据拒绝、动作白名单与单步执行单元测试；这些测试目前已写入仓库，尚待 CI 实际运行。
 - 协调器尚未接入 `CaptureService` 的真实 Bitmap/帧回调，也尚未接入 `ChessCoachAccessibilityService` 的实际手势执行器；不能据此宣称已能自动点击。
 
+- 新增 `server/` 云端网关原型：服务端调用 OpenAI Responses API，接收画面 data URL 和结构化对局上下文，使用结构化输出返回单步动作；模型 API Key 只从服务端环境变量读取。
+- Android 侧新增 `HttpsCloudDecisionProvider`，通过 HTTPS + 会话令牌请求自建网关；网关原型和图像载荷校验已加入 CI 单元测试步骤。
+- 云端网关目前是原型，尚未部署、尚无真实 API Key/会话令牌，也未完成端到端请求验证。
+
 ## 尚未完成（不能视为已具备）
 
 - HUD 图标旁无标签数字的稳定识别：金币、血量、等级、经验仍可能缺失。
