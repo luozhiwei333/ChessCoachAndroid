@@ -155,3 +155,31 @@ For each future work session, append:
 - Then test capture/diagnostic-only in lobby and in a real match; confirm no actions occur while paused or outside the match.
 - Only enable single-step actions after the build explicitly indicates they are enabled and their preconditions pass.
 - Export diagnostics using the in-app explicit action and share the file. The log must be scrubbed of private identifiers before any external sharing.
+
+
+## Session update — 2026-12-29 (work-log automation)
+
+### Changes made
+- Added `scripts/check_worklog_freshness.sh`.
+  - Finds the latest commit that changed `WORKLOG.md`.
+  - Fails with an actionable GitHub Actions error if any repository path other than `WORKLOG.md` changed afterward.
+  - Reports the latest work-log checkpoint SHA when current.
+- Updated `.github/workflows/android.yml`.
+  - Checkout now uses `fetch-depth: 0` so the freshness script can inspect full history.
+  - Added `Check project work log freshness` before the Android build/test steps.
+  - The check is part of the existing Android APK workflow; it runs on pushes to the configured branches and workflow_dispatch.
+- Script commit: `4dc0f08df8bce62d5cce9ae4147a20296ad4b6fd`.
+- Workflow commit: `267d527e1aca5a02af4206b48ca736246ee50a9d`.
+- This WORKLOG update is the required checkpoint for those commits. Its resulting commit SHA becomes the new expected branch HEAD.
+- CI for the final WORKLOG checkpoint commit must be inspected before claiming the automated check passed.
+
+### Behavior and limitation
+- A code/config/docs commit made after the latest WORKLOG commit intentionally fails the freshness step until a subsequent WORKLOG update is committed.
+- If code and WORKLOG are committed together, or WORKLOG is committed after the code changes, the check passes.
+- This is a guardrail, not a substitute for reviewing the content: the check verifies that the log was updated after repository changes, not that every statement in the log is semantically complete.
+- GitHub Actions runs triggered by an intermediate code-only commit may fail before the follow-up WORKLOG commit; the later WORKLOG commit triggers a fresh run and should pass. The branch workflow concurrency setting may cancel the earlier run.
+
+### Next actions
+1. Verify the branch HEAD and final workflow run after this checkpoint commit.
+2. Confirm the freshness step passes in GitHub Actions.
+3. Continue with the P0 build/artifact verification and P1 diagnostics integration listed above.
