@@ -21,6 +21,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = "https://www.dataj.cc/api/web/gamedata?setId=19"
 STATS_PAGE = "https://www.dataj.cc/hex"
+HOME_PAGE = "https://www.dataj.cc/"
 OUT = os.path.join(ROOT, "data", "s19_visual_staging", "augments")
 MANIFEST = os.path.join(ROOT, "data", "s19_visual_staging", "candidate_manifest.json")
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -140,12 +141,13 @@ def parse_stats_page(html: str) -> list[dict]:
     raise ValueError("DataJ initialRows array is incomplete")
 
 
-def entries_from_stats_page(html: str) -> list[dict]:
+def entries_from_stats_page(html: str, identity_html: str = "") -> list[dict]:
     # The stats page is only accepted while it explicitly identifies the current
     # CN season/patch. Do not silently use a later or older season's icon rows.
     identity_text = html + extract_flight_payload(html)
+    identity_text += identity_html + extract_flight_payload(identity_html)
     if "S19" not in identity_text or "19.2d" not in identity_text:
-        raise ValueError("DataJ /hex page does not explicitly identify S19 19.2d")
+        raise ValueError("DataJ homepage and /hex page do not explicitly identify S19 19.2d")
     rows = parse_stats_page(html)
     entries = []
     seen = set()
@@ -182,8 +184,11 @@ def main() -> int:
     source_url = API
     api_error = None
     if args.stats_page_only:
+        home, _ = get_bytes(HOME_PAGE)
         page, _ = get_bytes(STATS_PAGE)
-        entries = entries_from_stats_page(page.decode("utf-8", "replace"))
+        entries = entries_from_stats_page(
+            page.decode("utf-8", "replace"), home.decode("utf-8", "replace")
+        )
         source_url = STATS_PAGE
     else:
         try:
@@ -191,8 +196,11 @@ def main() -> int:
             entries = parse_catalog(payload)
         except Exception as exc:
             api_error = str(exc)
+            home, _ = get_bytes(HOME_PAGE)
             page, _ = get_bytes(STATS_PAGE)
-            entries = entries_from_stats_page(page.decode("utf-8", "replace"))
+            entries = entries_from_stats_page(
+                page.decode("utf-8", "replace"), home.decode("utf-8", "replace")
+            )
             source_url = STATS_PAGE
     source_catalog_count = len(entries)
     if args.limit > 0:
