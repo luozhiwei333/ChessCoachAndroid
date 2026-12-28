@@ -15,7 +15,7 @@ import re
 import sys
 import time
 
-from fetch_s19_jcc_augment_icons import get_bytes, parse_stats_page, image_extension
+from fetch_s19_jcc_augment_icons import get_bytes, parse_stats_page, extract_flight_payload, image_extension
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = "https://www.dataj.cc/equip"
@@ -23,7 +23,8 @@ OUT = os.path.join(ROOT, "data", "s19_visual_staging", "equipment")
 
 
 def parse_equipment_page(html: str) -> list[dict]:
-    if "S19" not in html or "19.2d" not in html:
+    identity_text = html + extract_flight_payload(html)
+    if "S19" not in identity_text or "19.2d" not in identity_text:
         raise ValueError("DataJ /equip page does not explicitly identify S19 19.2d")
     rows = parse_stats_page(html)
     entries = []
