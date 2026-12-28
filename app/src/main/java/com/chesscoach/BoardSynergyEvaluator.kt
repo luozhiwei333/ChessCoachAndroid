@@ -19,7 +19,7 @@ data class BoardSynergyResult(
 /** Deterministic S19 trait counter. It does not infer board identities or claim game unlock state. */
 object BoardSynergyEvaluator {
     fun evaluate(
-        championIds: Set<String>,
+        championIds: List<String>,
         emblemTraitNames: Set<String>,
         champions: ChampionCatalog,
         traits: TraitCatalog
@@ -32,7 +32,7 @@ object BoardSynergyEvaluator {
         }
 
         val active = traits.entries.mapNotNull { trait ->
-            val count = trait.members.count { it.championId in championIds } +
+            val count = trait.members.sumOf { member -> championIds.count { it == member.championId } } +
                 if (trait.name in emblemTraitNames) 1 else 0
             if (count == 0) return@mapNotNull null
             val breakpoint = trait.breakpoints.filter { it <= count }.maxOrNull()
