@@ -46,8 +46,9 @@ object HudObservationParser {
         val level = parseLabelledInt(clean, listOf("等级", "人口"), 1..11, nowMs)
         val experience = parseLabelledInt(clean, listOf("经验"), 0..100, nowMs)
         val text = clean.joinToString("\n") { it.text }
+        // A narrow stage badge is a strong signal even when ML Kit returns one line.
         val likelyGame = stage.isReliable(MIN_CONFIDENCE) &&
-            (gameMarkers.any { text.contains(it, ignoreCase = true) } || clean.size >= 5)
+            (gameMarkers.any { text.contains(it, ignoreCase = true) } || clean.isNotEmpty())
 
         return HudObservation(
             stage, gold, health, level, experience, likelyGame, clean.size
@@ -68,7 +69,9 @@ object HudObservationParser {
             val centerX = (box.left + box.right) / 2f / width
             // Stage HUD is expected in the upper band; use proportions so
             // portrait/landscape and different capture sizes share one rule.
-            if (centerY > 0.20f || centerX !in 0.15f..0.85f) return@firstNotNullOfOrNull null
+            // On the 1280x576 mobile landscape capture, the stage badge is near
+            // the bottom-center (around y=0.90), not the top.
+            if (centerY !in 0.18f..0.98f || centerX !in 0.12f..0.88f) return@firstNotNullOfOrNull null
             val match = pattern.find(line.text) ?: return@firstNotNullOfOrNull null
             match.groupValues[1].replace(" ", "").replace('－', '-')
         }
