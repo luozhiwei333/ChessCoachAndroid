@@ -1,5 +1,7 @@
 package com.chesscoach.automation.agent
 
+import java.util.Base64
+
 /**
  * Provider-neutral cloud inference boundary. The Android client packages only the
  * current frame plus a bounded match history; API credentials must live on the
@@ -26,6 +28,10 @@ data class CloudFramePayload(
         require(mimeType == "image/jpeg" || mimeType == "image/png")
         require(base64Data.isNotBlank())
         require(base64Data.length <= 12_000_000) { "frame_payload_too_large" }
+        val decodedSize = try { Base64.getDecoder().decode(base64Data).size } catch (_: IllegalArgumentException) {
+            throw IllegalArgumentException("invalid_frame_base64")
+        }
+        require(decodedSize in 1..8_000_000) { "decoded_frame_payload_too_large_or_empty" }
         require(width > 0 && height > 0)
     }
 }
