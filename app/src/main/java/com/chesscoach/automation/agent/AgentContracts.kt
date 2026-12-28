@@ -129,9 +129,11 @@ object ActionPreconditionGate {
             val slot = observation.shop.firstOrNull { it.slot == index } ?: return ActionGateResult.Rejected("shop_slot_unobserved")
             if (slot.championId?.value.isNullOrBlank()) return ActionGateResult.Rejected("unknown_champion")
             if ((slot.championId?.confidence ?: 0f) < minimumConfidence) return ActionGateResult.Rejected("low_champion_confidence")
-            if ((slot.cost?.confidence ?: 0f) < minimumConfidence || slot.cost.value == null) return ActionGateResult.Rejected("unknown_cost")
-            if (observation.gold?.value == null || observation.gold.confidence < minimumConfidence) return ActionGateResult.Rejected("unknown_gold")
-            if (observation.gold.value < slot.cost.value) return ActionGateResult.Rejected("insufficient_gold")
+            val cost = slot.cost ?: return ActionGateResult.Rejected("unknown_cost")
+            val gold = observation.gold ?: return ActionGateResult.Rejected("unknown_gold")
+            if (cost.value == null || cost.confidence < minimumConfidence) return ActionGateResult.Rejected("unknown_cost")
+            if (gold.value == null || gold.confidence < minimumConfidence) return ActionGateResult.Rejected("unknown_gold")
+            if (gold.value < cost.value) return ActionGateResult.Rejected("insufficient_gold")
         }
         if (action.type == GameActionType.MOVE_UNIT && (action.from == null || action.to == null)) {
             return ActionGateResult.Rejected("missing_move_coordinates")
