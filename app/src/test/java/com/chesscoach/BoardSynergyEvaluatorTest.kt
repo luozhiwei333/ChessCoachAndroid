@@ -5,6 +5,7 @@ import com.chesscoach.automation.agent.FrameDescriptor
 import com.chesscoach.automation.agent.GameObservation
 import com.chesscoach.automation.agent.GameScreenState
 import com.chesscoach.automation.agent.RecognizedValue
+import com.chesscoach.automation.agent.NormalizedPoint
 import org.junit.Assert.*
 import java.io.File
 import org.junit.Test
@@ -46,7 +47,7 @@ class BoardSynergyEvaluatorTest {
                 BoardUnitObservation(
                     RecognizedValue(id, confidence, "test", frameId),
                     null,
-                    null
+                    NormalizedPoint(0.1f, 0.2f)
                 )
             },
             emptyList()
@@ -66,6 +67,42 @@ class BoardSynergyEvaluatorTest {
                 observation(0.99f, "stale-frame"), emptySet(), championCatalog, traitCatalog
             )
         )
+    }
+
+    @Test fun benchUnitsAreNotCountedAsActiveBoardSynergies() {
+        val championCatalog = champions()
+        val first = championCatalog.entries[0]
+        val synthetic = TraitCatalog(
+            "19", "19.2d", "zh_CN", "test",
+            listOf(
+                TraitCatalogEntry("two", "双人羁绊", "职业羁绊", listOf(2), false, false,
+                    listOf(TraitMember(first.id, first.name, first.cost)), emptyList())
+            )
+        )
+        val observation = GameObservation(
+            FrameDescriptor(1280, 576, 0, 1000L, "bench-frame"),
+            GameScreenState.IN_GAME, null, null, null, null, null, emptyList(),
+            listOf(
+                BoardUnitObservation(
+                    RecognizedValue(first.id, 0.99f, "test", "bench-frame"),
+                    null,
+                    NormalizedPoint(0.1f, 0.2f)
+                ),
+                BoardUnitObservation(
+                    RecognizedValue(first.id, 0.99f, "test", "bench-frame"),
+                    null,
+                    null,
+                    benchIndex = 0
+                )
+            ),
+            emptyList()
+        )
+        val result = BoardSynergyEvaluator.evaluateObservation(
+            observation, emptySet(), championCatalog, synthetic
+        )
+        assertNotNull(result)
+        assertEquals(1, result!!.activeTraits.single().count)
+        assertEquals(0, result.nonUniqueActiveCount)
     }
 
     @Test fun uniqueTraitsDoNotCountTowardNineNonUniqueUnlockRequirement() {
