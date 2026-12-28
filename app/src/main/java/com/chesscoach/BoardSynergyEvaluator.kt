@@ -33,6 +33,10 @@ object BoardSynergyEvaluator {
         val knownChampionIds = champions.entries.map { it.id }.toSet()
         val championIds = mutableListOf<String>()
         for (unit in observation.board) {
+            // Bench units do not contribute to active traits. If location is unknown,
+            // do not silently count a bench unit as deployed on the board.
+            if (unit.benchIndex != null) continue
+            if (unit.boardPosition == null) return null
             val recognized = unit.championId ?: return null
             val id = recognized.value?.takeIf { it.isNotBlank() } ?: return null
             if (recognized.frameId != observation.frame.frameId ||
@@ -41,6 +45,7 @@ object BoardSynergyEvaluator {
             ) return null
             championIds.add(id)
         }
+        if (championIds.isEmpty()) return null
         return evaluate(championIds, emblemTraitNames, champions, traits)
     }
 
