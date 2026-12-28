@@ -23,6 +23,8 @@ class ChessCoachAccessibilityService : AccessibilityService() {
 
     companion object {
         const val TARGET_GAME_PACKAGE = "com.tencent.jkchess"
+        private const val MIN_GESTURE_DURATION_MS = 40L
+        private const val MAX_GESTURE_DURATION_MS = 2_000L
 
         @Volatile
         private var instance: ChessCoachAccessibilityService? = null
@@ -167,11 +169,6 @@ class ChessCoachAccessibilityService : AccessibilityService() {
         } catch (_: Exception) {
             null
         }
-    }
-
-    private companion object Limits {
-        const val MIN_GESTURE_DURATION_MS = 40L
-        const val MAX_GESTURE_DURATION_MS = 2_000L
     }
 }
 
