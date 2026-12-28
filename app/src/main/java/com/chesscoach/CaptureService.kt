@@ -74,7 +74,10 @@ class CaptureService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        log("服务创建")
+        recognitionEnabled = false
+        getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
+            .putBoolean("recognition_enabled", false).apply()
+        log("服务创建；对局识别默认关闭，等待用户手动开启")
 
         if (Build.VERSION.SDK_INT >= 26) {
             notificationManager.createNotificationChannel(
