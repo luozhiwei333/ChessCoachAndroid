@@ -183,6 +183,7 @@ def main() -> int:
 
     source_url = API
     api_error = None
+    api_data_keys = []
     if args.stats_page_only:
         home, _ = get_bytes(HOME_PAGE)
         page, _ = get_bytes(STATS_PAGE)
@@ -193,6 +194,7 @@ def main() -> int:
     else:
         try:
             payload, _ = get_bytes(API)
+            api_data_keys = sorted(((json.loads(payload.decode("utf-8")).get("data") or {}).keys()))
             entries = parse_catalog(payload)
         except Exception as exc:
             api_error = str(exc)
@@ -256,6 +258,7 @@ def main() -> int:
         "locale": "zh_CN",
         "source": source_url,
         "apiError": api_error,
+        "apiDataKeys": api_data_keys,
         "sourceStatus": "third_party_unverified_candidate",
         "redistributionAllowed": False,
         "binaryRetention": not args.no_retain,
@@ -280,6 +283,7 @@ def main() -> int:
     print(json.dumps({
         "catalog": len(entries),
         "sourceCatalog": source_catalog_count,
+        "apiDataKeys": api_data_keys,
         "sourceVersions": version_counts,
         "sourceSetIds": set_id_counts,
         "downloaded": downloaded,
