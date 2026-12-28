@@ -73,6 +73,9 @@ def parse_catalog(payload: bytes) -> list[dict]:
         item_id = str(row.get("id") or "").strip()
         name = str(row.get("name") or "").strip()
         icon_url = str(row.get("icon") or "").strip()
+        row_set_id = str(row.get("setId") or "").strip()
+        if row_set_id and row_set_id != "19":
+            raise ValueError(f"non-JCC-S19 setId in response: {row_set_id}")
         if not item_id or not name:
             continue
         if item_id in seen_ids:
@@ -83,7 +86,7 @@ def parse_catalog(payload: bytes) -> list[dict]:
             "name": name,
             "description": str(row.get("descText") or "").strip(),
             "tier": row.get("level"),
-            "setId": row.get("setId"),
+            "setId": row_set_id or None,
             "sourceVersion": str(row.get("version") or ""),
             "sourceUrl": icon_url,
             "templateMode": "TRANSPARENT_ALPHA",
@@ -211,6 +214,14 @@ def main() -> int:
             entry["sha256"] = None
         time.sleep(0.08)
 
+    version_counts = {}
+    set_id_counts = {}
+    for entry in entries:
+        version = entry.get("sourceVersion") or "(missing)"
+        set_id = str(entry.get("setId") or "(missing)")
+        version_counts[version] = version_counts.get(version, 0) + 1
+        set_id_counts[set_id] = set_id_counts.get(set_id, 0) + 1
+
     manifest = {
         "schemaVersion": 1,
         "productId": "jcc_cn",
@@ -224,6 +235,8 @@ def main() -> int:
         "redistributionAllowed": False,
         "catalogCount": len(entries),
         "sourceCatalogCount": source_catalog_count,
+        "sourceVersionCounts": version_counts,
+        "sourceSetIdCounts": set_id_counts,
         "sampleLimit": args.limit if args.limit > 0 else None,
         "downloadedCount": downloaded,
         "failed": failures,
@@ -240,6 +253,9 @@ def main() -> int:
         json.dump(manifest, output, ensure_ascii=False, indent=2)
     print(json.dumps({
         "catalog": len(entries),
+        "sourceCatalog": source_catalog_count,
+        "sourceVersions": version_counts,
+        "sourceSetIds": set_id_counts,
         "downloaded": downloaded,
         "failed": len(failures),
         "manifest": os.path.relpath(manifest_path, ROOT),
