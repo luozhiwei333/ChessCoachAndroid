@@ -123,10 +123,11 @@ object VisualAssetCatalogLoader {
         catalog: VisualAssetCatalog,
         champions: ChampionCatalog
     ): List<ChampionPortraitMatcher.Template> {
-        if (catalog.identity != GameDataIdentity(
-                GameDataIdentity.PRODUCT_JCC_CN, GameDataIdentity.REGION_CN,
-                "19", "19.2d", GameDataIdentity.LOCALE_ZH_CN, catalog.identity.source
-            ) || champions.productId != GameDataIdentity.PRODUCT_JCC_CN ||
+        if (catalog.identity.productId != GameDataIdentity.PRODUCT_JCC_CN ||
+            catalog.identity.region != GameDataIdentity.REGION_CN ||
+            catalog.identity.setId != "19" || catalog.identity.gamePatch != "19.2d" ||
+            catalog.identity.locale != GameDataIdentity.LOCALE_ZH_CN ||
+            champions.productId != GameDataIdentity.PRODUCT_JCC_CN ||
             champions.region != GameDataIdentity.REGION_CN ||
             champions.setId != "19" || champions.gamePatch != "19.2d" ||
             champions.locale != GameDataIdentity.LOCALE_ZH_CN
