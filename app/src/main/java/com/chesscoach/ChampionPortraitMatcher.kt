@@ -14,7 +14,7 @@ object ChampionPortraitMatcher {
     data class ImageData(val width: Int, val height: Int, val argb: IntArray) {
         init { require(width > 0 && height > 0 && argb.size == width * height) }
     }
-    private data class Descriptor(val values: FloatArray)
+    internal data class Descriptor(val values: FloatArray)
     class Template internal constructor(
         val championId: String, val championName: String, val starLevel: Int?,
         internal val descriptor: Descriptor
