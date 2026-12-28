@@ -12,7 +12,6 @@ import com.chesscoach.automation.agent.RecognizedValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
-import java.util.UUID
 
 /** Converts the existing conservative HUD parser output into the cloud-agent contract. */
 object HudAgentObservationAdapter {
@@ -154,15 +153,25 @@ object CalibratedShopObservationAdapter {
 
 /** JPEG encoder for a captured game frame; no network call is performed here. */
 object AgentFrameEncoder {
-    fun encode(bitmap: Bitmap, hud: HudObservation, shopEvidence: FrameShopEvidence? = null): CapturedAgentFrame? {
+    fun encode(
+        bitmap: Bitmap,
+        hud: HudObservation,
+        frameId: String,
+        shopEvidence: FrameShopEvidence? = null,
+        expectedCalibrationId: String? = null,
+        expectedGameBuild: String? = null
+    ): CapturedAgentFrame? {
+        if (frameId.isBlank()) return null
         if (!hud.isLikelyGameScreen) return null
         val output = ByteArrayOutputStream()
         if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)) return null
         val bytes = output.toByteArray()
         if (bytes.isEmpty() || bytes.size > 8_000_000) return null
-        val frameId = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
-        val observation = HudAgentObservationAdapter.convert(hud, bitmap.width, bitmap.height, frameId, now, shopEvidence)
+        val observation = HudAgentObservationAdapter.convert(
+            hud, bitmap.width, bitmap.height, frameId, now, shopEvidence,
+            expectedCalibrationId, expectedGameBuild
+        )
         val payload = CloudFramePayload(
             frameId = frameId,
             mimeType = "image/jpeg",
