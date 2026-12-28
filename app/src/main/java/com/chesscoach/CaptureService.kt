@@ -81,6 +81,7 @@ class CaptureService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var paddleOcrEngine: PaddleOcrEngine? = null
     private val frameChangeMonitor = FrameChangeMonitor()
+    private val shopRowStabilityTracker = ShopRowStabilityTracker()
     // Per-match temporal context; bounded and reset with this capture-service session.
     private val matchMemory = GameSessionMemory()
     private val augmentCatalog by lazy { AugmentCatalogLoader.load(assets) }
@@ -600,6 +601,14 @@ class CaptureService : Service() {
                         "y=${"%.3f".format(Locale.US, row.normalizedCenterY)} " +
                         "gapCv=${"%.3f".format(Locale.US, row.spacingCoefficientOfVariation)} " +
                         "units=${row.candidates.joinToString(",") { it.championId }}"
+                )
+            }
+            val stableRow = shopRowStabilityTracker.observe(rowHypotheses)
+            if (stableRow != null) {
+                log(
+                    "SHOP_ROW_STABLE_CANDIDATE support=${stableRow.supportingFrames}/${stableRow.windowSize} " +
+                        "band=${stableRow.row.verticalBand} y=${"%.3f".format(Locale.US, stableRow.row.normalizedCenterY)} " +
+                        "(diagnostic_only=true; shop_not_confirmed=true)"
                 )
             }
         }
