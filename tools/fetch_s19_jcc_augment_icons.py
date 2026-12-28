@@ -193,10 +193,18 @@ def _icon_key(value: str) -> str:
 
 def reconcile_stats_with_catalog(stats_entries: list[dict], api_entries: list[dict]) -> list[dict]:
     """Attach API descriptions only when a 19.2d stats row matches by ID or icon+name."""
-    by_id = {str(entry["id"]): entry for entry in api_entries}
+    # The stats page is explicitly pinned to JCC CN 19.2d. Never enrich it
+    # with a season API row from a different build (for example 19.19.1): a
+    # same-name/icon match does not prove that its description is current.
+    current_patch_api = [
+        entry for entry in api_entries
+        if str(entry.get("setId") or "").strip() == "19"
+        and str(entry.get("sourceVersion") or "").strip().lower() == "19.2d"
+    ]
+    by_id = {str(entry["id"]): entry for entry in current_patch_api}
     by_name = {}
     by_icon = {}
-    for entry in api_entries:
+    for entry in current_patch_api:
         by_name.setdefault(_norm_name(entry.get("name", "")), []).append(entry)
         icon_key = _icon_key(entry.get("sourceUrl", ""))
         if icon_key:
@@ -233,7 +241,8 @@ def reconcile_stats_with_catalog(stats_entries: list[dict], api_entries: list[di
             row["apiId"] = None
             row["apiVersion"] = None
             row["apiSetId"] = None
-            row["description"] = ""
+            # Preserve any description already present on the current-patch
+            # stats row; absence of a verified API match must not erase it.
         reconciled.append(row)
     return reconciled
 
