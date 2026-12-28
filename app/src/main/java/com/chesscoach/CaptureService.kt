@@ -145,7 +145,7 @@ class CaptureService : Service() {
         flags: Int,
         startId: Int
     ): Int {
-        log("收到启动请求")
+        log("收到启动请求 action=${intent?.action ?: "null"} startId=$startId")
 
         when (intent?.action) {
             "com.chesscoach.TOGGLE_OVERLAY" -> {
@@ -359,10 +359,15 @@ class CaptureService : Service() {
         try {
             recognizerCreated = true
 
-            val inputImage = InputImage.fromBitmap(
+            // OCR boxes in diagnostics were only 6-10 px high on 1280x576.
+            // Upscale the compact landscape frame before ML Kit recognition.
+            val ocrBitmap = Bitmap.createScaledBitmap(
                 sourceBitmap,
-                0
+                sourceBitmap.width * 2,
+                sourceBitmap.height * 2,
+                true
             )
+            val inputImage = InputImage.fromBitmap(ocrBitmap, 0)
 
             recognizer.process(inputImage)
                 .addOnSuccessListener { visionText ->
@@ -376,7 +381,8 @@ class CaptureService : Service() {
                         showOverlay("已连接屏幕采集\n请切换到横屏金铲铲对局\n识别会在游戏画面中启动")
                         return@addOnSuccessListener
                     }
-                    val state = parseGameState(ocrLines, sourceBitmap.width, sourceBitmap.height)
+                    log("OCR_META bitmap=${ocrBitmap.width}x${ocrBitmap.height} blocks=${visionText.textBlocks.size} lines=${ocrLines.size}")
+                    val state = parseGameState(ocrLines, ocrBitmap.width, ocrBitmap.height)
                     if (state.isGameScreen) {
                         matchMemory.record(
                             MatchObservation(
@@ -410,6 +416,7 @@ class CaptureService : Service() {
                 .addOnCompleteListener {
                     try {
                         sourceBitmap.recycle()
+                        if (ocrBitmap !== sourceBitmap) ocrBitmap.recycle()
                     } catch (_: Exception) {
                     }
                     ocrBusy.set(false)
