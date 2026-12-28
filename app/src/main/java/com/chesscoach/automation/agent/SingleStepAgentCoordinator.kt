@@ -1,5 +1,6 @@
 package com.chesscoach.automation.agent
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -68,7 +69,9 @@ class SingleStepAgentCoordinator(
         } catch (e: IllegalArgumentException) {
             return@withLock stopped("request_rejected:${e.message ?: "invalid_request"}")
         }
-        val decision = try { cloud.decide(request) } catch (e: Exception) {
+        val decision = try { cloud.decide(request) } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             return@withLock stopped("cloud_decision_failed:${e.message ?: "unknown"}")
         }
         if (decision.requestId != requestId) return@withLock stopped("cloud_request_id_mismatch")
@@ -82,7 +85,9 @@ class SingleStepAgentCoordinator(
         if (decision.action.type == GameActionType.NO_OP) {
             return@withLock AgentCycleResult(decision.action, decision.strategicSummary, ActionVerification(VerificationStatus.CONFIRMED, "no_op"), null)
         }
-        val report = try { executor.execute(decision.action, before.frame) } catch (e: Exception) {
+        val report = try { executor.execute(decision.action, before.frame) } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             return@withLock stopped("executor_failed:${e.message ?: "unknown"}", decision.action, decision.strategicSummary)
         }
         if (report.actionId != decision.action.actionId || report.beforeFrameId != before.frame.frameId) {
