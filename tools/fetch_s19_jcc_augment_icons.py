@@ -89,7 +89,6 @@ def parse_catalog(payload: bytes) -> list[dict]:
             "sourceVersion": str(row.get("version") or ""),
             "sourceUrl": icon_url,
             "templateMode": "TRANSPARENT_ALPHA",
-            "patchProofMethod": patch_proof_method,
         })
     if not result:
         raise ValueError("API response contained no valid augment entries")
@@ -170,6 +169,7 @@ def entries_from_stats_page(html: str, identity_html: str = "", allow_external_p
             "sourceVersion": "19.2d",
             "sourceUrl": icon_url,
             "templateMode": "TRANSPARENT_ALPHA",
+            "patchProofMethod": patch_proof_method,
         })
     if not entries:
         raise ValueError("DataJ S19 19.2d page yielded no icon entries")
