@@ -85,6 +85,19 @@ class BoardUnitObservationAdapterTest {
         assertTrue(result.isEmpty())
     }
 
+    @Test fun rejectsCandidateInsideOverlappingCalibrationToleranceWindows() {
+        val ambiguousCalibration = calibration().copy(
+            boardAnchors = calibration().boardAnchors + BoardLayoutCalibration.BoardAnchor(
+                NormalizedPoint(0.34f, 0.42f), NormalizedPoint(0.40f, 0.62f)
+            )
+        )
+        val result = BoardUnitObservationAdapter.convert(
+            listOf(recognition("ambiguous", 0.30f, 0.41f)),
+            1280, 576, "frame-1", "jcc-cn-s19-test-build", ambiguousCalibration
+        )
+        assertTrue(result.isEmpty())
+    }
+
     @Test fun rejectsTwoCandidatesClaimingSameCell() {
         val result = BoardUnitObservationAdapter.convert(
             listOf(
