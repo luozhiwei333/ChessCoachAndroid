@@ -168,6 +168,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=OUT)
     parser.add_argument("--no-images", action="store_true")
+    parser.add_argument("--limit", type=int, default=0, help="download only the first N entries for a smoke test")
     args = parser.parse_args()
 
     source_url = API
@@ -180,6 +181,9 @@ def main() -> int:
         page, _ = get_bytes(STATS_PAGE)
         entries = entries_from_stats_page(page.decode("utf-8", "replace"))
         source_url = STATS_PAGE
+    source_catalog_count = len(entries)
+    if args.limit > 0:
+        entries = entries[:args.limit]
     os.makedirs(args.out, exist_ok=True)
     downloaded = 0
     failures = []
@@ -219,6 +223,8 @@ def main() -> int:
         "sourceStatus": "third_party_unverified_candidate",
         "redistributionAllowed": False,
         "catalogCount": len(entries),
+        "sourceCatalogCount": source_catalog_count,
+        "sampleLimit": args.limit if args.limit > 0 else None,
         "downloadedCount": downloaded,
         "failed": failures,
         "entries": entries,
