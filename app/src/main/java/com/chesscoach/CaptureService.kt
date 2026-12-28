@@ -403,7 +403,7 @@ class CaptureService : Service() {
                             "w=${"%.3f".format(candidate.right - candidate.left)}," +
                             "h=${"%.3f".format(candidate.bottom - candidate.top)}," +
                             "star=${candidate.starLevel ?: "?"},area=${candidate.area}," +
-                            "conf=${"%.2f".format(candidate.confidence)}"
+                            "items=${candidate.equipmentBoxes.size},conf=${"%.2f".format(candidate.confidence)}"
                     }
                     log("BOARD_CV_META size=${sourceBitmap.width}x${sourceBitmap.height} candidates=${candidates.size} ${preview}")
                 } catch (visionError: Exception) {
