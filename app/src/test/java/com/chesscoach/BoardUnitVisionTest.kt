@@ -13,6 +13,7 @@ class BoardUnitVisionTest {
         val found = BoardUnitVision.detect(width, height, pixels)
         assertEquals(1, found.size)
         assertEquals(BoardUnitVision.Area.UNKNOWN, found[0].area)
+        assertEquals(null, found[0].starLevel)
         assertTrue(found[0].left in 0.32f..0.34f)
         assertTrue(found[0].confidence in 0f..1f)
     }
