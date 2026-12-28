@@ -1,0 +1,53 @@
+package com.chesscoach
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BoardUnitVisionTest {
+    @Test
+    fun detectsMintGreenBarAtMobileCaptureSizeWithoutGuessingBench() {
+        val width = 1280
+        val height = 576
+        val pixels = frameWithBar(width, height, 420, 210, 70, 5)
+        val found = BoardUnitVision.detect(width, height, pixels)
+        assertEquals(1, found.size)
+        assertEquals(BoardUnitVision.Area.UNKNOWN, found[0].area)
+        assertTrue(found[0].left in 0.32f..0.34f)
+        assertTrue(found[0].confidence in 0f..1f)
+    }
+
+    @Test
+    fun detectsBenchAreaOnlyForCalibratedPcAspectRatio() {
+        val width = 1920
+        val height = 1080
+        val pixels = frameWithBar(width, height, 700, 700, 85, 6)
+        val found = BoardUnitVision.detect(width, height, pixels)
+        assertEquals(1, found.size)
+        assertEquals(BoardUnitVision.Area.BENCH, found[0].area)
+    }
+
+    @Test
+    fun ignoresGreenSegmentsWithoutDarkHealthBarFrame() {
+        val width = 1280
+        val height = 576
+        val pixels = IntArray(width * height) { 0xff000000.toInt() }
+        for (y in 210 until 215) for (x in 420 until 490) {
+            pixels[y * width + x] = 0xff32c878.toInt()
+        }
+        for (y in 207 until 210) for (x in 420 until 490) {
+            pixels[y * width + x] = 0xff777777.toInt()
+        }
+        assertTrue(BoardUnitVision.detect(width, height, pixels).isEmpty())
+    }
+
+    private fun frameWithBar(
+        width: Int, height: Int, x: Int, y: Int, barWidth: Int, barHeight: Int
+    ): IntArray {
+        val pixels = IntArray(width * height) { 0xff000000.toInt() }
+        for (yy in y until y + barHeight) for (xx in x until x + barWidth) {
+            pixels[yy * width + xx] = 0xff32c878.toInt()
+        }
+        return pixels
+    }
+}
