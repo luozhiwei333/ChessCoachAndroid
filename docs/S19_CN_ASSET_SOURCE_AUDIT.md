@@ -118,3 +118,13 @@ The DataJ `/equip` page's Next.js `initialRows` payload uses fields `equipId`, `
 CI successfully parsed **139 equipment rows** and downloaded/verified a 12-image sample from those Tencent CDN URLs: **12/12 valid image signatures, 0 failures**. Images were deleted after SHA-256 calculation; only a small JSON manifest is retained. This establishes a practical source for current equipment icon candidates without copying the art into the repository or APK.
 
 The equipment scraper now reads the `picture` field and preserves stable `equipId` values. It also records the public page version proof separately, because the raw page HTML does not always include the rendered S19/19.2d label.
+
+### 2026-12-28 full-catalogue CI verification follow-up
+
+- DataJ /equip: one run downloaded and verified 139/139 Tencent CDN image responses (0 failures). A parallel run saw 137/139 because two requests timed out; the successful 139/139 run confirms transient network failures in that run, not stable missing files.
+- DataJ /hex: both runs found 299/299 current-page statistics rows and reconciled all 299 rows to the season API by strict ID+name matching. The full icon pass verified 293/299 image responses; six failed due to TLS handshake/read timeouts. No icon binaries were retained (--no-retain).
+- Season API matching rows include API version labels such as 19.19.1, 19.19.4 and 19.19.2. These are not the public patch label 19.2d; API matches may supply candidate descriptions but do not independently prove patch parity.
+- Both catalogues remain third_party_unverified_candidate with redistributionAllowed=false, and are not packaged into the APK. Successful CDN fetches establish URL/file integrity only, not client-side identity or redistribution rights.
+- The same CI pipeline passed visual-asset fetcher tests, PP-OCRv6 model verification, and Debug APK assembly/upload. This is a build result only; it does not establish live-game OCR accuracy or a completed shop/board/augment decision pipeline.
+
+Audit artifacts: equipment manifest 18027234758 (139/139); augment manifest 18027868135 (six transient timeouts); Debug APK artifact 18029635529. Do not describe the 299-entry augment icon set as fully downloaded, and do not enable runtime use or APK redistribution from these staging manifests.
