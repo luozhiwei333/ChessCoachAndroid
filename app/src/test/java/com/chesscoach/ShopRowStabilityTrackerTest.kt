@@ -29,7 +29,7 @@ class ShopRowStabilityTrackerTest {
         assertNull(tracker.observe(listOf(row(shift = 0.004f)), 2_000L))
         val stable = tracker.observe(listOf(row(shift = -0.003f)), 3_000L)
         assertEquals(3, stable?.supportingFrames)
-        assertEquals(4, stable?.windowSize)
+        assertEquals(3, stable?.windowSize)
     }
 
     @Test fun doesNotRequireChampionNamesToRemainTheSameAcrossRerolls() {
@@ -42,10 +42,17 @@ class ShopRowStabilityTrackerTest {
 
     @Test fun rejectsUnstableGeometryAndResetsOnEmptyFrame() {
         val tracker = ShopRowStabilityTracker()
-        tracker.observe(listOf(row()), 4_000L)
+        tracker.observe(listOf(row()), 1_000L)
         tracker.observe(listOf(row(shift = 0.10f)), 2_000L)
         assertNull(tracker.observe(listOf(row(shift = 0.20f)), 3_000L))
         tracker.reset()
-        assertNull(tracker.observe(listOf(row())))
+        assertNull(tracker.observe(listOf(row()), 4_000L))
+    }
+
+    @Test fun clearsHistoryWhenObservationsAreTooFarApart() {
+        val tracker = ShopRowStabilityTracker(maxObservationGapMs = 5_000L)
+        tracker.observe(listOf(row()), 1_000L)
+        tracker.observe(listOf(row()), 2_000L)
+        assertNull(tracker.observe(listOf(row()), 10_000L))
     }
 }
