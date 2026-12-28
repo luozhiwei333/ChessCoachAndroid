@@ -5,8 +5,25 @@ class SharedPoolTrackerTest {
  private val profile = SharedPoolTracker.PoolProfile("TEST", mapOf(1 to 29, 2 to 22), mapOf(1 to setOf("A", "B"), 2 to setOf("C")))
  @Test fun countsStarsAndShopCopies() {
   val r = SharedPoolTracker.predict(profile, setOf("me","opp"), listOf(SharedPoolTracker.PlayerSight("me",1000,true,listOf(SharedPoolTracker.SeenUnit("A",2,.99f))), SharedPoolTracker.PlayerSight("opp",1000,true,listOf(SharedPoolTracker.SeenUnit("A",1,.99f)))), SharedPoolTracker.ShopSight(1000,true,listOf(SharedPoolTracker.SeenUnit("A",1,.99f))), SharedPoolTracker.CostOdds(mapOf(1 to .5f,2 to .5f)), setOf("A"),1000)
-  val p=r.predictions.single(); assertEquals(5,p.observedCopies); assertEquals(24,p.remainingCopies); assertEquals(53,p.remainingTierPool); assertTrue(r.isComplete)
+  val p=r.predictions.single(); assertEquals(4,p.observedCopies); assertEquals(25,p.remainingCopies); assertEquals(54,p.remainingTierPool); assertTrue(r.isComplete)
  }
+ @Test fun transientUnpurchasedShopOffersDoNotReduceNextRefreshPool() {
+  fun prediction(shop: SharedPoolTracker.ShopSight?) =
+   SharedPoolTracker.predict(
+    profile,setOf("me"),
+    listOf(SharedPoolTracker.PlayerSight("me",1000,true,emptyList())),
+    shop,
+    SharedPoolTracker.CostOdds(mapOf(1 to 1f)),setOf("A"),1000
+   ).predictions.single()
+  val withoutShop = prediction(null)
+  val withShop = prediction(SharedPoolTracker.ShopSight(
+   1000,true,listOf(SharedPoolTracker.SeenUnit("A",1,.99f))
+  ))
+  assertEquals(withoutShop.observedCopies,withShop.observedCopies)
+  assertEquals(withoutShop.remainingCopies,withShop.remainingCopies)
+  assertEquals(withoutShop.chanceAtLeastOneInFiveSlots,withShop.chanceAtLeastOneInFiveSlots,0.000001f)
+ }
+
  @Test fun missingOpponentSightBlocksPrediction() {
   val r=SharedPoolTracker.predict(profile,setOf("me","opp"),listOf(SharedPoolTracker.PlayerSight("me",1000,true,emptyList())),SharedPoolTracker.ShopSight(1000,true,emptyList()),SharedPoolTracker.CostOdds(mapOf(1 to 1f)),setOf("A"),1000)
   assertFalse(r.isComplete); assertEquals(listOf("opp"),r.unknownPlayers); assertTrue(r.predictions.isEmpty())
