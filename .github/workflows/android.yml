@@ -21,6 +21,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check project work log freshness
+        run: bash scripts/check_worklog_freshness.sh
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
