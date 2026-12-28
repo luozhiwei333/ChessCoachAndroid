@@ -45,3 +45,9 @@
 - Also ported the MIT reference's dark-framed equipment-square localization into `BoardUnitVision.kt`: search below each detected health bar, detect dark square borders, and reject low-texture empty slots.
 - Capture logs now include equipment-box candidate counts. These are rectangles only; item identity is not inferred because no current-patch CN equipment-template catalogue has been packaged or validated.
 - Synthetic tests cover a textured equipment box and an empty low-texture square. This does not yet validate the detector against real mobile match frames.
+
+## Equipment icon matching port
+
+- Ported the reference project's three-feature item matcher into `EquipmentIconMatcher.kt`: normalized grayscale NCC, HSV histogram Bhattacharyya similarity, and 3×3 grayscale-cell similarity, combined with the upstream 0.42/0.30/0.28 weights.
+- The Android implementation also requires a best-vs-runner-up margin before calling a match reliable, so similar-looking templates remain unknown.
+- This module accepts supplied templates, but no S18 or unverified equipment artwork is packaged. It is not yet connected to live capture because a version-pinned S19 CN equipment icon set is still missing.
