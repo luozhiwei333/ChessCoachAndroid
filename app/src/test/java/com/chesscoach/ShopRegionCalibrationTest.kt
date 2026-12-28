@@ -62,4 +62,38 @@ class ShopRegionCalibrationTest {
         assertFalse(result.accepted)
         assertTrue(result.reason.contains("位置不匹配"))
     }
+    @Test fun nonFiniteCalibrationValuesAreRejected() {
+        val invalid = calibration().copy(screenAspectRatio = Float.NaN)
+        val result = invalid.validate(row(), 2000, 1000)
+        assertFalse(result.accepted)
+        assertTrue(result.reason.contains("宽高比"))
+    }
+
+    @Test fun overlappingOrUnorderedSlotCentersAreRejected() {
+        val overlapping = calibration().copy(
+            slotCentersX = listOf(0.30f, 0.34f, 0.50f, 0.60f, 0.70f)
+        )
+        val result = overlapping.validate(row(), 2000, 1000)
+        assertFalse(result.accepted)
+        assertTrue(result.reason.contains("校准参数无效"))
+    }
+
+    @Test fun slotBoundsMustRemainInsideCalibratedRoi() {
+        val outside = calibration().copy(slotHalfHeight = 0.12f)
+        val result = outside.validate(row(), 2000, 1000)
+        assertFalse(result.accepted)
+        assertTrue(result.reason.contains("校准参数无效"))
+    }
+
+    @Test fun nonFiniteCandidateConfidenceIsRejected() {
+        val invalidRow = row().copy(
+            candidates = row().candidates.mapIndexed { index, candidate ->
+                if (index == 1) candidate.copy(confidence = Float.NaN) else candidate
+            }
+        )
+        val result = calibration().validate(invalidRow, 2000, 1000)
+        assertFalse(result.accepted)
+        assertTrue(result.reason.contains("候选置信度"))
+    }
+
 }
