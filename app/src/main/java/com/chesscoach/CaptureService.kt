@@ -59,6 +59,7 @@ class CaptureService : Service() {
     private var displayListener: DisplayManager.DisplayListener? = null
     private var overlay: LinearLayout? = null
     private var overlayText: TextView? = null
+    private var compactBadge: TextView? = null
     @Volatile private var overlayCollapsed = false
     @Volatile private var lastOverlayMessage = "教练已启动，等待游戏画面"
     private var overlayParams: WindowManager.LayoutParams? = null
@@ -733,7 +734,7 @@ class CaptureService : Service() {
                 val alphaPercent = prefs.getInt("overlay_alpha", 86).coerceIn(20, 100)
                 val textSize = prefs.getInt("overlay_size", 13).coerceIn(10, 22).toFloat()
 
-                if (overlay == null || overlay?.isAttachedToWindow != true) {
+                if (overlay == null) {
                     overlay?.let { try { windowManager?.removeView(it) } catch (_: Exception) {} }
                     val panel = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
@@ -821,35 +822,98 @@ class CaptureService : Service() {
                     params.x = prefs.getInt("overlay_x", 20)
                     params.y = prefs.getInt("overlay_y", 180)
                     overlayParams = params
-                    windowManager?.addView(panel, params)
                     log("带识别控制按钮的悬浮助手已创建")
                 }
 
                 val panel = overlay ?: return@post
                 panel.background = createOverlayBackground(alphaPercent)
-                if (overlayCollapsed) {
-                    if (panel.childCount >= 3) {
-                        panel.getChildAt(1).visibility = View.GONE
-                        panel.getChildAt(2).visibility = View.GONE
-                        if (panel.childCount == 3) {
-                            panel.addView(overlayButton("显示 AI 助手 · 点击展开", true) {
-                                overlayCollapsed = false
-                                renderOverlay(lastOverlayMessage)
-                                log("用户通过悬浮入口重新展开助手")
-                            })
-                        }
-                    }
-                } else if (panel.childCount >= 3) {
-                    if (panel.childCount > 3) panel.removeViewAt(3)
-                    panel.getChildAt(1).visibility = View.VISIBLE
-                    panel.getChildAt(2).visibility = View.VISIBLE
-                    overlayText?.textSize = textSize
-                    overlayText?.text = message
-                    val controls = panel.getChildAt(2) as? LinearLayout
-                    val recognition = controls?.getChildAt(0) as? Button
-                    recognition?.text = if (recognitionEnabled) "暂停识别" else "开始识别"
+                overlayText?.textSize = textSize
+                overlayText?.text = message
+                val controls = if (panel.childCount >= 3) panel.getChildAt(2) as? LinearLayout else null
+                val recognition = controls?.getChildAt(0) as? Button
+                recognition?.text = if (recognitionEnabled) "暂停识别" else "开始识别"
+
+                val params = overlayParams ?: WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else {
+                        @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
+                    },
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_SECURE,
+                    PixelFormat.TRANSLUCENT
+                ).also {
+                    it.gravity = Gravity.TOP or Gravity.END
+                    it.x = prefs.getInt("overlay_x", 20)
+                    it.y = prefs.getInt("overlay_y", 180)
+                    overlayParams = it
                 }
-                overlayParams?.let { try { windowManager?.updateViewLayout(panel, it) } catch (_: Exception) {} }
+
+                if (overlayCollapsed) {
+                    if (panel.isAttachedToWindow) windowManager?.removeView(panel)
+                    val badge = compactBadge ?: TextView(this).apply {
+                        text = "棋"
+                        textSize = 20f
+                        gravity = Gravity.CENTER
+                        setTextColor(android.graphics.Color.WHITE)
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(android.graphics.Color.argb(alphaPercent * 255 / 100, 35, 105, 195))
+                            setStroke(dp(1), android.graphics.Color.rgb(145, 190, 255))
+                        }
+                        elevation = dp(10).toFloat()
+                        val touch = FloatArray(4)
+                        setOnTouchListener { view, event ->
+                            val p = overlayParams ?: return@setOnTouchListener false
+                            when (event.action) {
+                                MotionEvent.ACTION_DOWN -> {
+                                    touch[0] = event.rawX
+                                    touch[1] = event.rawY
+                                    touch[2] = p.x.toFloat()
+                                    touch[3] = p.y.toFloat()
+                                    view.tag = false
+                                    true
+                                }
+                                MotionEvent.ACTION_MOVE -> {
+                                    val dx = event.rawX - touch[0]
+                                    val dy = event.rawY - touch[1]
+                                    if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > dp(8)) view.tag = true
+                                    if (view.tag == true) {
+                                        p.x = (touch[2] - dx).toInt().coerceAtLeast(0)
+                                        p.y = (touch[3] + dy).toInt().coerceAtLeast(0)
+                                        try { windowManager?.updateViewLayout(view, p) } catch (_: Exception) {}
+                                    }
+                                    true
+                                }
+                                MotionEvent.ACTION_UP -> {
+                                    prefs.edit().putInt("overlay_x", p.x).putInt("overlay_y", p.y).apply()
+                                    if (view.tag != true) {
+                                        overlayCollapsed = false
+                                        renderOverlay(lastOverlayMessage)
+                                        log("用户点击圆形悬浮球展开助手")
+                                    }
+                                    true
+                                }
+                                MotionEvent.ACTION_CANCEL -> true
+                                else -> true
+                            }
+                        }
+                    }.also { compactBadge = it }
+                    badge.background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(android.graphics.Color.argb(alphaPercent * 255 / 100, 35, 105, 195))
+                        setStroke(dp(1), android.graphics.Color.rgb(145, 190, 255))
+                    }
+                    val size = dp(52)
+                    params.width = size
+                    params.height = size
+                    if (!badge.isAttachedToWindow) windowManager?.addView(badge, params)
+                } else {
+                    compactBadge?.let { if (it.isAttachedToWindow) windowManager?.removeView(it) }
+                    params.width = WindowManager.LayoutParams.WRAP_CONTENT
+                    params.height = WindowManager.LayoutParams.WRAP_CONTENT
+                    if (!panel.isAttachedToWindow) windowManager?.addView(panel, params)
+                }
             } catch (e: Exception) {
                 log("悬浮窗更新失败：\${e.message}")
                 overlay = null
