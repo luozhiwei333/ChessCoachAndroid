@@ -34,6 +34,8 @@ import android.widget.Button
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import com.chesscoach.automation.agent.AgentDiagnosticEvent
+import com.chesscoach.automation.agent.AgentDiagnosticJournal
 import java.io.File
 import java.io.FileWriter
 import java.text.SimpleDateFormat
@@ -80,6 +82,7 @@ class CaptureService : Service() {
 
     private val ocrBusy = AtomicBoolean(false)
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val agentDiagnosticJournal by lazy { AgentDiagnosticJournal(filesDir) }
     @Volatile private var paddleOcrEngine: PaddleOcrEngine? = null
     private val frameChangeMonitor = FrameChangeMonitor()
     private val shopRowStabilityTracker = ShopRowStabilityTracker()
@@ -119,6 +122,7 @@ class CaptureService : Service() {
         getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
             .putBoolean("recognition_enabled", false).apply()
         log("服务创建；对局识别默认关闭，等待用户手动开启")
+        recordAgentDiagnostic(AgentDiagnosticEvent.Category.LIFECYCLE, AgentDiagnosticEvent.Outcome.STARTED, "capture_service_created")
 
         if (Build.VERSION.SDK_INT >= 26) {
             notificationManager.createNotificationChannel(
@@ -251,6 +255,7 @@ class CaptureService : Service() {
                 object : MediaProjection.Callback() {
                     override fun onStop() {
                         setRecognitionEnabled(false, "系统结束屏幕共享")
+                        recordAgentDiagnostic(AgentDiagnosticEvent.Category.LIFECYCLE, AgentDiagnosticEvent.Outcome.STOPPED, "projection_revoked")
                         projection = null
                         releaseCapture(false)
                         showOverlay("屏幕共享已停止，请重新授权")
@@ -566,9 +571,11 @@ class CaptureService : Service() {
                 )
                 if (agentFrame != null && ChessCoachAccessibilityService.isTargetGameForeground()) {
                     LatestAgentFrameStore.publish(agentFrame)
+                    recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.SUCCEEDED, "frame_published")
                     log("AGENT_FRAME_READY frame=${agentFrame.observation.frame.frameId} size=${sourceBitmap.width}x${sourceBitmap.height} shop=0 board=0; image+HUD only")
                 } else {
                     LatestAgentFrameStore.clear()
+                    recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.REJECTED, if (agentFrame == null) "frame_encoding_failed" else "target_not_foreground")
                 }
 
                 handleOcrResult(
@@ -1173,6 +1180,25 @@ class CaptureService : Service() {
         renderOverlay(message)
     }
 
+    private fun recordAgentDiagnostic(
+        category: AgentDiagnosticEvent.Category,
+        outcome: AgentDiagnosticEvent.Outcome,
+        reasonCode: String
+    ) {
+        try {
+            agentDiagnosticJournal.record(
+                AgentDiagnosticEvent(
+                    timestampEpochMs = System.currentTimeMillis(),
+                    category = category,
+                    outcome = outcome,
+                    reasonCode = reasonCode
+                )
+            )
+        } catch (_: Exception) {
+            // Diagnostics must never interrupt capture or game-facing behavior.
+        }
+    }
+
     private fun log(message: String) {
         try {
             val time = SimpleDateFormat(
@@ -1203,6 +1229,11 @@ class CaptureService : Service() {
         getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
             .putBoolean("recognition_enabled", enabled).apply()
         log(source + if (enabled) "开启对局识别" else "暂停对局识别")
+        recordAgentDiagnostic(
+            AgentDiagnosticEvent.Category.CAPTURE,
+            if (enabled) AgentDiagnosticEvent.Outcome.STARTED else AgentDiagnosticEvent.Outcome.STOPPED,
+            if (enabled) "recognition_enabled" else "recognition_paused"
+        )
     }
 
     private fun releaseCapture(stopProjection: Boolean) {
@@ -1248,6 +1279,7 @@ class CaptureService : Service() {
 
     override fun onDestroy() {
         log("服务销毁")
+        recordAgentDiagnostic(AgentDiagnosticEvent.Category.LIFECYCLE, AgentDiagnosticEvent.Outcome.STOPPED, "capture_service_destroyed")
 
         releaseCapture(true)
 
