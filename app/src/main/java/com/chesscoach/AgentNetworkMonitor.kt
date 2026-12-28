@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import java.io.Closeable
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -12,23 +11,30 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Reports whether Android currently has a validated internet route.
  * This is a transport prerequisite only; it does not prove that the configured
  * cloud gateway or model provider is reachable.
+ *
+ * The optional callback reports validated-route transitions only. It is invoked
+ * on the caller/platform callback thread and must remain lightweight.
  */
-class AgentNetworkMonitor(context: Context) : Closeable {
+class AgentNetworkMonitor(
+    context: Context,
+    onAvailabilityChanged: (Boolean) -> Unit = {}
+) : Closeable {
     private val connectivity = context.applicationContext
         .getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val available = AtomicBoolean(false)
+    private val statusPublisher = AgentNetworkStatusPublisher(onAvailabilityChanged)
     @Volatile private var activeNetwork: Network? = null
     @Volatile private var closed = false
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             activeNetwork = network
-            available.set(false)
+            publishAvailability(false)
         }
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
             if (network == activeNetwork) {
-                available.set(
+                publishAvailability(
                     capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
                         capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
                 )
@@ -38,13 +44,13 @@ class AgentNetworkMonitor(context: Context) : Closeable {
         override fun onLost(network: Network) {
             if (network == activeNetwork) {
                 activeNetwork = null
-                available.set(false)
+                publishAvailability(false)
             }
         }
 
         override fun onUnavailable() {
             activeNetwork = null
-            available.set(false)
+            publishAvailability(false)
         }
     }
 
@@ -66,15 +72,22 @@ class AgentNetworkMonitor(context: Context) : Closeable {
             available.set(false)
             throw e
         }
+        statusPublisher.publish(available.get())
     }
 
     fun isInternetValidated(): Boolean = !closed && available.get()
+
+    private fun publishAvailability(value: Boolean) {
+        if (closed) return
+        if (available.getAndSet(value) != value) statusPublisher.publish(value)
+    }
 
     override fun close() {
         if (closed) return
         closed = true
         available.set(false)
         activeNetwork = null
+        statusPublisher.publish(false)
         try {
             connectivity.unregisterNetworkCallback(callback)
         } catch (_: IllegalArgumentException) {
