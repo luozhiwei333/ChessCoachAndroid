@@ -42,6 +42,7 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.rgb(13, 20, 31)
         window.navigationBarColor = Color.rgb(13, 20, 31)
         recognitionEnabled = prefs.getBoolean("recognition_enabled", false)
+        assistantVisible = prefs.getBoolean("overlay_visible", false)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -110,6 +111,7 @@ class MainActivity : Activity() {
         overlayButton = actionButton("显示游戏内助手", false)
         overlayButton.setOnClickListener {
             assistantVisible = !assistantVisible
+            prefs.edit().putBoolean("overlay_visible", assistantVisible).apply()
             startService(Intent(this, CaptureService::class.java)
                 .setAction("com.chesscoach.TOGGLE_OVERLAY")
                 .putExtra("visible", assistantVisible))
@@ -120,7 +122,7 @@ class MainActivity : Activity() {
 
         val appearance = card()
         addHeading(appearance, "悬浮助手外观", "调节遮挡程度与文字大小，按游戏画面自行调整。")
-        addSlider(appearance, "透明度", 100, prefs.getInt("overlay_alpha", 86), 20) { value ->
+        addSlider(appearance, "透明度", 80, prefs.getInt("overlay_alpha", 86) - 20, 20) { value ->
             prefs.edit().putInt("overlay_alpha", value).apply()
             updateOverlay()
         }
