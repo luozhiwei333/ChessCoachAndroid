@@ -1,0 +1,44 @@
+package com.chesscoach
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class AugmentChoiceParserTest {
+    private val aliases = mapOf(
+        "经济类强化" to "econ_1",
+        "战力类强化" to "combat_1",
+        "装备类强化" to "item_1"
+    )
+
+    @Test fun recognizesThreeCataloguedChoicesAcrossResolution() {
+        val lines = listOf(
+            OcrLine("经济类强化", 100, 100, 260, 130, .99f),
+            OcrLine("获得金币和利息收益", 100, 140, 300, 180, .98f),
+            OcrLine("战力类强化", 510, 100, 680, 130, .96f),
+            OcrLine("提升队伍伤害", 510, 140, 700, 180, .99f),
+            OcrLine("装备类强化", 950, 100, 1110, 130, .97f)
+        )
+        val result = AugmentChoiceParser.parse(lines, 1280, aliases)
+        assertTrue(result.complete)
+        assertEquals(listOf("econ_1", "combat_1", "item_1"), result.choices.map { it.augmentId })
+    }
+
+    @Test fun refusesIncompleteOrLowConfidenceChoices() {
+        val lines = listOf(
+            OcrLine("经济类强化", 100, 100, 260, 130, .99f),
+            OcrLine("战力类强化", 510, 100, 680, 130, .96f),
+            OcrLine("装备类强化", 950, 100, 1110, 130, .40f)
+        )
+        val result = AugmentChoiceParser.parse(lines, 1280, aliases)
+        assertFalse(result.complete)
+        assertNotNull(result.reason)
+    }
+
+    @Test fun doesNotInventChoicesWhenSeasonCatalogIsMissing() {
+        val result = AugmentChoiceParser.parse(
+            listOf(OcrLine("经济类强化", 100, 100, 260, 130, .99f)), 1280, emptyMap()
+        )
+        assertFalse(result.complete)
+        assertTrue(result.choices.isEmpty())
+    }
+}
