@@ -27,6 +27,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
+import android.view.View
 import android.widget.TextView
 import android.widget.LinearLayout
 import android.widget.Button
@@ -352,6 +353,14 @@ class CaptureService : Service() {
                 .addOnSuccessListener { visionText ->
                     // 只将 OCR 结果用于本地结构化状态提取，不向用户展示原始识别文本
                     val ocrLines = visionText.textBlocks.flatMap { it.lines }
+                    val coachUiMarkers = listOf("CHESS COACH", "对局控制", "悬浮助手外观", "复制诊断报告", "授权屏幕采集")
+                    val isCoachUi = sourceBitmap.height > sourceBitmap.width ||
+                        ocrLines.any { line -> coachUiMarkers.any { marker -> line.text.contains(marker, ignoreCase = true) } }
+                    if (isCoachUi) {
+                        log("跳过非游戏画面：检测到教练主界面/竖屏界面 ${sourceBitmap.width}x${sourceBitmap.height}")
+                        showOverlay("已连接屏幕采集\n请切换到横屏金铲铲对局\n识别会在游戏画面中启动")
+                        return@addOnSuccessListener
+                    }
                     val state = parseGameState(ocrLines, sourceBitmap.width, sourceBitmap.height)
                     log("OCR完成 frame=$frameCount stage=${state.stage ?: "-"} gold=${state.gold ?: -1} hp=${state.hp ?: -1} level=${state.level ?: -1} xp=${state.experience ?: -1}")
                     // 诊断信息仅保存在本机日志，记录 OCR 行文本及坐标，供适配游戏 HUD 使用
