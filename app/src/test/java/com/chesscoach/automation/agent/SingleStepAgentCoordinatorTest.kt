@@ -35,6 +35,7 @@ class SingleStepAgentCoordinatorTest {
     @Test fun oneStepExecutesAndVerifiesOnlyOneAction() = runBlocking {
         var captureCount = 0
         var executeCount = 0
+        val diagnostics = mutableListOf<AgentDiagnosticEvent>()
         val frames = listOf(captured("f1", 10_000L, 10), captured("f2", 10_200L, 9))
         val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f1")
         val coordinator = SingleStepAgentCoordinator(
@@ -44,12 +45,17 @@ class SingleStepAgentCoordinatorTest {
                 executeCount++
                 ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", "f2", "gesture completed")
             },
-            isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true }
+            isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true },
+            recordDiagnostic = { diagnostics.add(it) }
         )
         val result = coordinator.runOneStep("r1", emptyList(), setOf(GameActionType.BUY_SHOP_SLOT))
         assertEquals(1, executeCount)
         assertEquals(VerificationStatus.CONFIRMED, result.verification?.status)
         assertNull(result.stoppedReason)
+        assertEquals(
+            listOf("decision_accepted", "executor_completed", "action_confirmed"),
+            diagnostics.map { it.reasonCode }
+        )
     }
 
     @Test fun coordinatorBindsFreshPostActionFrameWhenExecutorCannotKnowItsId() = runBlocking {
