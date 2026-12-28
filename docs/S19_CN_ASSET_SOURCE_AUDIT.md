@@ -90,3 +90,16 @@ This is a major lead, not yet a final game-client asset catalogue:
 - Per-entry `setId` must be 19; per-entry version values must be inspected. Rows without explicit set/version identity remain candidates only.
 - The full 368 icon URLs have not yet been downloaded or image-inspected.
 - Candidate art remains non-redistributable in the manifest and is not bundled into the APK.
+
+## 2026-12-28 CI evidence: API icon downloads and version mismatch
+
+A CI run successfully queried DataJ `setId=19` and returned 368 catalogue rows. A 12-entry sample downloaded successfully: all 12 responses passed PNG/JPEG/WebP magic-byte validation and SHA-256 calculation, with 0 failed image downloads. The images were initially retained only in a short-lived Actions sample artifact for smoke testing; subsequent CI runs switched to `--no-retain` and upload only JSON manifests, not image binaries.
+
+Crucial version finding:
+- All 12 sampled API rows reported `setId=19`, but their row-level `version` field was `19.19.1`, not the public game patch string `19.2d`.
+- Therefore the 368-row API catalogue is **season-19 candidate data**, not automatically a verified 19.2d catalogue. Do not feed it into the app's 19.2d loader until reconciled against the explicit 19.2d DataJ pages and official 19.2d patch notes.
+- DataJ's publicly rendered `/hex` and `/equip` pages show S19 and version 19.2d with 94,121 games; the homepage shows S19, v19.2d and data updated 2026-12-27. Web evidence: DataJ homepage, `/hex`, and `/equip` pages. Their server-rendered version text is not consistently present in raw HTML fetched by the CI runner, so the scraper is being hardened to use decoded Next.js Flight metadata and homepage proof rather than silently trusting a page URL.
+- A 19.2d stats-page-only augment probe is being tested separately from the season API. The first raw-page-only attempt did not expose the version string in the page payload; the current implementation also checks the homepage's decoded Flight data.
+- The DataJ `/equip` page raw response similarly did not expose the expected version marker. A separate equipment scraper now checks both the equipment page and homepage payload. Until it returns rows and image hashes, equipment images remain unavailable.
+
+This separation is intentional: the image-download smoke test proves that the URL and file format work; it does not prove the image belongs to the exact 19.2d game client.
