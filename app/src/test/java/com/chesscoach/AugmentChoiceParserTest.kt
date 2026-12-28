@@ -30,4 +30,15 @@ class AugmentChoiceParserTest {
         val result = AugmentChoiceParser.parse(listOf(OcrLine("经济类强化",100,100,260,130,.99f)),1280,emptyMap())
         assertFalse(result.complete); assertTrue(result.choices.isEmpty())
     }
+    @Test fun keepsCardSlotsWhenBitmapIsScaledTwoTimes() {
+        val lines = listOf(
+            OcrLine("经济类强化", 200, 200, 520, 260, .99f),
+            OcrLine("战力类强化", 1020, 200, 1360, 260, .96f),
+            OcrLine("装备类强化", 1900, 200, 2220, 260, .97f)
+        )
+        val result = AugmentChoiceParser.parse(lines, 2560, aliases)
+        assertTrue(result.complete)
+        assertEquals(listOf(0, 1, 2), result.choices.map { it.slot })
+    }
+
 }
