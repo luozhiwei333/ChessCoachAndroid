@@ -25,7 +25,7 @@ class BoardSynergyEvaluatorTest {
         assertEquals(2, active!!.count)
         assertEquals(2, active.activeBreakpoint)
         assertTrue(result.nonUniqueActiveCount >= 1)
-        assertFalse(result.smeechReady)
+        assertFalse(result.meetsNineNonUniqueTraitThreshold)
     }
 
     @Test fun uniqueTraitsDoNotCountTowardNineNonUniqueUnlockRequirement() {
@@ -45,8 +45,8 @@ class BoardSynergyEvaluatorTest {
         assertEquals(1, result.activeTraits.size)
         assertTrue(result.activeTraits.single().unique)
         assertEquals(0, result.nonUniqueActiveCount)
-        assertEquals(9, result.missingToSmeechUnlock)
-        assertFalse(result.smeechReady)
+        assertEquals(9, result.missingNonUniqueTraitsToThreshold)
+        assertFalse(result.meetsNineNonUniqueTraitThreshold)
     }
 
     @Test fun nineNonUniqueActiveTraitsSatisfyTheCatalogPrerequisiteCounter() {
@@ -68,7 +68,7 @@ class BoardSynergyEvaluatorTest {
         )
         val result = BoardSynergyEvaluator.evaluate(setOf(first.id, second.id), emptySet(), championCatalog, synthetic)
         assertEquals(9, result.nonUniqueActiveCount)
-        assertEquals(0, result.missingToSmeechUnlock)
-        assertTrue(result.smeechReady)
+        assertEquals(0, result.missingNonUniqueTraitsToThreshold)
+        assertTrue(result.meetsNineNonUniqueTraitThreshold)
     }
 }
