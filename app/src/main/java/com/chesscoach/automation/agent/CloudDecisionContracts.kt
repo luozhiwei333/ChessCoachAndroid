@@ -119,7 +119,10 @@ object ActionResultVerifier {
                 if (cost == null || costValue == null || oldGold == null || oldGoldValue == null ||
                     newGold == null || newGoldValue == null ||
                     cost.frameId != before.frame.frameId || oldGold.frameId != before.frame.frameId ||
-                    newGold.frameId != after.frame.frameId || newGold.confidence < 0.90f
+                    newGold.frameId != after.frame.frameId ||
+                    cost.confidence < 0.90f || oldGold.confidence < 0.90f ||
+                    newGold.confidence < 0.90f ||
+                    costValue !in 1..7 || oldGoldValue < costValue || newGoldValue < 0
                 ) {
                     ActionVerification(VerificationStatus.INCONCLUSIVE, "purchase_evidence_incomplete")
                 } else if (oldGoldValue - newGoldValue == costValue) {
