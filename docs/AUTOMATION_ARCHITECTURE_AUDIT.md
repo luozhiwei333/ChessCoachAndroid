@@ -1,60 +1,69 @@
-# Automation Architecture Reuse Audit
+# Automation architecture audit — JCC CN S19 Android
 
-Date: 2026-12-28
-Target: JCC CN S19 Android client. Do not substitute PC TFT data or assets.
+Audit date: 2026-12-29  
+Branch: `ppocrv6-android-experiment`
 
 ## Decision summary
 
-Build an on-device Android automation shell around the existing ChessCoach app, then connect it to a verified perception/decision loop. Reuse proven lifecycle and gesture patterns, but do not blindly add a second capture service or import an entire bot whose target game/platform differs.
+Keep the existing Android MediaProjection capture service as the sole screen-capture owner. Keep AccessibilityService as a separately user-enabled gesture bridge. The remaining critical work is not adding another capture library: it is wiring the existing capture, observation, network, decision, action and verification components into one lifecycle-safe, single-step runtime.
 
-## Mature projects inspected
+Do not describe the app as an autonomous player until the entire chain has been verified on the real JCC CN S19 Android client.
 
-### 1. steve1316/android-cv-automation-library
+## Current code facts
 
-- Repository: https://github.com/steve1316/android-cv-automation-library
-- Latest inspected release: 3.2.6 (2026-12-21).
-- License: GPL-3.0 (confirmed from repository README and LICENSE).
-- Relevant implementation: `MyAccessibilityService.kt` exposes tap, swipe and scroll via Android `dispatchGesture`; `MediaProjectionService.kt` manages capture; `BotService.kt` and overlay classes manage lifecycle and control UI; `ImageUtils.kt` contains OpenCV/OCR helpers.
-- Its sample app targets SDK 30, while the current ChessCoach app targets SDK 35. The library source currently compiles against SDK 36 and Java 17, but Android 14+ MediaProjection behavior must be checked in the consuming app. Its own documentation warns that its MediaProjection implementation has target-SDK caveats. Do not assume an AAR dependency is drop-in compatible.
-- The current ChessCoach app already owns a MediaProjection foreground service and registers a MediaProjection.Callback before creating its VirtualDisplay. Importing the library's capture service would duplicate ownership and risk breaking the existing capture path.
-- Preferred reuse: isolate and adapt the gesture/lifecycle patterns, or integrate only the minimum required service code after confirming the GPL-3.0 obligations and API-35 behavior. Preserve license notices and make corresponding source available if distributing a combined GPL work.
+### Capture and perception
 
-### 2. TeamFightTacticsBots/Alune
+- `CaptureService.kt` owns MediaProjection, VirtualDisplay, ImageReader, OCR and overlay lifecycle.
+- It publishes a `CapturedAgentFrame` through `LatestAgentFrameStore` only when the current foreground package is the JCC CN target package and the HUD parser believes the frame is a game screen.
+- The currently published agent observation is still image + HUD only. The capture log explicitly reports `shop=0 board=0`.
+- `BoardVisionAnalyzer` runs in the capture path, but its result is currently diagnostic/logging only. The analyzed units are not promoted into `FrameBoardEvidence`.
+- Shop five-row hypotheses and `ShopChampionParser.parseStableCandidateRow` remain diagnostic-only. There is no verified shop calibration loaded by the service and no `FrameShopEvidence` passed into the agent frame.
+- The visual asset manifest is intentionally empty until S19 CN portrait/equipment assets have valid provenance and redistribution permission.
+- The board and shop calibration adapters are deliberately fail-closed. No real device calibration profile or verified game-build binding is installed.
 
-- Repository: https://github.com/TeamFightTacticsBots/Alune
-- License: AGPL-3.0.
-- It is a Python bot that controls a connected Android phone/emulator through ADB over USB/TCP, captures frames and searches UI templates.
-- Its README explicitly says it farms pass XP/events, will not support ranked, and users should not learn from its decisions. The README identifies TFT Set 17.
-- It is not an Android in-app library and is not a competitive strategy engine. Do not transplant its TFT package names, game assets, coordinates, Set 17 data, or gameplay decisions into JCC CN S19.
-- Reuse only general ideas for an action state machine, ADB/device command sequencing, screen-state checks and post-action verification. AGPL obligations apply to copied/modified code; prefer independent implementation of generic concepts unless an explicit AGPL integration is chosen.
+### Agent contracts
 
-### 3. zhansan379/jcc_s18
+- `SingleStepAgentCoordinator` exists and executes at most one cloud-planned action per call. It checks automation state, network availability, foreground game state via its injected observation, action allowlist, frame-bound preconditions, and post-action verification.
+- `CaptureServiceAgentObservationSource` can obtain a fresh frame from `LatestAgentFrameStore`.
+- `HttpsCloudDecisionProvider` implements the client-side HTTPS contract for the project's own gateway. It requires a short-lived session token and does not embed provider credentials in the APK.
+- The coordinator, observation source, cloud provider and concrete Android executor are not yet wired together in `CaptureService` or another lifecycle-owned runtime.
+- There is no concrete `AgentActionExecutor` adapter from `PlannedGameAction` to `ChessCoachAccessibilityService.tap/swipe` yet.
+- No Android service currently owns and closes an `AgentNetworkMonitor` alongside the coordinator.
 
-- Repository: https://github.com/zhansan379/jcc_s18
-- License: MIT.
-- Relevant methods: tight OCR crops with field validators, dual-read gold validation, five independent shop slots, green-health-bar board-unit detection, explicit provenance and warnings.
-- It is a PC emulator S18 project with fixed 16:9 calibration; it is not a mobile S19 data source. Reuse architecture only, then recalibrate for the actual JCC CN mobile client and current aspect ratio.
+### Accessibility gesture bridge
 
-## Existing ChessCoach integration facts
+- `AndroidManifest.xml` declares `ChessCoachAccessibilityService` with the required binding permission and XML configuration.
+- The service exposes normalized tap/swipe dispatch, checks that the target package is foreground, checks the explicit automation-enabled atomic flag, limits gesture duration, and allows only one gesture at a time.
+- A successful callback means Android completed the gesture only. It does not prove that the game accepted a purchase, drag, augment or equip action.
+- The bridge does not make decisions and is not currently connected to `SingleStepAgentCoordinator`.
+- The app must expose a clear user-facing opt-in and immediate stop control before any gesture can be dispatched. Automation remains disabled by default.
 
-- `app/src/main/AndroidManifest.xml` currently declares the MediaProjection foreground service but no AccessibilityService.
-- `CaptureService.kt` already owns MediaProjection, VirtualDisplay, ImageReader and overlay lifecycle.
-- `app/build.gradle.kts` targets SDK 35, min SDK 26, Java/Kotlin 17; it currently depends on ML Kit Chinese OCR, ONNX Runtime, OpenCV 4.5.3 and coroutines.
-- Therefore the first automation milestone should add a separately gated gesture executor, not replace capture.
-- No game action may be issued unless the game package is confirmed in foreground, a fresh frame has been analyzed, the action is within screen bounds, and a post-action frame confirms the expected state transition.
-- If the state is uncertain, stop and request user intervention. Never chain actions based only on a successful dispatch return value.
+## Hard blockers before meaningful autonomous play
 
-## Implementation gates
+1. **Real observations:** publish only validated shop/board/augment observations with exact-frame provenance. Until then, the current HUD/image-only frame cannot support most useful actions.
+2. **Build identity and calibration:** determine the installed JCC CN game build from a trustworthy source and load only matching, device-verified shop/board calibration.
+3. **Runtime wiring:** create one lifecycle-owned agent runtime that binds the existing capture source, network monitor, cloud provider and action executor. Start it only after the user explicitly enables recognition and automation.
+4. **Concrete executor:** map each action type to a narrowly validated gesture; reject unsupported actions. Check game foreground and automation/network state immediately before dispatch.
+5. **Post-action verification:** obtain a genuinely post-gesture fresh frame and verify the expected state transition. Never retry an action whose result is unknown; re-observe first.
+6. **Mainland connectivity:** do not hardcode an overseas provider endpoint or assume it works without VPN. The gateway deployment and reachability path for the user's usual mainland/no-VPN network remain unresolved.
+7. **Real-device acceptance:** verify the complete chain on the actual Android device and JCC CN S19 client before enabling automatic play.
 
-1. Confirm the exact installed JCC CN package name and whether the user accepts enabling Android Accessibility Service.
-2. Implement a gesture executor with explicit allowlist, normalized coordinates, action timeout, cancellation/pause, foreground-app guard and one-action-at-a-time queue.
-3. Add instrumentation/unit tests for coordinate transforms, gesture validation, cancellation and state-transition verification.
-4. Verify Android API 35/Android 16 capture + accessibility coexistence on device before enabling any game action.
-5. Keep automatic play disabled by default; first test with a harmless non-game target or no-op preview. Enable in-game automation only after explicit user opt-in and compatibility/rules review.
-6. Integrate JCC CN S19 vision and strategy only after their inputs pass provenance and confidence checks.
+## Safe implementation order
 
-## Known limitations
+1. Finish the user-facing automation master switch and stop semantics; make pause/service destruction cancel pending work and clear stale frames.
+2. Add a single runtime owner with deterministic start/stop/close behavior and a strict one-cycle-at-a-time mutex.
+3. Implement a concrete executor only for actions whose preconditions and result verifiers are already complete. Keep move, sell, equip and augment actions disabled until their visual evidence and verifiers are implemented.
+4. Promote shop/board evidence only after real device calibration and multi-frame validation. Synthetic fixtures are for tests, never production trust.
+5. Add integration tests for service lifecycle, network loss before/during a cycle, stale frames, cancellation, wrong foreground package, action timeout and inconclusive verification.
+6. Run real-device acceptance on harmless/low-risk interactions before expanding the action allowlist.
 
-- A successful `dispatchGesture` means Android accepted the gesture request; it does not prove the game accepted the intended purchase, drag, augment or equip action.
-- Accessibility permission is a sensitive user-granted capability. The app must explain the scope and provide an immediate stop control.
-- Full hands-free ranked play is not yet demonstrated. No APK should be described as an auto-player until end-to-end in-game tests establish that claim.
+## Mature code reuse notes
+
+- `steve1316/android-cv-automation-library` is GPL-3.0. Its accessibility gesture and lifecycle patterns can inform the implementation, but do not add its capture service because ChessCoach already owns MediaProjection.
+- `TeamFightTacticsBots/Alune` is AGPL-3.0 and targets TFT Set 17 / ADB automation, not JCC CN S19 Android. Reuse only general state-machine ideas; do not import game assets or strategy.
+- `zhansan379/jcc_s18` is MIT and provides useful PC/S18 OCR and green-health-bar CV patterns. Its fixed PC geometry and old game data are not mobile S19 truth. Attribution is retained for code that has been ported.
+- Never copy game art or creator video into the APK merely because it is publicly visible. See `PUBLIC_GAMEPLAY_DATASET.md` and `VISUAL_TEMPLATE_PIPELINE.md`.
+
+## Acceptance statement
+
+Current state: capture, OCR diagnostics, conservative perception adapters, cloud request contracts, a single-step coordinator and an Accessibility gesture bridge exist as separate pieces. **The production runtime is not integrated; actionable shop/board observations are not yet available; automatic gameplay is not demonstrated.**
