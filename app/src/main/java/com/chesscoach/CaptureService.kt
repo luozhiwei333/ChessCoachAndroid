@@ -280,7 +280,7 @@ class CaptureService : Service() {
                     } else {
                         val now = SystemClock.elapsedRealtime()
                         val elapsed = now - lastOcrTime
-                        val changed = frameChangeMonitor.shouldAnalyze(image)
+                        // Do not advance the hash baseline while OCR is busy; retain changes for the next available frame.\n                        val changed = if (ocrBusy.get()) false else frameChangeMonitor.shouldAnalyze(image)
                         val shouldRunOcr = lastOcrTime == 0L || (changed && elapsed >= 1200L) || elapsed >= 5000L
                         if (shouldRunOcr && ocrBusy.compareAndSet(false, true)) {
                             lastOcrTime = now
