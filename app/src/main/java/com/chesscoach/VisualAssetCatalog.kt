@@ -165,17 +165,29 @@ object VisualAssetCatalogLoader {
         entry: VisualAssetEntry
     ): Triple<Int, Int, IntArray>? {
         return try {
-        val bytes = assets.open(entry.assetPath).use { it.readBytes() }
-        if (sha256(bytes) != entry.sha256) return null
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-        val safe = if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap
-            else bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return null
-        val pixels = IntArray(safe.width * safe.height)
-        safe.getPixels(pixels, 0, safe.width, 0, 0, safe.width, safe.height)
-        val result = Triple(safe.width, safe.height, pixels)
-        if (safe !== bitmap) safe.recycle()
-        bitmap.recycle()
-        result
+            val bytes = assets.open(entry.assetPath).use { it.readBytes() }
+            if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024 ||
+                sha256(bytes) != entry.sha256
+            ) return null
+
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            if (bounds.outWidth !in 1..2048 || bounds.outHeight !in 1..2048) return null
+
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+            val safe = if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap
+                else bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: run {
+                    bitmap.recycle()
+                    return null
+                }
+            try {
+                val pixels = IntArray(safe.width * safe.height)
+                safe.getPixels(pixels, 0, safe.width, 0, 0, safe.width, safe.height)
+                Triple(safe.width, safe.height, pixels)
+            } finally {
+                if (safe !== bitmap) safe.recycle()
+                bitmap.recycle()
+            }
         } catch (_: Exception) {
             null
         }
