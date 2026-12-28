@@ -47,7 +47,7 @@ object HudObservationParser {
         val experience = parseLabelledInt(clean, listOf("经验"), 0..100, nowMs)
         val text = clean.joinToString("\n") { it.text }
         val likelyGame = stage.isReliable(MIN_CONFIDENCE) &&
-            gameMarkers.any { text.contains(it, ignoreCase = true) }
+            (gameMarkers.any { text.contains(it, ignoreCase = true) } || clean.size >= 5)
 
         return HudObservation(
             stage, gold, health, level, experience, likelyGame, clean.size
