@@ -26,6 +26,29 @@ class AugmentChoiceParserTest {
         assertFalse(result.complete); assertTrue(result.reason!!.contains("多个符文名称"))
     }
 
+    @Test fun matchesCardTitleSplitAcrossMultipleOcrLines() {
+        val lines = listOf(
+            OcrLine("经济", 100, 100, 170, 125, .98f),
+            OcrLine("类强化", 100, 128, 220, 154, .97f),
+            OcrLine("战力类强化", 510, 100, 680, 130, .96f),
+            OcrLine("装备类强化", 950, 100, 1110, 130, .97f)
+        )
+        val result = AugmentChoiceParser.parse(lines, 1280, aliases)
+        assertTrue(result.complete)
+        assertEquals("econ_1", result.choices[0].augmentId)
+    }
+
+    @Test fun refusesTwoDifferentCatalogNamesAcrossLinesInOneCard() {
+        val lines = listOf(
+            OcrLine("经济类", 100, 100, 220, 125, .98f),
+            OcrLine("强化 战力类强化", 100, 128, 280, 154, .97f),
+            OcrLine("装备类强化", 950, 100, 1110, 130, .97f)
+        )
+        val result = AugmentChoiceParser.parse(lines, 1280, aliases)
+        assertFalse(result.complete)
+        assertTrue(result.reason!!.contains("多个符文名称"))
+    }
+
     @Test fun doesNotInventChoicesWhenSeasonCatalogIsMissing() {
         val result = AugmentChoiceParser.parse(listOf(OcrLine("经济类强化",100,100,260,130,.99f)),1280,emptyMap())
         assertFalse(result.complete); assertTrue(result.choices.isEmpty())
