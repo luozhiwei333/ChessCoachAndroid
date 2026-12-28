@@ -1,0 +1,105 @@
+package com.chesscoach.automation.agent
+
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+data class CapturedAgentFrame(
+    val observation: GameObservation,
+    val image: CloudFramePayload
+) {
+    init {
+        require(observation.frame.frameId == image.frameId)
+        require(observation.frame.width == image.width && observation.frame.height == image.height)
+    }
+}
+
+fun interface AgentObservationSource {
+    suspend fun capture(): CapturedAgentFrame?
+}
+
+fun interface AgentActionExecutor {
+    suspend fun execute(action: PlannedGameAction, frame: FrameDescriptor): ActionExecutionReport
+}
+
+data class AgentCycleResult(
+    val action: PlannedGameAction?,
+    val strategicSummary: String,
+    val verification: ActionVerification?,
+    val stoppedReason: String?
+)
+
+/**
+ * Executes exactly one cloud-planned action per call. It never runs a background
+ * loop: callers must explicitly request the next cycle after inspecting the result.
+ * Concrete Android capture and AccessibilityService adapters are intentionally
+ * injected, keeping this coordinator testable and fail-closed.
+ */
+class SingleStepAgentCoordinator(
+    private val cloud: CloudDecisionProvider,
+    private val observations: AgentObservationSource,
+    private val executor: AgentActionExecutor,
+    private val isAutomationEnabled: () -> Boolean,
+    private val currentTimeMs: () -> Long,
+    private val gamePatch: String
+) {
+    private val cycleMutex = Mutex()
+
+    suspend fun runOneStep(
+        requestId: String,
+        recentMemory: List<MatchMemoryEntry>,
+        allowedActions: Set<GameActionType>
+    ): AgentCycleResult = cycleMutex.withLock {
+        if (!isAutomationEnabled()) return@withLock stopped("automation_disabled")
+        if (allowedActions.isEmpty()) return@withLock stopped("no_allowed_actions")
+        val captured = observations.capture() ?: return@withLock stopped("initial_capture_unavailable")
+        val before = captured.observation
+        if (before.screenState != GameScreenState.IN_GAME) return@withLock stopped("not_in_game")
+        val request = try {
+            CloudDecisionRequest(
+                requestId = requestId,
+                gamePatch = gamePatch,
+                frame = before.frame,
+                frameImage = captured.image,
+                screenState = before.screenState,
+                recentMemory = recentMemory.takeLast(30),
+                observation = before,
+                allowedActions = allowedActions
+            )
+        } catch (e: IllegalArgumentException) {
+            return@withLock stopped("request_rejected:${e.message ?: "invalid_request"}")
+        }
+        val decision = try { cloud.decide(request) } catch (e: Exception) {
+            return@withLock stopped("cloud_decision_failed:${e.message ?: "unknown"}")
+        }
+        if (decision.requestId != requestId) return@withLock stopped("cloud_request_id_mismatch")
+        if (decision.requiresFreshObservation) return@withLock stopped("cloud_requires_fresh_observation")
+        if (decision.action.type !in allowedActions) return@withLock stopped("action_not_allowed")
+        if (!isAutomationEnabled()) return@withLock stopped("automation_disabled_before_execution")
+        when (val gate = ActionPreconditionGate.validate(before, decision.action, currentTimeMs())) {
+            is ActionGateResult.Rejected -> return@withLock stopped("precondition:${gate.reason}")
+            ActionGateResult.Allowed -> Unit
+        }
+        if (decision.action.type == GameActionType.NO_OP) {
+            return@withLock AgentCycleResult(decision.action, decision.strategicSummary, ActionVerification(VerificationStatus.CONFIRMED, "no_op"), null)
+        }
+        val report = try { executor.execute(decision.action, before.frame) } catch (e: Exception) {
+            return@withLock stopped("executor_failed:${e.message ?: "unknown"}", decision.action, decision.strategicSummary)
+        }
+        if (report.actionId != decision.action.actionId || report.beforeFrameId != before.frame.frameId) {
+            return@withLock AgentCycleResult(decision.action, decision.strategicSummary, ActionVerification(VerificationStatus.INCONCLUSIVE, "execution_report_mismatch"), "execution_report_mismatch")
+        }
+        if (report.status == ActionExecutionStatus.REJECTED || report.status == ActionExecutionStatus.FAILED) {
+            return@withLock AgentCycleResult(decision.action, decision.strategicSummary, ActionVerification(VerificationStatus.NOT_CONFIRMED, "executor_did_not_complete"), "executor_did_not_complete")
+        }
+        val after = observations.capture()
+        val verification = ActionResultVerifier.verify(decision.action, report, before, after?.observation)
+        val stopReason = if (verification.status == VerificationStatus.CONFIRMED) null else "action_not_confirmed:${verification.reason}"
+        AgentCycleResult(decision.action, decision.strategicSummary, verification, stopReason)
+    }
+
+    private fun stopped(
+        reason: String,
+        action: PlannedGameAction? = null,
+        summary: String = "未执行操作"
+    ) = AgentCycleResult(action, summary, null, reason)
+}
