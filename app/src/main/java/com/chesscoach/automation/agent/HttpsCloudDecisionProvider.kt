@@ -34,6 +34,7 @@ class HttpsCloudDecisionProvider(
         val url = URL(baseUrl.trimEnd('/') + "/v1/agent/decide")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
+            instanceFollowRedirects = false
             connectTimeout = connectTimeoutMs
             readTimeout = readTimeoutMs
             doOutput = true
