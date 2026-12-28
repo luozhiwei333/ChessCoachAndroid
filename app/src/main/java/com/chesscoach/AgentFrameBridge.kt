@@ -103,7 +103,10 @@ class FrameShopEvidence private constructor(
         ): FrameShopEvidence? {
             if (frameId.isBlank() || !calibration.verifiedOnDevice ||
                 calibration.calibrationId.isBlank() || calibration.gameBuild.isBlank() ||
-                !validation.accepted || validation.slots.size != 5 ||
+                !validation.accepted ||
+                validation.calibrationId != calibration.calibrationId ||
+                validation.gameBuild != calibration.gameBuild ||
+                validation.slots.size != 5 ||
                 validation.slots.map { it.slotIndex }.sorted() != (0..4).toList()
             ) return null
             return FrameShopEvidence(
