@@ -28,14 +28,14 @@ jobs:
 
       - name: Probe current JCC CN S19 augment catalogue endpoint
         continue-on-error: true
-        run: timeout 90s python3 tools/fetch_s19_jcc_augment_icons.py --limit 12 --out /tmp/jcc_s19_augment_probe/augments || echo 'DataJ endpoint or image CDN probe timed out; partial manifest, if any, is uploaded. Build continues.'
+        run: timeout 90s python3 tools/fetch_s19_jcc_augment_icons.py --limit 12 --no-retain --out /tmp/jcc_s19_augment_probe/augments || echo 'DataJ endpoint or image CDN probe timed out; partial manifest, if any, is uploaded. Build continues.'
 
       - name: Upload S19 augment icon candidate sample (non-redistributable)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: S19-augment-icon-candidates
-          path: /tmp/jcc_s19_augment_probe
+          path: /tmp/jcc_s19_augment_probe/candidate_manifest.json
           if-no-files-found: ignore
 
       - name: Run visual asset fetcher unit tests
