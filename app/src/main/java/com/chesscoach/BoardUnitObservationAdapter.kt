@@ -117,17 +117,14 @@ object BoardUnitObservationAdapter {
                 (geometry.left + geometry.right) / 2f,
                 (geometry.top + geometry.bottom) / 2f
             )
-            val nearest = anchors.map { anchor ->
-                val dx = abs(center.x - anchor.detectionCenter.x)
-                val dy = abs(center.y - anchor.detectionCenter.y)
-                Triple(anchor, dx, dy)
-            }.filter { (_, dx, dy) ->
-                dx <= calibration.detectionToleranceX && dy <= calibration.detectionToleranceY
-            }.minByOrNull { (_, dx, dy) ->
-                dx / calibration.detectionToleranceX + dy / calibration.detectionToleranceY
-            } ?: return@mapNotNull null
-
-            Match(recognition, nearest.first)
+            val matchingAnchors = anchors.filter { anchor ->
+                abs(center.x - anchor.detectionCenter.x) <= calibration.detectionToleranceX &&
+                    abs(center.y - anchor.detectionCenter.y) <= calibration.detectionToleranceY
+            }
+            // Overlapping tolerance windows are ambiguous; never resolve a cell by
+            // nearest-neighbor guessing when calibration anchors are too close.
+            if (matchingAnchors.size != 1) return@mapNotNull null
+            Match(recognition, matchingAnchors.single())
         }
 
         // Two visual candidates claiming one cell is ambiguous: omit that cell.
