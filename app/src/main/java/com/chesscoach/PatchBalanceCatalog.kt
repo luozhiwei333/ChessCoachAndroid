@@ -30,10 +30,17 @@ data class PatchBalanceCatalog(
  * not a full champion-stat database or a standalone strategy score.
  */
 object PatchBalanceCatalogLoader {
+    private const val ASSET_NAME = "s19_19_2d_balance_overrides_zh_cn.json"
     private const val EXPECTED_SCHEMA = 1
     private const val EXPECTED_SET = "19"
     private const val EXPECTED_PATCH = "19.2d"
     private const val EXPECTED_LOCALE = "zh_CN"
+
+    fun load(assets: android.content.res.AssetManager): PatchBalanceCatalog? = try {
+        assets.open(ASSET_NAME).bufferedReader(Charsets.UTF_8).use { parse(it.readText()) }
+    } catch (_: Exception) {
+        null
+    }
 
     internal fun parse(json: String): PatchBalanceCatalog? {
         return try {
