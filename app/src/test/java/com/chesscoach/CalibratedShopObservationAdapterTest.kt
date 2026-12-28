@@ -63,6 +63,13 @@ class CalibratedShopObservationAdapterTest {
         assertNull(evidence(verified = false))
     }
 
+    @Test fun validationCannotBeReusedWithDifferentCalibrationIdentity() {
+        val original = calibration()
+        val validation = original.validate(row(), 2000, 1000, "jcc-cn-build")
+        val substituted = original.copy(calibrationId = "different-calibration")
+        assertNull(FrameShopEvidence.fromValidation("frame-1", substituted, validation))
+    }
+
     @Test fun incompleteOrDuplicateSlotsAreRejected() {
         assertNull(evidence(slots = slots().take(4)))
         val duplicate = slots().toMutableList().also { it[4] = it[3].copy(slotIndex = 3) }
