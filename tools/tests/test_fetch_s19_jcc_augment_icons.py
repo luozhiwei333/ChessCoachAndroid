@@ -74,6 +74,17 @@ class FetchS19JccAugmentIconsTest(unittest.TestCase):
         entries = MODULE.entries_from_stats_page(html, identity_html="S19 19.2d")
         self.assertEqual("便携锻炉", entries[0]["name"])
 
+
+    def test_external_audit_can_supply_version_proof_explicitly(self):
+        rows = [{"hexId": "augment_c", "name": "便携锻炉",
+                 "icon": "https://img.dataj.cc/c.png"}]
+        flight = '"initialRows":' + json.dumps(rows, ensure_ascii=False)
+        html = "self.__next_f.push([1," + json.dumps(flight, ensure_ascii=False) + "])"
+        with self.assertRaises(ValueError):
+            MODULE.entries_from_stats_page(html)
+        entries = MODULE.entries_from_stats_page(html, allow_external_proof=True)
+        self.assertEqual("external_web_audit", entries[0]["patchProofMethod"])
+
     def test_rejects_stats_page_from_wrong_patch(self):
         with self.assertRaises(ValueError):
             MODULE.entries_from_stats_page("S19 19.1 no data payload")
