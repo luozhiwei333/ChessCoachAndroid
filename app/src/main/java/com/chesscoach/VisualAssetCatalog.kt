@@ -1,0 +1,132 @@
+package com.chesscoach
+
+import android.content.res.AssetManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.security.MessageDigest
+import org.json.JSONObject
+
+enum class VisualAssetKind { EQUIPMENT, AUGMENT }
+
+data class VisualAssetEntry(
+    val id: String,
+    val name: String,
+    val kind: VisualAssetKind,
+    val assetPath: String,
+    val sha256: String,
+    val sourceUrl: String,
+    val rightsNote: String
+)
+
+data class VisualAssetCatalog(
+    val identity: GameDataIdentity,
+    val entries: List<VisualAssetEntry>
+) {
+    fun entries(kind: VisualAssetKind): List<VisualAssetEntry> = entries.filter { it.kind == kind }
+}
+
+/**
+ * Strict loader for image templates sourced from the exact JCC CN patch.
+ * It validates provenance and SHA-256 before exposing any image bytes.
+ * A TFT or stale-patch asset must never enter either visual matcher.
+ */
+object VisualAssetCatalogLoader {
+    private const val ASSET_NAME = "s19_visual_assets_zh_cn.json"
+    private val HASH_REGEX = Regex("^[0-9a-f]{64}$")
+
+    fun load(assets: AssetManager): VisualAssetCatalog? = try {
+        val json = assets.open(ASSET_NAME).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        parse(json)
+    } catch (_: Exception) {
+        null
+    }
+
+    internal fun parse(json: String): VisualAssetCatalog? = try {
+        val root = JSONObject(json)
+        if (root.optInt("schemaVersion", -1) != 1) return null
+        val product = root.optString("productId")
+        val region = root.optString("region")
+        val setId = root.optString("setId")
+        val patch = root.optString("gamePatch")
+        val locale = root.optString("locale")
+        val source = root.optString("source")
+        if (product != GameDataIdentity.PRODUCT_JCC_CN ||
+            region != GameDataIdentity.REGION_CN ||
+            setId != "19" || patch != "19.2d" ||
+            locale != GameDataIdentity.LOCALE_ZH_CN || source.isBlank()) return null
+
+        val data = root.optJSONArray("assets") ?: return null
+        if (data.length() == 0) return null
+        val entries = (0 until data.length()).mapNotNull { i ->
+            val item = data.optJSONObject(i) ?: return@mapNotNull null
+            val id = item.optString("id")
+            val name = item.optString("name")
+            val kind = runCatching { VisualAssetKind.valueOf(item.optString("kind")) }.getOrNull()
+            val path = item.optString("assetPath")
+            val hash = item.optString("sha256")
+            val url = item.optString("sourceUrl")
+            val rights = item.optString("rightsNote")
+            if (id.isBlank() || name.isBlank() || kind == null ||
+                !path.startsWith("s19_visual/") || path.contains("..") ||
+                !HASH_REGEX.matches(hash) || url.isBlank() || rights.isBlank()
+            ) null else VisualAssetEntry(id, name, kind, path, hash, url, rights)
+        }
+        if (entries.size != data.length() ||
+            entries.map { it.id }.distinct().size != entries.size ||
+            entries.map { it.assetPath }.distinct().size != entries.size
+        ) return null
+        VisualAssetCatalog(
+            GameDataIdentity(product, region, setId, patch, locale, source),
+            entries
+        )
+    } catch (_: Exception) {
+        null
+    }
+
+    fun loadEquipmentTemplates(
+        assets: AssetManager,
+        catalog: VisualAssetCatalog
+    ): List<EquipmentIconMatcher.Template> {
+        return catalog.entries(VisualAssetKind.EQUIPMENT).mapNotNull { entry ->
+            val pixels = verifiedBitmapPixels(assets, entry) ?: return@mapNotNull null
+            EquipmentIconMatcher.createTemplate(
+                entry.id, entry.name,
+                EquipmentIconMatcher.ImageData(pixels.first, pixels.second, pixels.third)
+            )
+        }
+    }
+
+    fun loadAugmentTemplates(
+        assets: AssetManager,
+        catalog: VisualAssetCatalog
+    ): List<AugmentIconMatcher.Template> {
+        return catalog.entries(VisualAssetKind.AUGMENT).mapNotNull { entry ->
+            val pixels = verifiedBitmapPixels(assets, entry) ?: return@mapNotNull null
+            val mask = AugmentIconMatcher.referenceMask(
+                pixels.first, pixels.second, pixels.third,
+                AugmentIconMatcher.ReferenceKind.TRANSPARENT_ALPHA
+            ) ?: return@mapNotNull null
+            AugmentIconMatcher.Template(entry.id, entry.name, mask)
+        }
+    }
+
+    private fun verifiedBitmapPixels(
+        assets: AssetManager,
+        entry: VisualAssetEntry
+    ): Triple<Int, Int, IntArray>? = try {
+        val bytes = assets.open(entry.assetPath).use { it.readBytes() }
+        if (sha256(bytes) != entry.sha256) return null
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        val safe = if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap
+            else bitmap.copy(Bitmap.Config.ARGB_8888, false)
+        val pixels = IntArray(safe.width * safe.height)
+        safe.getPixels(pixels, 0, safe.width, 0, 0, safe.width, safe.height)
+        Triple(safe.width, safe.height, pixels)
+    } catch (_: Exception) {
+        null
+    }
+
+    internal fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+}
