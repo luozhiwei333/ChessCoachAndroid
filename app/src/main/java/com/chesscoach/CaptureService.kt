@@ -187,6 +187,10 @@ class CaptureService : Service() {
             }
             "com.chesscoach.TOGGLE_RECOGNITION" -> {
                 recognitionEnabled = intent.getBooleanExtra("enabled", false)
+                if (!recognitionEnabled) {
+                    shopRowStabilityTracker.reset()
+                    frameChangeMonitor.reset()
+                }
                 getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
                     .putBoolean("recognition_enabled", recognitionEnabled).apply()
                 log(if (recognitionEnabled) "用户手动开启对局识别" else "用户手动暂停对局识别")
@@ -1088,6 +1092,8 @@ class CaptureService : Service() {
     }
 
     private fun releaseCapture(stopProjection: Boolean) {
+        shopRowStabilityTracker.reset()
+        frameChangeMonitor.reset()
         try {
             virtualDisplay?.release()
         } catch (_: Exception) {
