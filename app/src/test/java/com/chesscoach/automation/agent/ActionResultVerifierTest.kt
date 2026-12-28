@@ -5,7 +5,7 @@ import org.junit.Test
 
 class ActionResultVerifierTest {
     private fun obs(frame: String, gold: Int, shopIds: List<String?> = listOf("a", "b", "c", "d", "e")) = GameObservation(
-        FrameDescriptor(1280, 576, 0, 1000L, frame), GameScreenState.IN_GAME, null,
+        FrameDescriptor(1280, 576, 0, if (frame == "f1") 1000L else 2000L, frame), GameScreenState.IN_GAME, null,
         RecognizedValue(gold, 0.99f, "test", frame), null, null, null,
         shopIds.mapIndexed { index, id -> ShopSlotObservation(index, id?.let { RecognizedValue(it, 0.99f, "test", frame) }, RecognizedValue(1, 0.99f, "test", frame)) },
         emptyList(), emptyList()
@@ -49,6 +49,36 @@ class ActionResultVerifierTest {
         assertEquals(
             VerificationStatus.INCONCLUSIVE,
             ActionResultVerifier.verify(action, report, lowConfidenceCost, after).status
+        )
+    }
+
+    @Test fun mismatchedBeforeFrameProvenanceCannotConfirmPurchase() {
+        val before = obs("f1", 10)
+        val after = obs("f2", 9)
+        val action = PlannedGameAction("buy-1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "buy", basedOnFrameId = "other-frame")
+        val report = ActionExecutionReport("buy-1", ActionExecutionStatus.EXECUTED, "f1", "f2", "gesture accepted")
+        assertEquals(
+            VerificationStatus.INCONCLUSIVE,
+            ActionResultVerifier.verify(action, report, before, after).status
+        )
+        val mismatchedReport = report.copy(beforeFrameId = "other-frame")
+        val validAction = action.copy(basedOnFrameId = "f1")
+        assertEquals(
+            VerificationStatus.INCONCLUSIVE,
+            ActionResultVerifier.verify(validAction, mismatchedReport, before, after).status
+        )
+    }
+
+    @Test fun postActionFrameMustBeChronologicallyNewer() {
+        val before = obs("f1", 10)
+        val after = obs("f2", 9).copy(
+            frame = FrameDescriptor(1280, 576, 0, 1000L, "f2")
+        )
+        val action = PlannedGameAction("buy-1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "buy", basedOnFrameId = "f1")
+        val report = ActionExecutionReport("buy-1", ActionExecutionStatus.EXECUTED, "f1", "f2", "gesture accepted")
+        assertEquals(
+            VerificationStatus.INCONCLUSIVE,
+            ActionResultVerifier.verify(action, report, before, after).status
         )
     }
 
