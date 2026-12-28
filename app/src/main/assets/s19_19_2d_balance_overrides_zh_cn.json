@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "setId": "19",
+  "gamePatch": "19.2d",
+  "locale": "zh_CN",
+  "productId": "jcc_cn",
+  "region": "CN",
+  "source": "金铲铲之战官方账号19.2d更新公告（2026-12-23发布，2026-12-24生效）；仅记录公告明确列出的数值变化",
+  "sourceUrl": "https://weibo.com/ttarticle/p/show?id=2309405379363272523837",
+  "changes": [
+    {"category":"champion","target":"安妮","attribute":"护盾值","before":"325/375/525","after":"300/350/475","unit":"法术加成"},
+    {"category":"champion","target":"贾克斯","attribute":"伤害","before":"200/300/480","after":"190/285/450","unit":"法术加成"},
+    {"category":"champion","target":"俄洛伊","attribute":"治疗","before":"300/350/550","after":"285/335/520","unit":"数值"},
+    {"category":"champion","target":"萨勒芬妮","attribute":"伤害","before":"520/780/1150","after":"470/675/1035","unit":"法术加成"},
+    {"category":"champion","target":"萨勒芬妮","attribute":"额外音符伤害","before":"20/30/45","after":"18/27/40","unit":"法术加成"},
+    {"category":"champion","target":"艾希","attribute":"每支箭矢的伤害","before":"35/53/80","after":"33/50/76","unit":"法术加成"},
+    {"category":"champion","target":"莫德凯撒","attribute":"猛击目标伤害","before":"315/500","after":"300/475","unit":"法术加成"},
+    {"category":"champion","target":"莫德凯撒","attribute":"猛击圆形伤害","before":"70/105","after":"67/100","unit":"法术加成"},
+    {"category":"champion","target":"伊泽瑞尔","attribute":"伤害物理加成","before":"200/300/460","after":"220/330/505","unit":"物理加成"},
+    {"category":"champion","target":"伊泽瑞尔","attribute":"伤害法术加成","before":"30/45/70","after":"33/50/77","unit":"法术加成"},
+    {"category":"champion","target":"辛德拉","attribute":"伤害","before":"350/525/850","after":"365/550/890","unit":"法术加成"},
+    {"category":"champion","target":"辛德拉","attribute":"次要伤害","before":"110/165/265","after":"115/170/275","unit":"法术加成"},
+    {"category":"champion","target":"烬","attribute":"小提琴伤害","before":"25/38","after":"27/40","unit":"数值"},
+    {"category":"champion","target":"烬","attribute":"伤害物理加成","before":"80/120","after":"90/132","unit":"物理加成"},
+    {"category":"trait","target":"护卫","attribute":"6护卫护甲和魔抗","before":"105","after":"100","unit":"数值"},
+    {"category":"trait","target":"合成器浪潮（盖伦）","attribute":"护盾和治疗额外加成","before":"40%","after":"35%","unit":"百分比"},
+    {"category":"item","target":"投机者之刃","attribute":"掉落金币概率","before":"6%","after":"5%","unit":"概率"}
+  ]
+}
