@@ -2,6 +2,8 @@ import importlib.util
 import json
 import os
 import unittest
+from unittest import mock
+import urllib.error
 
 SCRIPT = os.path.join(os.path.dirname(os.path.dirname(__file__)), "fetch_s19_jcc_augment_icons.py")
 SPEC = importlib.util.spec_from_file_location("fetch_s19_jcc_augment_icons", SCRIPT)
@@ -77,6 +79,30 @@ class FetchS19JccAugmentIconsTest(unittest.TestCase):
         self.assertEqual(".png", MODULE.image_extension(b"\x89PNG\r\n\x1a\nrest", ""))
         self.assertEqual(".jpg", MODULE.image_extension(b"\xff\xd8\xffrest", ""))
         self.assertEqual(".webp", MODULE.image_extension(b"RIFF0000WEBPrest", ""))
+
+    def test_get_bytes_retries_transient_network_errors(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b"image-bytes"
+        response.__enter__.return_value.headers.get.return_value = "image/png"
+        with mock.patch.object(MODULE.urllib.request, "urlopen",
+                               side_effect=[urllib.error.URLError("TLS timeout"),
+                                            TimeoutError("read timeout"), response]) as fetch, \
+             mock.patch.object(MODULE.time, "sleep") as sleep:
+            body, content_type = MODULE.get_bytes("https://cdn.example/icon.png")
+        self.assertEqual(b"image-bytes", body)
+        self.assertEqual("image/png", content_type)
+        self.assertEqual(3, fetch.call_count)
+        self.assertEqual(2, sleep.call_count)
+
+    def test_get_bytes_does_not_retry_missing_assets(self):
+        missing = urllib.error.HTTPError("https://cdn.example/missing.png", 404,
+                                         "Not Found", {}, None)
+        with mock.patch.object(MODULE.urllib.request, "urlopen", side_effect=missing) as fetch, \
+             mock.patch.object(MODULE.time, "sleep") as sleep:
+            with self.assertRaises(urllib.error.HTTPError):
+                MODULE.get_bytes("https://cdn.example/missing.png")
+        self.assertEqual(1, fetch.call_count)
+        sleep.assert_not_called()
 
 
     def test_parses_version_pinned_next_flight_stats_page_fallback(self):
