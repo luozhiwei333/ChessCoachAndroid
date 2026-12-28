@@ -82,6 +82,7 @@ class CaptureService : Service() {
     @Volatile private var paddleOcrEngine: PaddleOcrEngine? = null
     private val frameChangeMonitor = FrameChangeMonitor()
     private val shopRowStabilityTracker = ShopRowStabilityTracker()
+    private val boardUnitTemporalTracker = BoardUnitTemporalTracker()
     // Per-match temporal context; bounded and reset with this capture-service session.
     private val matchMemory = GameSessionMemory()
     private val augmentCatalog by lazy { AugmentCatalogLoader.load(assets) }
@@ -189,6 +190,7 @@ class CaptureService : Service() {
                 recognitionEnabled = intent.getBooleanExtra("enabled", false)
                 if (!recognitionEnabled) {
                     shopRowStabilityTracker.reset()
+                    boardUnitTemporalTracker.reset()
                     frameChangeMonitor.reset()
                 }
                 getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
@@ -396,10 +398,14 @@ class CaptureService : Service() {
                         pixels, 0, sourceBitmap.width, 0, 0,
                         sourceBitmap.width, sourceBitmap.height
                     )
-                    val candidates = BoardUnitVision.detect(
+                    val rawCandidates = BoardUnitVision.detect(
                         sourceBitmap.width, sourceBitmap.height, pixels
                     )
-                    // Connect geometry to portrait/item matching. The current
+                    val stableCandidates = boardUnitTemporalTracker.observe(
+                        rawCandidates, SystemClock.elapsedRealtime()
+                    )
+                    val candidates = stableCandidates.map { it.candidate }
+                    // Connect only temporally stable geometry to portrait/item matching. The current
                     // build deliberately supplies no unverified CN image templates.
                     val analyzed = BoardVisionAnalyzer.analyze(
                         sourceBitmap.width, sourceBitmap.height, pixels, candidates,
@@ -415,7 +421,7 @@ class CaptureService : Service() {
                             "portrait=${unit.champion.reason ?: "unknown"}," +
                             "items=${unit.equipment.size},conf=${"%.2f".format(candidate.confidence)}"
                     }
-                    log("BOARD_CV_META size=${sourceBitmap.width}x${sourceBitmap.height} candidates=${candidates.size} analyzed=${analyzed.size} ${preview}")
+                    log("BOARD_CV_META size=${sourceBitmap.width}x${sourceBitmap.height} raw=${rawCandidates.size} stable=${candidates.size} analyzed=${analyzed.size} ${preview}")
                 } catch (visionError: Exception) {
                     log("BOARD_CV_ERROR ${visionError.message}")
                 }
@@ -1120,6 +1126,7 @@ class CaptureService : Service() {
 
     private fun releaseCapture(stopProjection: Boolean) {
         shopRowStabilityTracker.reset()
+        boardUnitTemporalTracker.reset()
         frameChangeMonitor.reset()
         try {
             virtualDisplay?.release()
