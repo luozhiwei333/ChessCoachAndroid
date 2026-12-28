@@ -863,7 +863,7 @@ class CaptureService : Service() {
                     if (panel.isAttachedToWindow) windowManager?.removeView(panel)
                     val badge = compactBadge ?: TextView(this).apply {
                         text = "棋"
-                        textSize = 20f
+                        setTextSize(20f)
                         gravity = Gravity.CENTER
                         setTextColor(android.graphics.Color.WHITE)
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
