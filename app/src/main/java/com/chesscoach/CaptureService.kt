@@ -357,8 +357,7 @@ class CaptureService : Service() {
                         val oldReader = imageReader
                         val newReader = createCaptureReader(size.first, size.second)
                         virtualDisplay?.resize(size.first, size.second, density)
-                        virtualDisplay?.setSurface(newReader.surface)
-                        imageReader = newReader
+                        virtualDisplay?.setSurface(newReader.surface)                        imageReader = newReader
                         captureWidth = size.first
                         captureHeight = size.second
                         oldReader?.setOnImageAvailableListener(null, null)
@@ -718,7 +717,6 @@ class CaptureService : Service() {
         val isGameScreen: Boolean = false,
         val hudObservation: HudObservation? = null
     )
-
     // 排除助手自身文字；阶段只从屏幕顶部中央HUD窄区域读取，
     // 避免强化符文说明、聊天内容和悬浮窗中的旧阶段污染结果。
     // All HUD numbers now come from explicitly labelled OCR lines.
@@ -1077,8 +1075,7 @@ class CaptureService : Service() {
                                         p.y = (touch[3] + dy).toInt().coerceAtLeast(0)
                                         try { windowManager?.updateViewLayout(view, p) } catch (_: Exception) {}
                                     }
-                                    true
-                                }
+                                    true                                }
                                 MotionEvent.ACTION_UP -> {
                                     prefs.edit().putInt("overlay_x", p.x).putInt("overlay_y", p.y).apply()
                                     if (view.tag != true) {
@@ -1110,8 +1107,22 @@ class CaptureService : Service() {
                 }
             } catch (e: Exception) {
                 log("悬浮窗更新失败：\${e.message}")
+                // Never drop references to attached windows: doing so leaves an orphan
+                // overlay that cannot be closed by later UI actions.
+                try {
+                    overlay?.let { if (it.isAttachedToWindow) windowManager?.removeView(it) }
+                } catch (removeError: Exception) {
+                    log("异常清理主悬浮窗失败：\${removeError.message}")
+                }
+                try {
+                    compactBadge?.let { if (it.isAttachedToWindow) windowManager?.removeView(it) }
+                } catch (removeError: Exception) {
+                    log("异常清理圆形悬浮球失败：\${removeError.message}")
+                }
                 overlay = null
                 overlayText = null
+                compactBadge = null
+                overlayParams = null
             }
         }
     }
@@ -1204,13 +1215,20 @@ class CaptureService : Service() {
         }
 
         mainHandler.post {
-            overlay?.let {
-                try {
-                    windowManager?.removeView(it)
-                } catch (_: Exception) {
-                }
+            try {
+                overlay?.let { if (it.isAttachedToWindow) windowManager?.removeView(it) }
+            } catch (e: Exception) {
+                log("服务销毁时移除主悬浮窗失败：\${e.message}")
+            }
+            try {
+                compactBadge?.let { if (it.isAttachedToWindow) windowManager?.removeView(it) }
+            } catch (e: Exception) {
+                log("服务销毁时移除圆形悬浮球失败：\${e.message}")
             }
             overlay = null
+            overlayText = null
+            compactBadge = null
+            overlayParams = null
         }
 
         captureThread?.quitSafely()
