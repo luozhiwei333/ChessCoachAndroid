@@ -88,17 +88,29 @@ class CaptureServiceAgentObservationSource : AgentObservationSource {
  * when it belongs to the exact captured frame and carries an explicit device
  * calibration identity. This does not create or imply a real device calibration.
  */
-data class FrameShopEvidence(
+class FrameShopEvidence private constructor(
     val frameId: String,
     val calibrationId: String,
     val gameBuild: String,
     val verifiedOnDevice: Boolean,
     val slots: List<com.chesscoach.ShopSlotObservation>
 ) {
-    init {
-        require(frameId.isNotBlank())
-        require(calibrationId.isNotBlank())
-        require(gameBuild.isNotBlank())
+    companion object {
+        fun fromValidation(
+            frameId: String,
+            calibration: ShopRegionCalibration,
+            validation: ShopRegionCalibration.Validation
+        ): FrameShopEvidence? {
+            if (frameId.isBlank() || !calibration.verifiedOnDevice ||
+                calibration.calibrationId.isBlank() || calibration.gameBuild.isBlank() ||
+                !validation.accepted || validation.slots.size != 5 ||
+                validation.slots.map { it.slotIndex }.sorted() != (0..4).toList()
+            ) return null
+            return FrameShopEvidence(
+                frameId, calibration.calibrationId, calibration.gameBuild,
+                true, validation.slots.toList()
+            )
+        }
     }
 }
 
