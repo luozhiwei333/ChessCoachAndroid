@@ -24,7 +24,9 @@ data class ShopRegionCalibration(
     data class Validation(
         val accepted: Boolean,
         val reason: String,
-        val slots: List<ShopSlotObservation> = emptyList()
+        val slots: List<ShopSlotObservation> = emptyList(),
+        val calibrationId: String? = null,
+        val gameBuild: String? = null
     )
 
     fun validate(
@@ -81,6 +83,6 @@ data class ShopRegionCalibration(
             }
             slots += ShopSlotObservation(index, candidate.championId, candidate.cost, candidate.confidence)
         }
-        return Validation(true, "五个候选均落入已验证的商店槽位", slots)
+        return Validation(true, "五个候选均落入已验证的商店槽位", slots, calibrationId, gameBuild)
     }
 }
