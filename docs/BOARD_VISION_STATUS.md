@@ -67,3 +67,13 @@
 - Calibrate board/bench separation and star markers for the 2.22:1 mobile layout.
 - Track unit identities through stable temporal observations and confirmed purchase events where image templates are unavailable.
 - Validate the complete analyzer against combat effects, occlusion, multiple star levels, equipment overlap and changing game themes before sending unit observations to the strategy engine.
+
+
+## 2026-12-29 calibrated board-to-agent bridge
+
+- Added `BoardLayoutCalibration`: explicit health-bar detection anchors mapped to board drop targets or bench indices, pinned to a game build and captured-frame aspect ratio. No default coordinates are bundled.
+- Added `BoardUnitObservationAdapter`: it emits an agent unit only when the portrait template matcher reports a reliable, high-scoring identity, geometry is valid, and exactly one candidate maps to a calibrated anchor. Duplicate candidates claiming the same cell are discarded.
+- Star level remains null because the wide mobile layout still lacks a verified star-marker calibration. Item rectangles remain diagnostic-only.
+- Added `FrameBoardEvidence` and `CalibratedBoardObservationAdapter` to carry only exact-frame, exact-build, device-verified board results into `GameObservation.board`. Frame mismatch, build mismatch, absent calibration, and unverified calibration produce an empty board.
+- Added unit tests for board/bench mapping, wrong build/aspect rejection, unreliable portrait rejection, duplicate-cell ambiguity, and exact-frame provenance.
+- **Not yet live-enabled:** CaptureService still has no verified JCC CN S19 device calibration or packaged portrait templates, so it does not create `FrameBoardEvidence` and continues to publish HUD/image-only agent frames. Synthetic test calibration is test-only and is not a real device profile.
