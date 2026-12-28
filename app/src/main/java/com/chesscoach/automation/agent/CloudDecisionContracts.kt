@@ -14,6 +14,22 @@ data class MatchMemoryEntry(
     val lastConfirmedActions: List<String>
 )
 
+data class CloudFramePayload(
+    val frameId: String,
+    val mimeType: String,
+    val base64Data: String,
+    val width: Int,
+    val height: Int
+) {
+    init {
+        require(frameId.isNotBlank())
+        require(mimeType == "image/jpeg" || mimeType == "image/png")
+        require(base64Data.isNotBlank())
+        require(base64Data.length <= 12_000_000) { "frame_payload_too_large" }
+        require(width > 0 && height > 0)
+    }
+}
+
 data class CloudDecisionRequest(
     val requestId: String,
     val productId: String = "jcc_cn",
@@ -22,6 +38,7 @@ data class CloudDecisionRequest(
     val gamePatch: String,
     val locale: String = "zh_CN",
     val frame: FrameDescriptor,
+    val frameImage: CloudFramePayload,
     val screenState: GameScreenState,
     val recentMemory: List<MatchMemoryEntry>,
     val observation: GameObservation,
@@ -33,6 +50,8 @@ data class CloudDecisionRequest(
         require(gamePatch.isNotBlank())
         require(recentMemory.size <= 30)
         require(frame.frameId == observation.frame.frameId)
+        require(frameImage.frameId == frame.frameId)
+        require(frameImage.width == frame.width && frameImage.height == frame.height)
     }
 }
 
