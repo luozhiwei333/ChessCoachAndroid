@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import mimetypes
 import os
 import re
 import ssl
@@ -55,8 +54,7 @@ def image_extension(blob: bytes, content_type: str) -> str | None:
         return ".jpg"
     if len(blob) >= 12 and blob[:4] == b"RIFF" and blob[8:12] == b"WEBP":
         return ".webp"
-    guessed = mimetypes.guess_extension(content_type.split(";", 1)[0].strip())
-    return guessed if guessed in (".png", ".jpg", ".webp") else None
+    return None
 
 
 def parse_catalog(payload: bytes) -> list[dict]:
