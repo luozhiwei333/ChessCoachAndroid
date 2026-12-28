@@ -72,12 +72,13 @@ Third-party notices
    Copyright (c) 2026 zhansan379
    License: MIT
    The green-health-bar segmentation, dark-frame validation, player-health-bar
-   rejection, and star-marker color classification approach in
-   BoardUnitVision.kt are adapted and rewritten in Kotlin for Android
-   MediaProjection ARGB frames. The adaptation scales thresholds by frame
-   height and reports UNKNOWN rather than assuming board/bench on uncalibrated
-   wide mobile layouts. Champion-name recognition and equipment-template
-   matching are not included in this first port.
+   rejection, calibrated star-marker color classification, and dark-framed
+   equipment-square localization approach in BoardUnitVision.kt are adapted
+   and rewritten in Kotlin for Android MediaProjection ARGB frames. The
+   adaptation scales thresholds by frame height and reports UNKNOWN rather than
+   assuming board/bench or star level on uncalibrated wide mobile layouts.
+   Equipment boxes are candidates only; equipment-template matching and
+   champion-name recognition are not included.
    Modified files:
    - app/src/main/java/com/chesscoach/BoardUnitVision.kt
    - app/src/main/java/com/chesscoach/EconomyPlanner.kt
