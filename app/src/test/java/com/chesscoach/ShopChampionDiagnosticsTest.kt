@@ -28,6 +28,15 @@ class ShopChampionDiagnosticsTest {
         assertEquals(0.84f, result.single().normalizedCenterY, 0.001f)
     }
 
+    @Test fun recordsNormalizedOcrBoxDimensions() {
+        val result = ShopChampionDiagnostics.findCandidates(
+            listOf(OcrLine("弈子0", 100, 50, 180, 90, 0.95f)),
+            400, 200, catalog()
+        ).single()
+        assertEquals(0.20f, result.normalizedBoxWidth, 0.001f)
+        assertEquals(0.20f, result.normalizedBoxHeight, 0.001f)
+    }
+
     @Test fun ignoresLowConfidenceAndUnknownText() {
         val result = ShopChampionDiagnostics.findCandidates(
             listOf(
