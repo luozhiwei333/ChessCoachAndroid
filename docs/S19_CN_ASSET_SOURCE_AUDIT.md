@@ -109,3 +109,12 @@ This separation is intentional: the image-download smoke test proves that the UR
 The DataJ `/hex` page and its homepage version metadata were successfully parsed together in CI. The page yielded **299 current-page augment statistics rows**. A 12-icon sample was downloaded in memory, each response passed PNG/JPEG/WebP signature validation and SHA-256 calculation, with **12/12 successful and 0 failures**. The CI run used the explicit 19.2d page, not the ambiguous 368-row season API; image binaries were deleted immediately after hashing (`--no-retain`). Only the JSON candidate manifest is retained as a workflow artifact.
 
 The public DataJ page itself identifies S19 / 19.2d / 94,121 games; see the current homepage and `/hex` page. This is a third-party statistical source, not an official Tencent asset pack, so the images remain candidates pending game-client visual comparison and rights review.
+
+### Equipment image source identified: Tencent CDN
+
+The DataJ `/equip` page's Next.js `initialRows` payload uses fields `equipId`, `name`, `picture`, `sampleCount`, `playRate`, `avgPlacement`, `top4Rate`, and `topRate`. The `picture` field points directly to Tencent's public game CDN, for example:
+`https://game.gtimg.cn/images/lol/act/jkzlk/gamedata/equip/2248.png` (石像鬼石板甲, DataJ row `equipId=2028`).
+
+CI successfully parsed **139 equipment rows** and downloaded/verified a 12-image sample from those Tencent CDN URLs: **12/12 valid image signatures, 0 failures**. Images were deleted after SHA-256 calculation; only a small JSON manifest is retained. This establishes a practical source for current equipment icon candidates without copying the art into the repository or APK.
+
+The equipment scraper now reads the `picture` field and preserves stable `equipId` values. It also records the public page version proof separately, because the raw page HTML does not always include the rendered S19/19.2d label.
