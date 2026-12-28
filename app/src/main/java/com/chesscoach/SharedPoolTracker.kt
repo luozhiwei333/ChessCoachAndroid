@@ -65,11 +65,16 @@ object SharedPoolTracker {
         val confirmed = targetChampionIds.mapNotNull { id -> profile.initialCopies(id)?.let { initial -> id to (seen[id] ?: 0).coerceAtMost(initial) } }.toMap()
         val maxRemaining = targetChampionIds.mapNotNull { id -> profile.initialCopies(id)?.let { initial -> id to (initial - (seen[id] ?: 0)).coerceAtLeast(0) } }.toMap()
 
-        if (unknown.isNotEmpty() || !shopFresh || levelOdds == null || unlockStateMissing) {
+        val missingTargetCosts = targetChampionIds.mapNotNull { id ->
+            val cost = profile.costOf(id) ?: return@mapNotNull null
+            if (id in activeIds && levelOdds?.oddsByCost?.containsKey(cost) != true) cost else null
+        }.toSet()
+        if (unknown.isNotEmpty() || !shopFresh || levelOdds == null || missingTargetCosts.isNotEmpty() || unlockStateMissing) {
             val missing = mutableListOf<String>()
             if (unknown.isNotEmpty()) missing.add("未完整侦察玩家 " + unknown.joinToString("、"))
             if (!shopFresh) missing.add("本轮商店识别不完整或已过期")
             if (levelOdds == null) missing.add("缺少当前等级商店概率")
+            if (missingTargetCosts.isNotEmpty()) missing.add("缺少目标弈子费用档位概率：" + missingTargetCosts.sorted().joinToString("、"))
             if (unlockStateMissing) missing.add("缺少本局解锁弈子状态")
             return Result(profile.seasonId, emptyList(), unknown, false, "精确概率暂不可用：" + missing.joinToString("；") + "。已显示的持有量仅为确认下限，剩余张数仅为理论上限。", confirmed, maxRemaining)
         }
@@ -85,11 +90,44 @@ object SharedPoolTracker {
             val remaining = (initial - observed).coerceAtLeast(0)
             val tierOdds = levelOdds.oddsByCost[cost] ?: 0f
             val perSlot = if (tierRemaining == 0) 0f else (tierOdds * remaining.toFloat() / tierRemaining).coerceIn(0f, 1f)
-            val five = (1.0 - (1.0 - perSlot.toDouble()).pow(5)).toFloat()
+            // The five shop slots draw champions without replacement within a cost tier.
+            // First model how many slots roll this cost, then use the hypergeometric
+            // probability of avoiding this champion in those draws.
+            val five = chanceAtLeastOneInFive(tierOdds.toDouble(), remaining, tierRemaining)
             val inputConfidence = (latest.values.map { it.observationConfidence } + listOfNotNull(shopSight?.observationConfidence) + latest.values.flatMap { it.units }.map { it.confidence } + shopSight!!.units.map { it.confidence }).minOrNull() ?: 1f
             Prediction(id, cost, initial, observed, remaining, tierRemaining, perSlot, five, inputConfidence)
         }.sortedWith(compareByDescending<Prediction> { it.chanceAtLeastOneInFiveSlots }.thenBy { it.cost }.thenBy { it.championId })
         return Result(profile.seasonId, predictions, emptyList(), true, "按本局已解锁卡池、所有玩家棋盘/备战席与当前商店估算；概率为近似值。", confirmed, maxRemaining)
     }
+    private fun chanceAtLeastOneInFive(costOdds: Double, targetCopies: Int, tierCopies: Int): Float {
+        if (targetCopies <= 0 || tierCopies <= 0 || costOdds <= 0.0) return 0f
+        if (targetCopies >= tierCopies && costOdds >= 1.0) return 1f
+        val nonTargetCopies = (tierCopies - targetCopies).coerceAtLeast(0)
+        var probabilityNoHit = 0.0
+        for (drawsOfCost in 0..5) {
+            val costCountProbability = combination(5, drawsOfCost) *
+                costOdds.pow(drawsOfCost) * (1.0 - costOdds).pow(5 - drawsOfCost)
+            val noTargetProbability = if (drawsOfCost > nonTargetCopies || drawsOfCost > tierCopies) {
+                0.0
+            } else {
+                var probability = 1.0
+                repeat(drawsOfCost) { index ->
+                    probability *= (nonTargetCopies - index).toDouble() / (tierCopies - index).toDouble()
+                }
+                probability
+            }
+            probabilityNoHit += costCountProbability * noTargetProbability
+        }
+        return (1.0 - probabilityNoHit).coerceIn(0.0, 1.0).toFloat()
+    }
+
+    private fun combination(n: Int, k: Int): Double {
+        if (k < 0 || k > n) return 0.0
+        val count = minOf(k, n - k)
+        var value = 1.0
+        for (i in 1..count) value = value * (n - count + i) / i
+        return value
+    }
+
     private fun Double.pow(n: Int): Double { var v = 1.0; repeat(n) { v *= this }; return v }
 }
