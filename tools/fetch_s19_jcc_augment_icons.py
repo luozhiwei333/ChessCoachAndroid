@@ -177,12 +177,12 @@ def entries_from_stats_page(html: str, identity_html: str = "", allow_external_p
 
 
 def _norm_name(value: str) -> str:
-    return re.sub(r"[\\s\\W_]+", "", (value or "").lower(), flags=re.UNICODE)
+    return re.sub(r"[\s\W_]+", "", (value or "").lower(), flags=re.UNICODE)
 
 
 def _icon_key(value: str) -> str:
     tail = (value or "").split("?", 1)[0].rsplit("/", 1)[-1]
-    return re.sub(r"[^a-z0-9]", "", re.sub(r"\\.(png|webp|jpg)$", "", tail, flags=re.I).lower())
+    return re.sub(r"[^a-z0-9]", "", re.sub(r"\.(png|webp|jpg)$", "", tail, flags=re.I).lower())
 
 
 def reconcile_stats_with_catalog(stats_entries: list[dict], api_entries: list[dict]) -> list[dict]:
