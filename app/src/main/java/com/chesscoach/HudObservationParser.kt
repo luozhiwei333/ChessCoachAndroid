@@ -54,8 +54,9 @@ object HudObservationParser {
         val level = parseLabelledInt(clean, listOf("等级", "人口"), 1..11, nowMs)
         val experience = parseLabelledInt(clean, listOf("经验"), 0..100, nowMs)
         val text = clean.joinToString("\n") { it.text }
+        // A stage badge alone is insufficient to confirm a live game screen.
         val likelyGame = stage.isReliable(MIN_CONFIDENCE) &&
-            (gameMarkers.any { text.contains(it, ignoreCase = true) } || clean.isNotEmpty())
+            gameMarkers.any { text.contains(it, ignoreCase = true) }
 
         return HudObservation(stage, gold, health, level, experience, likelyGame, clean.size)
     }

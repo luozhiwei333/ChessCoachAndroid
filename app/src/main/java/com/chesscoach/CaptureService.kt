@@ -565,7 +565,9 @@ class CaptureService : Service() {
                 top = box?.top ?: 0,
                 right = box?.right ?: 0,
                 bottom = box?.bottom ?: 0,
-                confidence = 0.90f
+                // ML Kit exposes no calibrated per-line confidence. Keep fallback OCR below
+                // the 0.85 decision threshold instead of inventing a 0.90 score.
+                confidence = 0.70f
             )
         }
         log("MLKIT_META blocks=${visionText.textBlocks.size} lines=${lines.size}")
