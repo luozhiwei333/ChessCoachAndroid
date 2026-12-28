@@ -100,3 +100,20 @@ Third-party notices
    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+
+6. Shared champion-pool estimator provenance
+   The remaining-copy / pool-estimation feature is an independent Kotlin
+   implementation based on publicly described functionality of the XF JCC
+   tracker (public release notes mention pool-full display and opponent
+   card-tracking features). No XF proprietary binary or source code was copied.
+   Public source: https://t.me/s/xfnhnb666?before=2741
+
+   JinChanChanTool reference: https://github.com/XJYdemons/JinChanChanTool
+   Its current LICENSE file is GNU GPL v3.0 (despite an MIT badge in README).
+   Its season-aware hero data organization and game-specific card recognition
+   architecture were inspected for reference only; no source code from this
+   repository is copied into this project. Any future direct code reuse must
+   comply with GPL-3.0 obligations and be evaluated before integration.
+   New independent implementation:
+   - app/src/main/java/com/chesscoach/SharedPoolTracker.kt
