@@ -72,6 +72,7 @@ class ChessCoachAccessibilityService : AccessibilityService() {
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val gestureInFlight = AtomicBoolean(false)
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -85,10 +86,12 @@ class ChessCoachAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         automationEnabled.set(false)
+        gestureInFlight.set(false)
     }
 
     override fun onDestroy() {
         automationEnabled.set(false)
+        gestureInFlight.set(false)
         if (instance === this) instance = null
         super.onDestroy()
     }
@@ -106,15 +109,28 @@ class ChessCoachAccessibilityService : AccessibilityService() {
                 callback(GestureDispatchResult.rejected("Automation is disabled"))
                 return@post
             }
+            if (!gestureInFlight.compareAndSet(false, true)) {
+                callback(GestureDispatchResult.rejected("Another gesture is still in progress"))
+                return@post
+            }
+
+            var finished = false
+            fun finish(result: GestureDispatchResult) {
+                if (!finished) {
+                    finished = true
+                    gestureInFlight.set(false)
+                    callback(result)
+                }
+            }
 
             val foregroundPackage = getForegroundPackage()
             if (foregroundPackage != TARGET_GAME_PACKAGE) {
-                callback(GestureDispatchResult.rejected("Target game is not the foreground app"))
+                finish(GestureDispatchResult.rejected("Target game is not the foreground app"))
                 return@post
             }
 
             if (durationMs !in MIN_GESTURE_DURATION_MS..MAX_GESTURE_DURATION_MS) {
-                callback(GestureDispatchResult.rejected("Gesture duration is outside the safe range"))
+                finish(GestureDispatchResult.rejected("Gesture duration is outside the safe range"))
                 return@post
             }
 
@@ -125,7 +141,7 @@ class ChessCoachAccessibilityService : AccessibilityService() {
             val start = NormalizedScreenCoordinates.map(startX, startY, metrics.widthPixels, metrics.heightPixels)
             val end = NormalizedScreenCoordinates.map(endX, endY, metrics.widthPixels, metrics.heightPixels)
             if (start == null || end == null) {
-                callback(GestureDispatchResult.rejected("Gesture coordinates are invalid or outside the screen"))
+                finish(GestureDispatchResult.rejected("Gesture coordinates are invalid or outside the screen"))
                 return@post
             }
 
@@ -141,18 +157,18 @@ class ChessCoachAccessibilityService : AccessibilityService() {
                 gesture,
                 object : GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
-                        callback(GestureDispatchResult.completed())
+                        finish(GestureDispatchResult.completed())
                     }
 
                     override fun onCancelled(gestureDescription: GestureDescription?) {
-                        callback(GestureDispatchResult.rejected("Android cancelled the gesture"))
+                        finish(GestureDispatchResult.rejected("Android cancelled the gesture"))
                     }
                 },
                 mainHandler
             )
 
             if (!accepted) {
-                callback(GestureDispatchResult.rejected("Android rejected the gesture request"))
+                finish(GestureDispatchResult.rejected("Android rejected the gesture request"))
             }
         }
     }
