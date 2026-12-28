@@ -317,6 +317,7 @@ class CaptureService : Service() {
                         image.close()
                         if (frameCount % 60 == 0) log("跳过竖屏画面，等待横屏游戏")
                     } else {
+                        val capturedAtEpochMs = System.currentTimeMillis()
                         val now = SystemClock.elapsedRealtime()
                         val elapsed = now - lastOcrTime
                         // Do not advance the hash baseline while OCR is busy; retain changes for the next available frame.
@@ -326,7 +327,7 @@ class CaptureService : Service() {
                         if (shouldRunOcr && ocrBusy.compareAndSet(false, true)) {
                             lastOcrTime = now
                             if (changed) log("画面关键区域发生变化，触发识别 regions=${changedRegions.joinToString(",")}")
-                            processImage(image, changedRegions.toSet())
+                            processImage(image, changedRegions.toSet(), capturedAtEpochMs)
                         } else {
                             image.close()
                         }
@@ -376,7 +377,7 @@ class CaptureService : Service() {
         manager.registerDisplayListener(listener, captureHandler)
     }
 
-    private fun processImage(image: Image, frameChangedRegions: Set<String>) {
+    private fun processImage(image: Image, frameChangedRegions: Set<String>, capturedAtEpochMs: Long) {
         val sourceBitmap = try {
             imageToSmallBitmap(image)
         } catch (e: Exception) {
@@ -543,7 +544,9 @@ class CaptureService : Service() {
                 // One identity follows this exact captured bitmap through both cloud-frame
                 // encoding and OCR diagnostics; later shop validation must reuse this ID.
                 val captureFrameId = UUID.randomUUID().toString()
-                val agentFrame = AgentFrameEncoder.encode(sourceBitmap, agentHud, captureFrameId)
+                val agentFrame = AgentFrameEncoder.encode(
+                    sourceBitmap, agentHud, captureFrameId, capturedAtEpochMs = capturedAtEpochMs
+                )
                 if (agentFrame != null && ChessCoachAccessibilityService.isTargetGameForeground()) {
                     LatestAgentFrameStore.publish(agentFrame)
                     log("AGENT_FRAME_READY frame=${agentFrame.observation.frame.frameId} size=${sourceBitmap.width}x${sourceBitmap.height} shop=0 board=0; image+HUD only")
