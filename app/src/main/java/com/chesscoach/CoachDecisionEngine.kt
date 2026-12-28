@@ -71,15 +71,19 @@ object CoachDecisionEngine {
             basedOnSnapshotAtMs = snapshot.capturedAtMs,
             confidence = if (economyReady) minConfidence else 0f,
             actions = actions,
-            rationale = if (economyReady) {
-                "仅根据当前可靠HUD数据生成经济层候选建议；未识别的商店、棋盘、装备和强化符文不参与推断。"
+            rationale = if (economyReady && rules.isVerifiedForJccCnS19_2d()) {
+                "仅根据可靠HUD与已核验的金铲铲国服 S19/19.2d 经济规则生成候选建议；未识别内容不参与推断。"
+            } else if (economyReady) {
+                "HUD可读，但经济规则尚未完成金铲铲国服 S19/19.2d 来源核验；不生成运营动作。"
             } else {
                 "关键HUD数据不足，不生成升级、刷新或买卖指令。"
             }
         )
+        val ruleIssues = if (rules.isVerifiedForJccCnS19_2d()) emptyList() else
+            listOf("经济运营规则尚未通过金铲铲国服 S19/19.2d 来源核验")
         return Evaluation(
             plan = plan,
-            validationIssues = DecisionPlanValidator.validate(plan, snapshot, nowMs)
+            validationIssues = DecisionPlanValidator.validate(plan, snapshot, nowMs) + ruleIssues
         )
     }
 }

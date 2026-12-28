@@ -8,6 +8,14 @@ object EconomyPlanner {
     enum class ActionType { STABILIZE, LEVEL, BUY, ROLL, SAVE }
     data class LevelTarget(val stage: String, val level: Int)
     data class Rules(
+        // Defaults are historical S18-derived candidates, not trusted S19 CN rules.
+        // Runtime use is blocked until all identity/provenance fields are pinned.
+        val gameSetId: String? = null,
+        val gamePatch: String? = null,
+        val locale: String? = null,
+        val region: String? = null,
+        val sourceRef: String? = null,
+        val verifiedForTarget: Boolean = false,
         val levelTiming: List<LevelTarget> = listOf(
             LevelTarget("2-1", 4), LevelTarget("3-2", 6),
             LevelTarget("4-1", 7), LevelTarget("4-5", 8), LevelTarget("5-1", 9)
@@ -29,6 +37,7 @@ object EconomyPlanner {
     data class Action(val type: ActionType, val priority: Int, val explanation: String, val target: String? = null)
 
     fun plan(state: State, composition: CompositionContext? = null, rules: Rules = Rules()): List<Action> {
+        if (!rules.isVerifiedForJccCnS19_2d()) return emptyList()
         val actions = mutableListOf<Action>()
         val stageKey = parseStage(state.stage)
         val targetLevel = stageKey?.let { current ->
@@ -80,6 +89,14 @@ object EconomyPlanner {
         return actions.distinctBy { it.type to it.target }
             .sortedWith(compareBy<Action> { it.priority }.thenBy { it.type.name }.thenBy { it.target ?: "" })
     }
+
+    fun Rules.isVerifiedForJccCnS19_2d(): Boolean =
+        verifiedForTarget &&
+            gameSetId == "19" &&
+            gamePatch == "19.2d" &&
+            locale == "zh_CN" &&
+            region == "CN" &&
+            !sourceRef.isNullOrBlank()
 
     private fun parseStage(stage: String?): Pair<Int, Int>? {
         val match = Regex("(\\d+)\\s*-\\s*(\\d+)").find(stage.orEmpty()) ?: return null

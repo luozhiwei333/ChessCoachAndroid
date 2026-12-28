@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CoachDecisionEngineTest {
+    private fun verifiedRules() = EconomyPlanner.Rules(
+        gameSetId = "19", gamePatch = "19.2d", locale = "zh_CN", region = "CN",
+        sourceRef = "unit-test-fixture", verifiedForTarget = true
+    )
+
     private fun snapshot(
         capturedAt: Long = 10_000L,
         stage: String? = "3-2",
@@ -27,7 +32,7 @@ class CoachDecisionEngineTest {
     )
 
     @Test fun connectsEconomyPlannerToValidatedCoachActions() {
-        val result = CoachDecisionEngine.evaluate(snapshot(), nowMs = 10_500L)
+        val result = CoachDecisionEngine.evaluate(snapshot(), nowMs = 10_500L, rules = verifiedRules())
         assertTrue(result.validationIssues.toString(), result.safeToShow)
         assertTrue(result.plan.actions.isNotEmpty())
         assertTrue(result.plan.actions.all {
@@ -36,21 +41,28 @@ class CoachDecisionEngineTest {
         assertTrue(result.plan.rationale.contains("未识别"))
     }
 
+    @Test fun refusesUnverifiedEconomyRules() {
+        val result = CoachDecisionEngine.evaluate(snapshot(), nowMs = 10_500L)
+        assertTrue(result.plan.actions.isEmpty())
+        assertFalse(result.safeToShow)
+        assertTrue(result.validationIssues.any { it.contains("S19/19.2d") })
+    }
+
     @Test fun refusesToCreateActionsWhenGoldIsUnknown() {
-        val result = CoachDecisionEngine.evaluate(snapshot(gold = null), nowMs = 10_500L)
+        val result = CoachDecisionEngine.evaluate(snapshot(gold = null), nowMs = 10_500L, rules = verifiedRules())
         assertTrue(result.plan.actions.isEmpty())
         assertFalse(result.safeToShow)
         assertTrue(result.validationIssues.any { it.contains("金币") })
     }
 
     @Test fun refusesStaleSnapshot() {
-        val result = CoachDecisionEngine.evaluate(snapshot(capturedAt = 1_000L), nowMs = 10_000L)
+        val result = CoachDecisionEngine.evaluate(snapshot(capturedAt = 1_000L), nowMs = 10_000L, rules = verifiedRules())
         assertFalse(result.safeToShow)
         assertTrue(result.validationIssues.any { it.contains("过期") })
     }
 
     @Test fun doesNotEmitUnitSpecificActionsWithoutShopOrBoardEvidence() {
-        val result = CoachDecisionEngine.evaluate(snapshot(), nowMs = 10_500L)
+        val result = CoachDecisionEngine.evaluate(snapshot(), nowMs = 10_500L, rules = verifiedRules())
         assertFalse(result.plan.actions.any {
             it.type in setOf(CoachActionType.BUY_UNIT, CoachActionType.SELL_UNIT, CoachActionType.EQUIP_ITEM, CoachActionType.MOVE_UNIT)
         })

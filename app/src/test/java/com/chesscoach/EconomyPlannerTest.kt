@@ -6,6 +6,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EconomyPlannerTest {
+    private fun verifiedRules() = EconomyPlanner.Rules(
+        gameSetId = "19", gamePatch = "19.2d", locale = "zh_CN", region = "CN",
+        sourceRef = "unit-test-fixture", verifiedForTarget = true
+    )
+
+    @Test fun unverifiedDefaultsFailClosed() {
+        val actions = EconomyPlanner.plan(EconomyPlanner.State("4-1", 6, 40, 28))
+        assertTrue(actions.isEmpty())
+    }
+
     @Test
     fun lowHealthPrioritizesStabilizationAndSuppressesSaving() {
         val actions = EconomyPlanner.plan(EconomyPlanner.State("4-1", 6, 40, 28))
