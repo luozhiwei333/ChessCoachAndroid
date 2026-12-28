@@ -39,6 +39,7 @@ import java.io.FileWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -539,7 +540,10 @@ class CaptureService : Service() {
                     selectedHeight,
                     SystemClock.elapsedRealtime()
                 )
-                val agentFrame = AgentFrameEncoder.encode(sourceBitmap, agentHud)
+                // One identity follows this exact captured bitmap through both cloud-frame
+                // encoding and OCR diagnostics; later shop validation must reuse this ID.
+                val captureFrameId = UUID.randomUUID().toString()
+                val agentFrame = AgentFrameEncoder.encode(sourceBitmap, agentHud, captureFrameId)
                 if (agentFrame != null && ChessCoachAccessibilityService.isTargetGameForeground()) {
                     LatestAgentFrameStore.publish(agentFrame)
                     log("AGENT_FRAME_READY frame=${agentFrame.observation.frame.frameId} size=${sourceBitmap.width}x${sourceBitmap.height} shop=0 board=0; image+HUD only")
@@ -553,7 +557,8 @@ class CaptureService : Service() {
                     imageWidth = selectedWidth,
                     imageHeight = selectedHeight,
                     engineName = selectedEngine,
-                    frameChangedRegions = frameChangedRegions
+                    frameChangedRegions = frameChangedRegions,
+                    frameId = captureFrameId
                 )
             } catch (e: Exception) {
                 log("识别启动/推理异常：${e.message}")
@@ -595,7 +600,8 @@ class CaptureService : Service() {
         imageWidth: Int,
         imageHeight: Int,
         engineName: String,
-        frameChangedRegions: Set<String>
+        frameChangedRegions: Set<String>,
+        frameId: String
     ) {
         val coachUiMarkers = listOf(
             "CHESS COACH", "对局控制", "悬浮助手外观",
@@ -613,7 +619,7 @@ class CaptureService : Service() {
             return
         }
 
-        log("OCR_META engine=$engineName bitmap=${imageWidth}x${imageHeight} lines=${lines.size}")
+        log("OCR_META frame=$frameId engine=$engineName bitmap=${imageWidth}x${imageHeight} lines=${lines.size}")
         if (!patchBalanceCatalogStatusLogged) {
             val patchData = patchBalanceCatalog
             if (patchData == null) {
@@ -675,7 +681,7 @@ class CaptureService : Service() {
                     "SHOP_ROW_SLOT_PARSE complete=${rowParse.complete} " +
                         "reason=${rowParse.reason} " +
                         "slots=${rowParse.slots.joinToString(",") { slot -> slot.unitId ?: "?" }} " +
-                        "(diagnostic_only=true; not_sent_to_decision_engine=true)"
+                        "(frame=$frameId; diagnostic_only=true; not_sent_to_decision_engine=true)"
                 )
             }
         }
