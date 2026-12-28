@@ -34,8 +34,7 @@ class VisualAssetCatalogLoaderTest {
     @Test
     fun rejectsUnknownTemplateMode() {
         assertNull(VisualAssetCatalogLoader.parse(
-            json().replace("\\"templateMode\\":\\"TRANSPARENT_ALPHA\\"", "\\"templateMode\\":\\"GUESS_MODE\\"")
-                .replace("\\"redistributionAllowed\\":true", "\\"redistributionAllowed\\":true,\\"templateMode\\":\\"GUESS_MODE\\"")
+            json().replace("\\"redistributionAllowed\\":true", "\\"redistributionAllowed\\":true,\\"templateMode\\":\\"GUESS_MODE\\"")
         ))
     }
 
