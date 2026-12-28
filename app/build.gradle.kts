@@ -14,6 +14,9 @@ android {
         targetSdk = 35
         versionCode = 4
         versionName = "0.4.0"
+        // Target the arm64 Android phones used for on-device game capture;
+        // avoid packaging unused x86/32-bit OCR native runtimes.
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     compileOptions {
