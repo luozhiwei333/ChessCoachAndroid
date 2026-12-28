@@ -88,4 +88,20 @@ class ShopChampionDiagnosticsTest {
         }
         assertTrue(ShopChampionDiagnostics.findFiveCardRowHypotheses(narrow).isEmpty())
     }
+    @Test fun keepsOnlyUpperAndLowerCandidateBands() {
+        val rows = listOf(0.18f, 0.52f, 0.82f).map { y ->
+            ShopChampionDiagnostics.RowHypothesis(
+                candidates = (0..4).map { i ->
+                    ShopChampionDiagnostics.Candidate("u$i", "u$i", 2,
+                        0.1f + i * 0.2f, y, 0.95f, "u$i")
+                },
+                normalizedCenterY = y,
+                verticalBand = if (y < 0.5f) "top" else "bottom",
+                spacingCoefficientOfVariation = 0.01f
+            )
+        }
+        val filtered = ShopChampionDiagnostics.keepRowsInCandidateBands(rows)
+        assertEquals(listOf(0.18f, 0.82f), filtered.map { it.normalizedCenterY })
+    }
+
 }
