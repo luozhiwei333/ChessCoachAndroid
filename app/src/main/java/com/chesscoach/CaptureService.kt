@@ -256,7 +256,7 @@ class CaptureService : Service() {
     }
 
     private fun scaledCaptureSize(width: Int, height: Int): Pair<Int, Int> {
-        val scale = minOf(1f, 640f / max(width, height).toFloat())
+        val scale = minOf(1f, 1280f / max(width, height).toFloat())
         return Pair(max(1, (width * scale).toInt()), max(1, (height * scale).toInt()))
     }
 
@@ -461,7 +461,7 @@ class CaptureService : Service() {
         if (state.level == null) missing.add("等级")
         val checklist = listOf("商店买卖：等待商店棋子识别", "棋子管理：等待场上阵容/备战席识别", "经济升级：等待金币、等级与经验识别", "装备分配：等待装备与棋子识别", "阵容规划：等待棋子、羁绊与强化符文识别", "站位调整：默认不侦察；必要时再请求查看指定对手")
         if (missing.isNotEmpty()) {
-            return "金铲铲 AI 棋手 · 第十版\n疑似对局画面：${detected.joinToString(" | ")}\n关键数据缺失：${missing.joinToString("、")}\n暂不编造买牌/升级/D牌指令\n${checklist.joinToString("\n")}"
+            return "金铲铲 AI 教练 · 第十一版\n疑似对局画面：${detected.joinToString(" | ")}\n关键数据缺失：${missing.joinToString("、")}\n暂不编造买牌/升级/D牌指令\n${checklist.joinToString("\n")}"
         }
         return "金铲铲 AI 棋手 · 第十版\n已识别：${detected.joinToString(" | ")}\n商店、棋盘、装备、强化符文尚未接入，暂不输出具体买卖/升级/D牌指令\n${checklist.joinToString("\n")}"
     }
@@ -474,7 +474,7 @@ class CaptureService : Service() {
         val width = image.width
         val height = image.height
 
-        val outputWidth = minOf(width, 640)
+        val outputWidth = minOf(width, 1280)
         val scale = width.toFloat() / outputWidth.toFloat()
         val outputHeight = max(
             1,
