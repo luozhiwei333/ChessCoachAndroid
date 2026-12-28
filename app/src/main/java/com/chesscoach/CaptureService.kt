@@ -597,6 +597,7 @@ class CaptureService : Service() {
                         "cost=${candidate.cost} nx=${"%.3f".format(Locale.US, candidate.normalizedCenterX)} " +
                         "ny=${"%.3f".format(Locale.US, candidate.normalizedCenterY)} " +
                         "conf=${"%.2f".format(Locale.US, candidate.confidence)} " +
+                        "match=${candidate.matchMethod} identity=${"%.2f".format(Locale.US, candidate.identityScore)} " +
                         "box=${"%.3f".format(Locale.US, candidate.normalizedBoxWidth)}x${"%.3f".format(Locale.US, candidate.normalizedBoxHeight)} " +
                         "text=${candidate.text.take(50)}"
                 )
