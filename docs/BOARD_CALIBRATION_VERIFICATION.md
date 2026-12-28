@@ -10,6 +10,7 @@
 - Frame IDs and image-content fingerprints must both be unique, so a caller cannot promote a profile by relabeling the same screenshot as multiple frames.
 - Every sample must contain exactly one detected center for every configured board and bench anchor.
 - Each configured anchor must be matched within the draft's X/Y tolerances in every sample. Matching consumes detections, preventing one detection from satisfying multiple anchors.
+- At runtime, a detected unit must fall inside exactly one anchor tolerance window. If two windows overlap around that candidate, the adapter rejects it instead of selecting the nearest anchor.
 
 ## Output contract
 
