@@ -276,3 +276,5 @@ For each future work session, append:
 - Next WORKLOG commit is the required checkpoint and will trigger a new Android workflow. Inspect freshness, unit tests, APK build, and artifact before claiming verification.
 - After CI, continue by designing a small testable agent-runtime state machine and auditing exact Android service lifecycle ownership before wiring the coordinator. Keep action execution disabled until fresh-frame and foreground/network/user-enable gates are proven.
 - No new APK artifact or real-device verification has been confirmed for these changes.
+
+- Follow-up compile-safety review: changed the transition test observer from a Boolean-returning method reference to an explicit lambda compatible with the publisher's Unit callback contract (commit `64a92c8d1f8ef3afb5c02e2e96b076e28bce997a`). CI remains the authority for compilation and test results.
