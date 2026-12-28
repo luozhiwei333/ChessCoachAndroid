@@ -88,9 +88,22 @@ class CaptureService : Service() {
     private val matchMemory = GameSessionMemory()
     private val augmentCatalog by lazy { AugmentCatalogLoader.load(assets) }
     private val championCatalog by lazy { ChampionCatalogLoader.load(assets) }
+    private val visualAssetCatalog by lazy { VisualAssetCatalogLoader.load(assets) }
+    private val championPortraitTemplates by lazy {
+        val catalog = visualAssetCatalog
+        val champions = championCatalog
+        if (catalog == null || champions == null) emptyList()
+        else VisualAssetCatalogLoader.loadChampionPortraitTemplates(assets, catalog, champions)
+    }
+    private val equipmentIconTemplates by lazy {
+        visualAssetCatalog?.let { VisualAssetCatalogLoader.loadEquipmentTemplates(assets, it) }
+            ?: emptyList()
+    }
     private val patchBalanceCatalog by lazy { PatchBalanceCatalogLoader.load(assets) }
     @Volatile private var patchBalanceCatalogStatusLogged = false
     @Volatile private var championCatalogWarningLogged = false
+    @Volatile private var visualAssetCatalogWarningLogged = false
+    @Volatile private var visualTemplateStatusLogged = false
     @Volatile private var augmentCatalogWarningLogged = false
     private var lastOcrTime = 0L
     private var frameCount = 0
@@ -404,12 +417,22 @@ class CaptureService : Service() {
                         rawCandidates, SystemClock.elapsedRealtime()
                     )
                     val candidates = stableCandidates.map { it.candidate }
-                    // Connect only temporally stable geometry to portrait/item matching. The current
-                    // build deliberately supplies no unverified CN image templates.
+                    // Templates are loaded only from the hash-pinned JCC CN S19 manifest;
+                    // absent, unlicensed, stale-patch, or corrupt assets remain unavailable.
+                    val portraitTemplates = championPortraitTemplates
+                    val itemTemplates = equipmentIconTemplates
+                    if (!visualTemplateStatusLogged) {
+                        visualTemplateStatusLogged = true
+                        log("VISUAL_TEMPLATE_STATUS portraits=${portraitTemplates.size} equipment=${itemTemplates.size} manifest=${visualAssetCatalog != null}")
+                        if (visualAssetCatalog == null && !visualAssetCatalogWarningLogged) {
+                            visualAssetCatalogWarningLogged = true
+                            log("VISUAL_TEMPLATE_DISABLED 缺少有效的国服S19视觉资源清单；棋子身份保持未知")
+                        }
+                    }
                     val analyzed = BoardVisionAnalyzer.analyze(
                         sourceBitmap.width, sourceBitmap.height, pixels, candidates,
-                        championTemplates = emptyList(),
-                        equipmentTemplates = emptyList()
+                        championTemplates = portraitTemplates,
+                        equipmentTemplates = itemTemplates
                     )
                     val preview = analyzed.take(12).joinToString(";") { unit ->
                         val candidate = unit.geometry
