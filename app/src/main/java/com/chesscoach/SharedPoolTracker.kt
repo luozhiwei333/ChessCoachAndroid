@@ -40,10 +40,11 @@ object SharedPoolTracker {
     /** allPlayerIds includes local player and every opponent; latest sight replaces previous sight. */
     fun predict(profile: PoolProfile, allPlayerIds: Set<String>, playerSights: List<PlayerSight>, shopSight: ShopSight?, levelOdds: CostOdds?, targetChampionIds: Set<String>, nowMs: Long, maxAgeMs: Long = 15000L, minConfidence: Float = 0.85f, availableChampionIds: Set<String>? = null): Result {
         require(nowMs >= 0L && maxAgeMs > 0L && minConfidence in 0f..1f)
+        require(allPlayerIds.isNotEmpty()) { "allPlayerIds must include the local player" }
         val latest = playerSights.filter { it.playerId in allPlayerIds && it.capturedAtMs <= nowMs }.groupBy { it.playerId }.mapValues { (_, rows) -> rows.maxByOrNull { it.capturedAtMs }!! }
         val unknown = allPlayerIds.filter { id ->
             val sight = latest[id]
-            sight == null || !sight.isComplete || nowMs - sight.capturedAtMs > maxAgeMs || sight.units.any { it.confidence < minConfidence }
+            sight == null || !sight.isComplete || nowMs - sight.capturedAtMs > maxAgeMs || sight.observationConfidence < minConfidence || sight.units.any { it.confidence < minConfidence }
         }.sorted()
         val shopFresh = shopSight != null && shopSight.isComplete && shopSight.capturedAtMs <= nowMs && nowMs - shopSight.capturedAtMs <= maxAgeMs && shopSight.observationConfidence >= minConfidence && shopSight.units.all { it.confidence >= minConfidence }
         val allChampionIds = profile.championIdsByCost.values.flatten().toSet()
