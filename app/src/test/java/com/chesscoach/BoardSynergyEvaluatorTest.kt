@@ -1,0 +1,74 @@
+package com.chesscoach
+
+import org.junit.Assert.*
+import java.io.File
+import org.junit.Test
+
+class BoardSynergyEvaluatorTest {
+    private fun champions() = ChampionCatalogLoader.parse(
+        File("src/main/assets/s19_champions_zh_cn.json").readText(Charsets.UTF_8)
+    )!!
+
+    private fun traits(champions: ChampionCatalog) = TraitCatalogLoader.parse(
+        File("src/main/assets/s19_traits_zh_cn.json").readText(Charsets.UTF_8), champions
+    )!!
+
+    @Test fun evaluatesRealS19ChampionTraitMembership() {
+        val championCatalog = champions()
+        val traitCatalog = traits(championCatalog)
+        val target = traitCatalog.entries.first { !it.unique && it.breakpoints.first() == 2 && it.members.size >= 2 }
+        val board = target.members.take(2).map { it.championId }.toSet()
+
+        val result = BoardSynergyEvaluator.evaluate(board, emptySet(), championCatalog, traitCatalog)
+        val active = result.activeTraits.firstOrNull { it.traitId == target.id }
+        assertNotNull(active)
+        assertEquals(2, active!!.count)
+        assertEquals(2, active.activeBreakpoint)
+        assertTrue(result.nonUniqueActiveCount >= 1)
+        assertFalse(result.smeechReady)
+    }
+
+    @Test fun uniqueTraitsDoNotCountTowardNineNonUniqueUnlockRequirement() {
+        val championCatalog = champions()
+        val first = championCatalog.entries[0]
+        val second = championCatalog.entries[1]
+        val synthetic = TraitCatalog(
+            "19", "19.2d", "zh_CN", "test",
+            listOf(
+                TraitCatalogEntry("unique", "单人羁绊", "种族羁绊", listOf(1), true, false,
+                    listOf(TraitMember(first.id, first.name, first.cost)), emptyList()),
+                TraitCatalogEntry("normal", "普通羁绊", "职业羁绊", listOf(2), false, true,
+                    listOf(TraitMember(first.id, first.name, first.cost), TraitMember(second.id, second.name, second.cost)), emptyList())
+            )
+        )
+        val result = BoardSynergyEvaluator.evaluate(setOf(first.id), emptySet(), championCatalog, synthetic)
+        assertEquals(1, result.activeTraits.size)
+        assertTrue(result.activeTraits.single().unique)
+        assertEquals(0, result.nonUniqueActiveCount)
+        assertEquals(9, result.missingToSmeechUnlock)
+        assertFalse(result.smeechReady)
+    }
+
+    @Test fun nineNonUniqueActiveTraitsSatisfyTheCatalogPrerequisiteCounter() {
+        val championCatalog = champions()
+        val first = championCatalog.entries[0]
+        val second = championCatalog.entries[1]
+        val synthetic = TraitCatalog(
+            "19", "19.2d", "zh_CN", "test",
+            (1..9).map { index ->
+                TraitCatalogEntry(
+                    "trait_$index", "羁绊$index", "职业羁绊", listOf(2), false, false,
+                    listOf(
+                        TraitMember(first.id, first.name, first.cost),
+                        TraitMember(second.id, second.name, second.cost)
+                    ),
+                    emptyList()
+                )
+            }
+        )
+        val result = BoardSynergyEvaluator.evaluate(setOf(first.id, second.id), emptySet(), championCatalog, synthetic)
+        assertEquals(9, result.nonUniqueActiveCount)
+        assertEquals(0, result.missingToSmeechUnlock)
+        assertTrue(result.smeechReady)
+    }
+}
