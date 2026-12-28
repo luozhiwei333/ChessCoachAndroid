@@ -28,14 +28,14 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 CTX = ssl.create_default_context()
 
 
-def get_bytes(url: str, tries: int = 4) -> tuple[bytes, str]:
+def get_bytes(url: str, tries: int = 2) -> tuple[bytes, str]:
     last = None
     for attempt in range(tries):
         try:
             req = urllib.request.Request(
                 url, headers={"User-Agent": UA, "Referer": "https://www.dataj.cc/"}
             )
-            with urllib.request.urlopen(req, timeout=30, context=CTX) as response:
+            with urllib.request.urlopen(req, timeout=15, context=CTX) as response:
                 return response.read(), response.headers.get("Content-Type", "")
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
