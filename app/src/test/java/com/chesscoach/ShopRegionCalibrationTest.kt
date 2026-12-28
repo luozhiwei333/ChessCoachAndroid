@@ -1,0 +1,65 @@
+package com.chesscoach
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class ShopRegionCalibrationTest {
+    private fun row(): ShopChampionDiagnostics.RowHypothesis {
+        val xs = listOf(0.30f, 0.40f, 0.50f, 0.60f, 0.70f)
+        val candidates = xs.mapIndexed { index, x ->
+            ShopChampionDiagnostics.Candidate(
+                championId = "fixture_$index",
+                championName = "fixture",
+                cost = 2,
+                normalizedCenterX = x,
+                normalizedCenterY = 0.88f,
+                confidence = 0.93f,
+                text = "fixture"
+            )
+        }
+        return ShopChampionDiagnostics.RowHypothesis(candidates, 0.88f, "bottom", 0f)
+    }
+
+    private fun calibration(verified: Boolean = true) = ShopRegionCalibration(
+        calibrationId = "test-fixture-only",
+        gameBuild = "test-build",
+        screenAspectRatio = 2.0f,
+        roiLeft = 0.24f, roiTop = 0.78f, roiRight = 0.76f, roiBottom = 0.98f,
+        slotCentersX = listOf(0.30f, 0.40f, 0.50f, 0.60f, 0.70f),
+        slotCenterY = 0.88f,
+        slotHalfWidth = 0.035f,
+        slotHalfHeight = 0.06f,
+        verifiedOnDevice = verified
+    )
+
+    @Test fun unverifiedCalibrationNeverPromotesCandidateRow() {
+        val result = calibration(false).validate(row(), 2000, 1000)
+        assertFalse(result.accepted)
+        assertTrue(result.reason.contains("真机校准"))
+        assertTrue(result.slots.isEmpty())
+    }
+
+    @Test fun matchingVerifiedGeometryMapsExactlyFiveSlots() {
+        val result = calibration().validate(row(), 2000, 1000)
+        assertTrue(result.reason, result.accepted)
+        assertEquals(5, result.slots.size)
+        assertEquals((0..4).toList(), result.slots.map { it.slotIndex })
+    }
+
+    @Test fun aspectRatioMismatchIsRejected() {
+        val result = calibration().validate(row(), 2400, 1080)
+        assertFalse(result.accepted)
+        assertTrue(result.reason.contains("宽高比"))
+    }
+
+    @Test fun candidateOutsideCalibratedSlotIsRejected() {
+        val displaced = row().copy(
+            candidates = row().candidates.mapIndexed { index, candidate ->
+                if (index == 2) candidate.copy(normalizedCenterX = 0.57f) else candidate
+            }
+        )
+        val result = calibration().validate(displaced, 2000, 1000)
+        assertFalse(result.accepted)
+        assertTrue(result.reason.contains("位置不匹配"))
+    }
+}
