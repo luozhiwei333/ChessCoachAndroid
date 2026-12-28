@@ -23,10 +23,12 @@ HOME_PAGE = "https://www.dataj.cc/"
 OUT = os.path.join(ROOT, "data", "s19_visual_staging", "equipment")
 
 
-def parse_equipment_page(html: str, identity_html: str = "") -> list[dict]:
+def parse_equipment_page(html: str, identity_html: str = "", allow_external_proof: bool = False) -> list[dict]:
     identity_text = html + extract_flight_payload(html) + identity_html + extract_flight_payload(identity_html)
-    if "S19" not in identity_text or "19.2d" not in identity_text:
-        raise ValueError("DataJ /equip page does not explicitly identify S19 19.2d")
+    has_page_identity = "S19" in identity_text and "19.2d" in identity_text
+    if not has_page_identity and not allow_external_proof:
+        raise ValueError("DataJ homepage and /equip page do not expose S19 19.2d in raw/Flight HTML")
+    patch_proof_method = "raw_html_or_flight" if has_page_identity else "external_web_audit"
     rows = parse_stats_page(html)
     entries = []
     seen = set()
@@ -57,6 +59,7 @@ def parse_equipment_page(html: str, identity_html: str = "") -> list[dict]:
             "sampleCount": row.get("sampleCount"),
             "sourceVersion": "19.2d",
             "setId": "19",
+            "patchProofMethod": patch_proof_method,
         })
     if not entries:
         raise ValueError("DataJ S19 equipment page yielded no usable icon rows")
@@ -68,12 +71,13 @@ def main() -> int:
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--no-retain", action="store_true")
     parser.add_argument("--out", default=OUT)
+    parser.add_argument("--allow-external-proof", action="store_true")
     args = parser.parse_args()
 
     home, _ = get_bytes(HOME_PAGE)
     html, _ = get_bytes(PAGE)
     entries = parse_equipment_page(
-        html.decode("utf-8", "replace"), home.decode("utf-8", "replace")
+        html.decode("utf-8", "replace"), home.decode("utf-8", "replace"), args.allow_external_proof
     )
     source_count = len(entries)
     if args.limit > 0:
@@ -115,6 +119,7 @@ def main() -> int:
         "source": PAGE,
         "sourceVersionProof": HOME_PAGE,
         "sourceStatus": "third_party_unverified_candidate",
+        "patchProofMethod": entries[0].get("patchProofMethod") if entries else None,
         "redistributionAllowed": False,
         "binaryRetention": not args.no_retain,
         "sourceCatalogCount": source_count,
