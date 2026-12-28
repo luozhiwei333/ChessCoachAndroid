@@ -2,6 +2,15 @@ name: S19 CN Visual Asset Audit
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - ppocrv6-android-experiment
+    paths:
+      - ".github/workflows/s19-asset-audit.yml"
+      - "tools/fetch_s19_jcc_augment_icons.py"
+      - "tools/fetch_s19_jcc_equipment_icons.py"
+      - "tools/tests/test_fetch_s19_jcc_augment_icons.py"
+      - "tools/tests/test_fetch_s19_jcc_equipment_icons.py"
 
 jobs:
   audit:
