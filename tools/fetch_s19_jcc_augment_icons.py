@@ -79,8 +79,11 @@ def parse_catalog(payload: bytes) -> list[dict]:
         name = str(row.get("name") or "").strip()
         icon_url = str(row.get("icon") or "").strip()
         row_set_id = str(row.get("setId") or "").strip()
-        if row_set_id and row_set_id != "19":
-            raise ValueError(f"non-JCC-S19 setId in response: {row_set_id}")
+        row_version = str(row.get("version") or "").strip().lower()
+        if row_set_id != "19":
+            raise ValueError(f"missing or non-JCC-S19 setId in response: {row_set_id or '(missing)'}")
+        if row_version != "19.2d":
+            raise ValueError(f"augment API row is not pinned to JCC CN 19.2d: {row_version or '(missing)'}")
         if not item_id or not name:
             continue
         if item_id in seen_ids:
@@ -92,7 +95,7 @@ def parse_catalog(payload: bytes) -> list[dict]:
             "description": str(row.get("descText") or "").strip(),
             "tier": row.get("level"),
             "setId": row_set_id or None,
-            "sourceVersion": str(row.get("version") or ""),
+            "sourceVersion": row_version,
             "sourceUrl": icon_url,
             "templateMode": "TRANSPARENT_ALPHA",
         })
