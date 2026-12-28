@@ -141,8 +141,18 @@ object ActionPreconditionGate {
             if (gold.value == null || gold.confidence < minimumConfidence) return ActionGateResult.Rejected("unknown_gold")
             if (gold.value < cost.value) return ActionGateResult.Rejected("insufficient_gold")
         }
-        if (action.type == GameActionType.MOVE_UNIT && (action.from == null || action.to == null)) {
-            return ActionGateResult.Rejected("missing_move_coordinates")
+        if (action.type == GameActionType.MOVE_UNIT) {
+            return ActionGateResult.Rejected("move_action_requires_board_identity_verifier")
+        }
+        if (action.type in setOf(
+                GameActionType.BUY_XP,
+                GameActionType.REFRESH_SHOP,
+                GameActionType.SELL_BOARD_UNIT,
+                GameActionType.SELL_BENCH_UNIT,
+                GameActionType.EQUIP_ITEM
+            )
+        ) {
+            return ActionGateResult.Rejected("action_preconditions_not_implemented")
         }
         if (action.type == GameActionType.CHOOSE_AUGMENT) {
             val index = action.targetIndex ?: return ActionGateResult.Rejected("missing_augment_index")
