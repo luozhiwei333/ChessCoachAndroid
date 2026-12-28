@@ -128,3 +128,19 @@ The equipment scraper now reads the `picture` field and preserves stable `equipI
 - The same CI pipeline passed visual-asset fetcher tests, PP-OCRv6 model verification, and Debug APK assembly/upload. This is a build result only; it does not establish live-game OCR accuracy or a completed shop/board/augment decision pipeline.
 
 Audit artifacts: equipment manifest 18027234758 (139/139); augment manifest 18027868135 (six transient timeouts); Debug APK artifact 18029635529. Do not describe the 299-entry augment icon set as fully downloaded, and do not enable runtime use or APK redistribution from these staging manifests.
+
+### 2026-12-28 correction: do not use season API matches as 19.2d proof
+
+A follow-up review found that the previous full-catalogue audit's 299/299 ID+name reconciliation was not sufficient to establish 19.2d description parity: the matched season API rows carried version labels such as 19.19.1, 19.19.2 and 19.19.4. Even exact ID and name matches do not prove that an augment's effect text is unchanged across those builds.
+
+The application-side parser and reconciliation tests now reject API rows unless their explicit row identity is setId=19 and version=19.2d. The current known API sample is not eligible for that match, so its descriptions are excluded rather than silently treated as current-patch data.
+
+The S19 asset audit workflow was corrected accordingly:
+- Probe and download candidate augment icons from the explicit 19.2d /hex stats page only.
+- Verify that all returned rows are tagged in the manifest as set 19 / patch 19.2d.
+- Download images only in memory, validate PNG/JPEG/WebP signatures, and retain SHA-256 manifests only.
+- Do not require the mismatched season API to reconcile every row.
+- Keep all third-party assets marked non-redistributable and outside the APK.
+- Run this audit automatically on relevant extractor/workflow changes in the S19 development branch.
+
+The earlier 299/299 API reconciliation figure is historical evidence of name/ID correspondence only. It must not be used as proof that the API descriptions are correct for 19.2d.
