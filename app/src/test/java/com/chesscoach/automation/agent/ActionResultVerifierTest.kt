@@ -29,7 +29,7 @@ class ActionResultVerifierTest {
 
     @Test fun providerMustBeS19MainlandChina() {
         try {
-            CloudDecisionRequest("r1", productId = "tft_cn", gamePatch = "19.2d", frame = FrameDescriptor(1, 1, 0, 1, "f"), screenState = GameScreenState.IN_GAME, recentMemory = emptyList(), observation = obs("f", 1), allowedActions = setOf(GameActionType.NO_OP))
+            CloudDecisionRequest("r1", productId = "tft_cn", gamePatch = "19.2d", frame = FrameDescriptor(1, 1, 0, 1, "f"), frameImage = CloudFramePayload("f", "image/jpeg", "AA==", 1, 1), screenState = GameScreenState.IN_GAME, recentMemory = emptyList(), observation = obs("f", 1), allowedActions = setOf(GameActionType.NO_OP))
             throw AssertionError("Expected product admission rejection")
         } catch (_: IllegalArgumentException) { }
     }
