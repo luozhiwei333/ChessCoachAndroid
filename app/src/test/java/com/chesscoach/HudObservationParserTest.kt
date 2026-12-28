@@ -9,7 +9,7 @@ class HudObservationParserTest {
     @Test
     fun stageBadgeNearBottomOfLandscapeFrameIsAccepted() {
         val observation = HudObservationParser.parse(
-            listOf(OcrLine("1-3", 230, 1020, 250, 1044, 0.97f)),
+            listOf(OcrLine("1-3", 460, 1020, 500, 1044, 0.97f)),
             imageWidth = 2560,
             imageHeight = 1152,
             nowMs = 100L
