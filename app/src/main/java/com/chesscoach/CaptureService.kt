@@ -566,6 +566,9 @@ class CaptureService : Service() {
         }
 
         log("OCR_META engine=$engineName bitmap=${imageWidth}x${imageHeight} lines=${lines.size}")
+        HudNumericDiagnostics.summarize(lines, imageWidth, imageHeight).forEach { candidate ->
+            log("HUD_NUMERIC_CANDIDATE $candidate")
+        }
         val state = parseGameState(lines, imageWidth, imageHeight)
         if (state.isGameScreen) {
             matchMemory.record(
