@@ -14,7 +14,9 @@ data class AugmentCatalog(
     val gamePatch: String,
     val locale: String,
     val source: String,
-    val entries: List<AugmentCatalogEntry>
+    val entries: List<AugmentCatalogEntry>,
+    val productId: String,
+    val region: String
 ) {
     fun aliases(): Map<String, String> = entries.associate { it.name to it.id }
 }
@@ -46,8 +48,11 @@ object AugmentCatalogLoader {
             val patch = root.optString("gamePatch")
             val locale = root.optString("locale")
             val source = root.optString("source")
+            val productId = root.optString("productId")
+            val region = root.optString("region")
             if (setId != EXPECTED_SET || patch != EXPECTED_PATCH ||
-                locale != EXPECTED_LOCALE || source.isBlank()) return null
+                locale != EXPECTED_LOCALE || source.isBlank() ||
+                productId != GameDataIdentity.PRODUCT_JCC_CN || region != GameDataIdentity.REGION_CN) return null
 
             val data = root.optJSONArray("data") ?: return null
             if (data.length() == 0) return null
@@ -66,7 +71,7 @@ object AugmentCatalogLoader {
                 entries.map { it.name }.distinct().size != entries.size
             ) return null
 
-            AugmentCatalog(setId, patch, locale, source, entries)
+            AugmentCatalog(setId, patch, locale, source, entries, productId, region)
         } catch (_: Exception) {
             null
         }
