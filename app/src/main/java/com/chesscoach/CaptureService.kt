@@ -935,7 +935,7 @@ class CaptureService : Service() {
                         elevation = dp(10).toFloat()
                     }
                     val header = TextView(this).apply {
-                        text = "CHESS COACH · 第十一版（拖动此处移动）"
+                        text = "COACH ASSISTANT · 拖动标题栏移动"
                         this.textSize = 11f
                         setTextColor(android.graphics.Color.rgb(125, 180, 255))
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -1043,7 +1043,7 @@ class CaptureService : Service() {
                 if (overlayCollapsed) {
                     if (panel.isAttachedToWindow) windowManager?.removeView(panel)
                     val badge = compactBadge ?: TextView(this).apply {
-                        text = "棋"
+                        text = "弈"
                         setTextSize(20f)
                         gravity = Gravity.CENTER
                         setTextColor(android.graphics.Color.WHITE)

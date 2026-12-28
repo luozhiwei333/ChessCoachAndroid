@@ -54,7 +54,7 @@ class MainActivity : Activity() {
         val hero = card()
         hero.setPadding(dp(20), dp(22), dp(20), dp(20))
         hero.addView(TextView(this).apply {
-            text = "CHESS COACH  /  11"
+            text = "CHESS COACH  /  TACTICAL ASSISTANT"
             textSize = 11f
             letterSpacing = 0.12f
             setTextColor(accent)
@@ -152,7 +152,7 @@ class MainActivity : Activity() {
         root.addView(diagnostics, sectionParams())
 
         root.addView(TextView(this).apply {
-            text = "第十一版持续开发中 · 当前构建不代表全部识别与决策功能已完成"
+            text = "持续验证中 · 识别置信度不足时，教练会明确提示而不是猜测"
             textSize = 11f
             setTextColor(muted)
             gravity = Gravity.CENTER
@@ -165,7 +165,11 @@ class MainActivity : Activity() {
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(16), dp(16), dp(16), dp(16))
-        background = rounded(panel, 18)
+        background = GradientDrawable().apply {
+            setColor(panel)
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), Color.argb(38, 141, 187, 255))
+        }
     }
 
     private fun addHeading(container: LinearLayout, title: String, subtitle: String) {
@@ -190,7 +194,9 @@ class MainActivity : Activity() {
         setTextColor(if (primary) Color.WHITE else ink)
         typeface = Typeface.DEFAULT_BOLD
         background = rounded(if (primary) Color.rgb(48, 112, 205) else Color.rgb(43, 55, 73), 12)
-        minHeight = dp(48)
+        minHeight = dp(50)
+        minimumHeight = dp(50)
+        setPadding(dp(16), dp(8), dp(16), dp(8))
         stateListAnimator = null
     }
 
