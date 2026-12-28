@@ -41,7 +41,8 @@ class SingleStepAgentCoordinator(
     private val executor: AgentActionExecutor,
     private val isAutomationEnabled: () -> Boolean,
     private val currentTimeMs: () -> Long,
-    private val gamePatch: String
+    private val gamePatch: String,
+    private val isNetworkAvailable: () -> Boolean
 ) {
     private val cycleMutex = Mutex()
 
@@ -51,6 +52,7 @@ class SingleStepAgentCoordinator(
         allowedActions: Set<GameActionType>
     ): AgentCycleResult = cycleMutex.withLock {
         if (!isAutomationEnabled()) return@withLock stopped("automation_disabled")
+        if (!isNetworkAvailable()) return@withLock stopped("network_unavailable_before_capture")
         if (allowedActions.isEmpty()) return@withLock stopped("no_allowed_actions")
         val captured = observations.capture() ?: return@withLock stopped("initial_capture_unavailable")
         val before = captured.observation
@@ -77,6 +79,7 @@ class SingleStepAgentCoordinator(
         if (decision.requestId != requestId) return@withLock stopped("cloud_request_id_mismatch")
         if (decision.requiresFreshObservation) return@withLock stopped("cloud_requires_fresh_observation")
         if (decision.action.type !in allowedActions) return@withLock stopped("action_not_allowed")
+        if (!isNetworkAvailable()) return@withLock stopped("network_lost_before_execution")
         if (!isAutomationEnabled()) return@withLock stopped("automation_disabled_before_execution")
         when (val gate = ActionPreconditionGate.validate(before, decision.action, currentTimeMs())) {
             is ActionGateResult.Rejected -> return@withLock stopped("precondition:${gate.reason}")
