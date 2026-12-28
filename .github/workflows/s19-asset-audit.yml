@@ -20,13 +20,24 @@ jobs:
         run: |
           set -euo pipefail
           timeout 900s python3 tools/fetch_s19_jcc_augment_icons.py --stats-page-only --allow-external-proof --reconcile-api --api-manifest /tmp/jcc_s19_augment_probe/candidate_manifest.json --no-retain --out /tmp/jcc_s19_augment_probe/patch_full/augments
-          python3 -c 'import json; p="/tmp/jcc_s19_augment_probe/patch_full/candidate_manifest.json"; d=json.load(open(p, encoding="utf-8")); assert d["catalogCount"] == d["downloadedCount"] and not d["failed"], f"augment icon verification incomplete: {d.get(\"downloadedCount\")}/{d.get(\"catalogCount\")} failed={len(d.get(\"failed\", []))}"; assert d.get("apiUnmatchedCount") == 0, f"API unmatched rows: {d.get(\"apiUnmatchedCount\")}"'
+          python3 - <<'PY'
+          import json
+          path = "/tmp/jcc_s19_augment_probe/patch_full/candidate_manifest.json"
+          data = json.load(open(path, encoding="utf-8"))
+          assert data["catalogCount"] == data["downloadedCount"] and not data["failed"], "augment icon verification incomplete"
+          assert data.get("apiUnmatchedCount") == 0, "API unmatched rows remain"
+          PY
 
       - name: Verify all S19 CN candidate equipment icons
         run: |
           set -euo pipefail
           timeout 900s python3 tools/fetch_s19_jcc_equipment_icons.py --no-retain --allow-external-proof --out /tmp/jcc_s19_equipment_probe
-          python3 -c 'import json; p="/tmp/jcc_s19_equipment_probe/candidate_manifest.json"; d=json.load(open(p, encoding="utf-8")); assert d["catalogCount"] == d["downloadedCount"] and not d["failed"], f"equipment icon verification incomplete: {d.get(\"downloadedCount\")}/{d.get(\"catalogCount\")} failed={len(d.get(\"failed\", []))}"'
+          python3 - <<'PY'
+          import json
+          path = "/tmp/jcc_s19_equipment_probe/candidate_manifest.json"
+          data = json.load(open(path, encoding="utf-8"))
+          assert data["catalogCount"] == data["downloadedCount"] and not data["failed"], "equipment icon verification incomplete"
+          PY
 
       - name: Upload non-redistributable audit manifests
         if: always()
