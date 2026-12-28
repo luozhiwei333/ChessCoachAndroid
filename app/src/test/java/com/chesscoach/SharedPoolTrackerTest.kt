@@ -67,7 +67,8 @@ class SharedPoolTrackerTest {
  }
  @Test fun lockedChampionIsExcludedUntilItEntersThisMatchPool() {
   val unlockedProfile = SharedPoolTracker.PoolProfile(
-   "TEST_UNLOCK",mapOf(1 to 29),mapOf(1 to setOf("A","B","LOCKED")),setOf("LOCKED")
+   "TEST_UNLOCK",mapOf(1 to 29),mapOf(1 to setOf("A","B","LOCKED")),setOf("LOCKED"),
+   productId = GameDataIdentity.PRODUCT_JCC_CN, region = "CN", gamePatch = "19.2d"
   )
   val noUnlockState = SharedPoolTracker.predict(
    unlockedProfile,setOf("me"),
@@ -124,7 +125,8 @@ class SharedPoolTrackerTest {
 
  @Test fun lockedUnitsDoNotDiluteAvailableTierPool() {
   val p = SharedPoolTracker.PoolProfile(
-   "TEST_UNLOCK",mapOf(1 to 29),mapOf(1 to setOf("A","B","LOCKED")),setOf("LOCKED")
+   "TEST_UNLOCK",mapOf(1 to 29),mapOf(1 to setOf("A","B","LOCKED")),setOf("LOCKED"),
+   productId = GameDataIdentity.PRODUCT_JCC_CN, region = "CN", gamePatch = "19.2d"
   )
   val r = SharedPoolTracker.predict(
    p,setOf("me"),
