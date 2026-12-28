@@ -7,7 +7,7 @@ class AgentNetworkStatusPublisherTest {
     @Test
     fun publishesInitialStateAndOnlyActualTransitions() {
         val received = mutableListOf<Boolean>()
-        val publisher = AgentNetworkStatusPublisher(received::add)
+        val publisher = AgentNetworkStatusPublisher { received.add(it) }
 
         publisher.publish(false)
         publisher.publish(false)
