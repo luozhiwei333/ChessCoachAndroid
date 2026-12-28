@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.util.Base64
 import com.chesscoach.automation.agent.AgentObservationSource
 import com.chesscoach.automation.agent.CapturedAgentFrame
+import com.chesscoach.automation.agent.BoardUnitObservation
 import com.chesscoach.automation.agent.CloudFramePayload
 import com.chesscoach.automation.agent.FrameDescriptor
 import com.chesscoach.automation.agent.GameObservation
@@ -23,7 +24,9 @@ object HudAgentObservationAdapter {
         capturedAtEpochMs: Long,
         shopEvidence: FrameShopEvidence? = null,
         expectedCalibrationId: String? = null,
-        expectedGameBuild: String? = null
+        expectedGameBuild: String? = null,
+        boardEvidence: FrameBoardEvidence? = null,
+        expectedBoardCalibrationId: String? = null
     ): GameObservation {
         val frame = FrameDescriptor(width, height, 0, capturedAtEpochMs, frameId)
         fun <T> value(observed: ObservedValue<T>) = RecognizedValue(
@@ -42,7 +45,11 @@ object HudAgentObservationAdapter {
                     shopEvidence, frameId, expectedCalibrationId, expectedGameBuild
                 )
             } else emptyList(),
-            board = emptyList(),
+            board = if (expectedBoardCalibrationId != null && expectedGameBuild != null) {
+                CalibratedBoardObservationAdapter.convert(
+                    boardEvidence, frameId, expectedBoardCalibrationId, expectedGameBuild
+                )
+            } else emptyList(),
             augmentChoices = emptyList()
         )
     }
@@ -117,6 +124,65 @@ class FrameShopEvidence private constructor(
     }
 }
 
+/**
+ * Frame-bound board evidence produced only from reliable portrait matches and a
+ * verified device/build layout calibration. It cannot be constructed by callers.
+ */
+class FrameBoardEvidence private constructor(
+    val frameId: String,
+    val calibrationId: String,
+    val gameBuild: String,
+    val verifiedOnDevice: Boolean,
+    val units: List<BoardUnitObservation>
+) {
+    companion object {
+        fun fromAnalysis(
+            frameId: String,
+            width: Int,
+            height: Int,
+            actualGameBuild: String,
+            calibration: BoardLayoutCalibration,
+            analyzed: List<BoardVisionAnalyzer.UnitRecognition>
+        ): FrameBoardEvidence? {
+            if (frameId.isBlank() || !calibration.verifiedOnDevice ||
+                calibration.calibrationId.isBlank() || calibration.gameBuild != actualGameBuild
+            ) return null
+            val units = BoardUnitObservationAdapter.convert(
+                analyzed, width, height, frameId, actualGameBuild, calibration
+            )
+            if (units.isEmpty() || units.any { unit ->
+                    unit.championId?.frameId != frameId ||
+                        unit.championId.value.isNullOrBlank()
+                }
+            ) return null
+            return FrameBoardEvidence(
+                frameId, calibration.calibrationId, calibration.gameBuild, true, units.toList()
+            )
+        }
+    }
+}
+
+object CalibratedBoardObservationAdapter {
+    fun convert(
+        evidence: FrameBoardEvidence?,
+        expectedFrameId: String,
+        expectedCalibrationId: String,
+        expectedGameBuild: String
+    ): List<BoardUnitObservation> {
+        if (evidence == null || !evidence.verifiedOnDevice ||
+            expectedFrameId.isBlank() || expectedCalibrationId.isBlank() ||
+            expectedGameBuild.isBlank() || evidence.frameId != expectedFrameId ||
+            evidence.calibrationId != expectedCalibrationId ||
+            evidence.gameBuild != expectedGameBuild || evidence.units.isEmpty() ||
+            evidence.units.any { unit ->
+                unit.championId?.frameId != expectedFrameId ||
+                    unit.championId.value.isNullOrBlank()
+            }
+        ) return emptyList()
+        return evidence.units.toList()
+    }
+}
+
 object CalibratedShopObservationAdapter {
     fun convert(
         evidence: FrameShopEvidence?,
@@ -160,7 +226,9 @@ object AgentFrameEncoder {
         capturedAtEpochMs: Long,
         shopEvidence: FrameShopEvidence? = null,
         expectedCalibrationId: String? = null,
-        expectedGameBuild: String? = null
+        expectedGameBuild: String? = null,
+        boardEvidence: FrameBoardEvidence? = null,
+        expectedBoardCalibrationId: String? = null
     ): CapturedAgentFrame? {
         if (frameId.isBlank()) return null
         if (!hud.isLikelyGameScreen) return null
@@ -171,7 +239,7 @@ object AgentFrameEncoder {
         if (capturedAtEpochMs <= 0L || capturedAtEpochMs > System.currentTimeMillis()) return null
         val observation = HudAgentObservationAdapter.convert(
             hud, bitmap.width, bitmap.height, frameId, capturedAtEpochMs, shopEvidence,
-            expectedCalibrationId, expectedGameBuild
+            expectedCalibrationId, expectedGameBuild, boardEvidence, expectedBoardCalibrationId
         )
         val payload = CloudFramePayload(
             frameId = frameId,
