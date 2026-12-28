@@ -26,6 +26,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Probe current JCC CN S19 augment catalogue endpoint
+        continue-on-error: true
+        run: python3 tools/fetch_s19_jcc_augment_icons.py --no-images --out /tmp/jcc_s19_augment_probe
+
       - name: Run visual asset fetcher unit tests
         run: python3 -m unittest discover -s tools/tests -p 'test_*.py'
 
