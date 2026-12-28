@@ -34,7 +34,7 @@ class BoardCalibrationVerifierTest {
         NormalizedPoint(0.751f, 0.821f)
     )) = BoardCalibrationVerifier.FrameSample(
         frameId = id,
-        frameFingerprint = "sha256-$id",
+        frameFingerprint = id.hashCode().toUInt().toString(16).padStart(64, '0'),
         width = 1280,
         height = 576,
         gameBuild = "jcc-cn-s19-build-001",
@@ -62,7 +62,7 @@ class BoardCalibrationVerifierTest {
     }
 
     @Test fun rejectsDifferentFrameIdsWithIdenticalImageContent() {
-        val repeatedContent = sample("f2").copy(frameFingerprint = "sha256-f1")
+        val repeatedContent = sample("f2").copy(frameFingerprint = sample("f1").frameFingerprint)
         val result = BoardCalibrationVerifier.verify(
             draft(), listOf(sample("f1"), repeatedContent, sample("f3"))
         )
