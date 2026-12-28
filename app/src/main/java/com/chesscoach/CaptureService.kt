@@ -703,9 +703,20 @@ class CaptureService : Service() {
     }
 
     private fun hideOverlay() {
-        overlayCollapsed = true
-        renderOverlay(lastOverlayMessage)
-        log("用户收起了游戏助手，保留悬浮入口")
+        // This action is the independent "show/hide assistant" switch.
+        // Unlike the panel's minimize button, it must remove both the panel
+        // and the compact circular entry without changing recognition state.
+        mainHandler.post {
+            try {
+                overlay?.let { if (it.isAttachedToWindow) windowManager?.removeView(it) }
+                compactBadge?.let { if (it.isAttachedToWindow) windowManager?.removeView(it) }
+            } catch (e: Exception) {
+                log("隐藏悬浮助手失败：${e.message}")
+            }
+        }
+        getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
+            .putBoolean("overlay_visible", false).apply()
+        log("用户关闭悬浮助手显示；对局识别状态保持不变")
     }
 
     private fun overlayButton(label: String, primary: Boolean = false, action: () -> Unit): Button {
