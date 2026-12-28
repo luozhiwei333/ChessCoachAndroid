@@ -64,4 +64,60 @@ class AugmentChoiceParserTest {
         assertEquals(listOf(0, 1, 2), result.choices.map { it.slot })
     }
 
+    @Test fun visualMatcherCanRecoverOneMissingTextSlot() {
+        val lines = listOf(
+            OcrLine("经济类强化", 100, 100, 260, 130, .99f),
+            OcrLine("装备类强化", 950, 100, 1110, 130, .97f)
+        )
+        val mask = BooleanArray(64 * 64).also { m ->
+            for (y in 12 until 48) for (x in 20 until 42) m[y * 64 + x] = true
+        }
+        val visual = AugmentIconMatcher.match(
+            mask,
+            listOf(AugmentIconMatcher.Template("combat_1", "战力类强化", mask.copyOf()))
+        )
+        val result = AugmentChoiceParser.parseWithVisualFallback(
+            lines, 1280, aliases, mapOf(1 to visual)
+        )
+        assertTrue(result.complete)
+        assertEquals(listOf("econ_1", "combat_1", "item_1"), result.choices.map { it.augmentId })
+    }
+
+    @Test fun visualFallbackRejectsTextIconConflict() {
+        val lines = listOf(
+            OcrLine("经济类强化", 100, 100, 260, 130, .99f),
+            OcrLine("战力类强化", 510, 100, 680, 130, .96f),
+            OcrLine("装备类强化", 950, 100, 1110, 130, .97f)
+        )
+        val mask = BooleanArray(64 * 64).also { m ->
+            for (y in 12 until 48) for (x in 20 until 42) m[y * 64 + x] = true
+        }
+        val visual = AugmentIconMatcher.match(
+            mask,
+            listOf(AugmentIconMatcher.Template("econ_1", "经济类强化", mask.copyOf()))
+        )
+        val result = AugmentChoiceParser.parseWithVisualFallback(
+            lines, 1280, aliases, mapOf(1 to visual)
+        )
+        assertFalse(result.complete)
+        assertTrue(result.reason!!.contains("冲突"))
+    }
+
+    @Test fun unreliableVisualCandidateCannotFillMissingSlot() {
+        val lines = listOf(
+            OcrLine("经济类强化", 100, 100, 260, 130, .99f),
+            OcrLine("装备类强化", 950, 100, 1110, 130, .97f)
+        )
+        val blank = BooleanArray(64 * 64)
+        val visual = AugmentIconMatcher.match(
+            blank,
+            listOf(AugmentIconMatcher.Template("combat_1", "战力类强化", blank.copyOf()))
+        )
+        val result = AugmentChoiceParser.parseWithVisualFallback(
+            lines, 1280, aliases, mapOf(1 to visual)
+        )
+        assertFalse(result.complete)
+        assertEquals(2, result.choices.size)
+    }
+
 }
