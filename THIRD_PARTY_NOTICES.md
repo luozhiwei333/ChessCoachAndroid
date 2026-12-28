@@ -152,3 +152,10 @@ Third-party notices
 
    The MIT License text reproduced in section 5 applies; the original notice
    and disclaimer are retained above.
+
+4. **S19 JCC augment icon staging fetcher**
+   - Upstream reference: `zhansan379/jcc_s18/tools/fetch_dataj_hex.py`
+   - Repository: https://github.com/zhansan379/jcc_s18
+   - License: MIT (see upstream LICENSE).
+   - Adaptation: `tools/fetch_s19_jcc_augment_icons.py` changes the requested dataj set to 19, adds response validation, image-signature checks and SHA-256 manifests, and writes only to a staging directory.
+   - No upstream S18 icon files are copied. Downloaded candidate artwork is marked third-party/unverified and redistribution is disabled; it is not automatically packaged into the Android app.
