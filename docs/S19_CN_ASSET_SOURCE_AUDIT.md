@@ -144,3 +144,18 @@ The S19 asset audit workflow was corrected accordingly:
 - Run this audit automatically on relevant extractor/workflow changes in the S19 development branch.
 
 The earlier 299/299 API reconciliation figure is historical evidence of name/ID correspondence only. It must not be used as proof that the API descriptions are correct for 19.2d.
+
+### 2026-12-29 repository re-audit: S19 JCC portrait lead found, not yet admitted
+
+A fresh recursive tree inspection of `XJYdemons/JinChanChanTool` on its current `main` branch found a previously missed directory:
+
+- `SourceCode/JinChanChanTool/Resources/HeroDatas/S19_金铲铲/images/` contains a broad S19 JCC-named champion image set.
+- The same season directory contains `HeroData.json` and a separate `EquipmentImages/` folder. This is a stronger season/product lead than the earlier S16.5-only inspection.
+- The repository declares GPL-3.0. That license applies to the repository's covered code, but does not by itself establish that bundled game artwork is independently licensed for redistribution. No separate asset license or rights grant was found in this inspection.
+- The images are not confirmed to be the exact 19.2d in-match 3D board renders. They appear as champion reference portraits; the current Android board matcher crops 3D board-unit bodies, so using these images directly as board identity templates would be a domain mismatch. They may be worth evaluating for shop-card or other 2D UI regions after visual comparison.
+
+Decision:
+- Do not copy these image files into the app or APK at this stage.
+- Do not treat the repo's GPL-3.0 code license as a blanket grant for Riot/Tencent game art.
+- Keep the source as a research lead. Next validate the image dimensions/content against actual JCC CN S19 shop cards and check whether a separate lawful redistribution permission exists.
+- The older statement above that this repository's current public directory only shows S16.5 is superseded by this discovery; the S19_金铲铲 directory is present on the inspected main-branch tree.
