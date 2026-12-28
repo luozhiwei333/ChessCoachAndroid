@@ -109,11 +109,20 @@ object ActionResultVerifier {
         if (after.screenState != GameScreenState.IN_GAME) return ActionVerification(VerificationStatus.INCONCLUSIVE, "game_state_changed")
         return when (action.type) {
             GameActionType.BUY_SHOP_SLOT -> {
-                val oldGold = before.gold?.value
-                val newGold = after.gold?.value
-                if (oldGold == null || newGold == null) ActionVerification(VerificationStatus.INCONCLUSIVE, "gold_delta_unknown")
-                else if (newGold < oldGold) ActionVerification(VerificationStatus.CONFIRMED, "gold_decreased_after_purchase")
-                else ActionVerification(VerificationStatus.NOT_CONFIRMED, "purchase_not_reflected_in_gold")
+                val slotIndex = action.targetIndex
+                val cost = slotIndex?.let { index -> before.shop.firstOrNull { it.slot == index }?.cost }
+                val oldGold = before.gold
+                val newGold = after.gold
+                if (cost?.value == null || oldGold?.value == null || newGold?.value == null ||
+                    cost.frameId != before.frame.frameId || oldGold.frameId != before.frame.frameId ||
+                    newGold.frameId != after.frame.frameId || newGold.confidence < 0.90f
+                ) {
+                    ActionVerification(VerificationStatus.INCONCLUSIVE, "purchase_evidence_incomplete")
+                } else if (oldGold.value - newGold.value == cost.value) {
+                    ActionVerification(VerificationStatus.CONFIRMED, "gold_delta_matches_observed_shop_cost")
+                } else {
+                    ActionVerification(VerificationStatus.NOT_CONFIRMED, "purchase_cost_delta_mismatch")
+                }
             }
             GameActionType.BUY_XP -> {
                 val oldGold = before.gold?.value
@@ -128,10 +137,10 @@ object ActionResultVerifier {
                     ActionVerification(VerificationStatus.CONFIRMED, "shop_contents_changed")
                 } else ActionVerification(VerificationStatus.INCONCLUSIVE, "shop_change_not_observed")
             }
-            GameActionType.CHOOSE_AUGMENT -> {
-                if (after.augmentChoices.isEmpty()) ActionVerification(VerificationStatus.CONFIRMED, "augment_choice_panel_closed")
-                else ActionVerification(VerificationStatus.INCONCLUSIVE, "augment_choice_panel_still_visible")
-            }
+            GameActionType.CHOOSE_AUGMENT -> ActionVerification(
+                VerificationStatus.INCONCLUSIVE,
+                "augment_selection_requires_explicit_selected_augment_observation"
+            )
             GameActionType.NO_OP -> ActionVerification(VerificationStatus.CONFIRMED, "no_op")
             else -> ActionVerification(VerificationStatus.INCONCLUSIVE, "action_requires_visual_specific_verifier")
         }
