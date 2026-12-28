@@ -653,13 +653,21 @@ class CaptureService : Service() {
                 val panel = overlay ?: return@post
                 panel.background = createOverlayBackground(alphaPercent)
                 if (overlayCollapsed) {
-                    panel.removeAllViews()
-                    panel.addView(overlayButton("显示 AI 助手 · 点击展开", true) {
-                        overlayCollapsed = false
-                        renderOverlay(lastOverlayMessage)
-                        log("用户通过悬浮入口重新展开助手")
-                    })
-                } else if (panel.childCount >= 2) {
+                    if (panel.childCount >= 3) {
+                        panel.getChildAt(1).visibility = View.GONE
+                        panel.getChildAt(2).visibility = View.GONE
+                        if (panel.childCount == 3) {
+                            panel.addView(overlayButton("显示 AI 助手 · 点击展开", true) {
+                                overlayCollapsed = false
+                                renderOverlay(lastOverlayMessage)
+                                log("用户通过悬浮入口重新展开助手")
+                            })
+                        }
+                    }
+                } else if (panel.childCount >= 3) {
+                    if (panel.childCount > 3) panel.removeViewAt(3)
+                    panel.getChildAt(1).visibility = View.VISIBLE
+                    panel.getChildAt(2).visibility = View.VISIBLE
                     overlayText?.textSize = textSize
                     overlayText?.text = message
                     val controls = panel.getChildAt(2) as? LinearLayout
