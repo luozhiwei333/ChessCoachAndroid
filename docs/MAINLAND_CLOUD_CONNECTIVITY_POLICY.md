@@ -71,3 +71,10 @@ Still not integrated or validated:
 - No production gateway deployment, mainland model provider selection, durable match-memory store, or real-device network validation exists.
 
 Treat this document as requirements plus a partial implementation record, not evidence of end-to-end readiness.
+
+
+## Shop-region calibration gate (2026-12-28)
+
+Added `ShopRegionCalibration` as a fail-closed boundary between screen-wide champion-name hypotheses and shop-slot observations. It requires an explicitly device-verified calibration ID, game-build identifier, aspect ratio, normalized shop ROI, and five measured slot centers. It rejects unverified calibration, orientation/aspect-ratio mismatch, invalid geometry, low-confidence candidates, and candidates outside their measured slot windows.
+
+The accompanying unit tests use synthetic geometry fixtures only; they do not claim to represent the live game layout. The gate is not yet wired into `CaptureService` or the decision coordinator, and no real-device calibration has been performed. Shop observations therefore remain diagnostic-only and must not authorize taps.
