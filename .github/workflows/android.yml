@@ -9,6 +9,11 @@ on:
       - ai-engine-foundation
       - ppocrv6-android-experiment
 
+# Keep only the newest branch build running; every push rebuilds the full APK.
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
