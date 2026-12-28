@@ -18,10 +18,10 @@
 - GitHub Actions 执行 `testDebugUnitTest` 和 `assembleDebug`，并上传 Debug APK。
 
 
-- 云端请求现已包含 JPEG/PNG Base64 画面载荷、帧 ID/尺寸、结构化观察和最多 30 条对局记忆；服务端模型适配器仍未实现。
+- 云端请求现已包含 JPEG/PNG Base64 画面载荷、帧 ID/尺寸、结构化观察和最多 30 条对局记忆；Android HTTPS 适配器与服务端 Responses API 原型均已提交。
 - 新增 `SingleStepAgentCoordinator`：每次只请求一个决策，检查自动化开关、对局状态、动作白名单、帧新鲜度和关键字段置信度；执行后必须重新采集并验证，不会自动进入下一步循环。
 - 新增云端图像载荷校验、跨帧陈旧数据拒绝、动作白名单与单步执行单元测试；这些测试目前已写入仓库，尚待 CI 实际运行。
-- 协调器尚未接入 `CaptureService` 的真实 Bitmap/帧回调，也尚未接入 `ChessCoachAccessibilityService` 的实际手势执行器；不能据此宣称已能自动点击。
+- `CaptureService` 已将通过 HUD 筛选且官方游戏包处于前台的最新 JPEG 帧写入内存桥；HUD 状态已映射到 Agent Observation。协调器尚未连上该帧桥、云端调用和 Accessibility 实际手势执行器，不能据此宣称已能自动点击。
 
 - 新增 `server/` 云端网关原型：服务端调用 OpenAI Responses API，接收画面 data URL 和结构化对局上下文，使用结构化输出返回单步动作；模型 API Key 只从服务端环境变量读取。
 - Android 侧新增 `HttpsCloudDecisionProvider`，通过 HTTPS + 会话令牌请求自建网关；网关原型和图像载荷校验已加入 CI 单元测试步骤。
@@ -61,7 +61,7 @@
 
 ```bash
 bash scripts/download_ppocrv6_models.sh
-gradle testDebugUnitTest assembleDebug
+python3 -m pip install -r server/requirements.txt\npython3 -m unittest discover -s server -p 'test_*.py'\ngradle testDebugUnitTest assembleDebug
 ```
 
 Debug APK 输出位置：`app/build/outputs/apk/debug/app-debug.apk`。
@@ -75,6 +75,6 @@ Debug APK 输出位置：`app/build/outputs/apk/debug/app-debug.apk`。
 - 复用 Carey8175/Sunflower 的金铲铲领域模型与操作抽象；不照搬其旧版固定 1024×720 坐标、ADB TCP 控制或无阈值模糊匹配。
 - 新增归一化画面/坐标、结构化对局观察、S19 国服数据准入、云端决策接口和单步动作前置校验契约。
 - 新增动作结果验证契约：Android 手势回调不等于游戏动作成功，必须采集新画面并检查金币、商店或界面状态变化。
-- 云端模型供应商尚未接入；API 密钥不得写入 APK，必须放在受控服务端。当前仅有 provider-neutral 接口契约。
+- 云端模型供应商已有服务端原型适配（Responses API）；仍需部署 HTTPS 网关、配置服务端密钥和 App 会话令牌，严禁把模型 API Key 写入 APK。
 - 自动操作仍未与真实游戏画面端到端连通；当前新增契约和单元测试不代表已经能够自动完成对局。
 - 详细迁移边界见 `docs/SUNFLOWER_PORTING_NOTES.md` 与 `docs/OPEN_SOURCE_AUTOPLAY_REUSE_AUDIT.md`。
