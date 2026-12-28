@@ -76,14 +76,14 @@ object BoardUnitObservationAdapter {
             !minimumGeometryConfidence.isFinite() || minimumGeometryConfidence !in 0f..1f
         ) return emptyList()
 
-        data class Match(
-            val recognition: BoardVisionAnalyzer.UnitRecognition,
-            val anchor: Anchor
-        )
         data class Anchor(
             val detectionCenter: NormalizedPoint,
             val boardPosition: NormalizedPoint?,
             val benchIndex: Int?
+        )
+        data class Match(
+            val recognition: BoardVisionAnalyzer.UnitRecognition,
+            val anchor: Anchor
         )
 
         val anchors = calibration.boardAnchors.map {
@@ -102,6 +102,12 @@ object BoardUnitObservationAdapter {
                 geometry.confidence < minimumGeometryConfidence
             ) return@mapNotNull null
 
+            if (!geometry.left.isFinite() || !geometry.top.isFinite() ||
+                !geometry.right.isFinite() || !geometry.bottom.isFinite() ||
+                geometry.left !in 0f..1f || geometry.top !in 0f..1f ||
+                geometry.right !in 0f..1f || geometry.bottom !in 0f..1f ||
+                geometry.right <= geometry.left || geometry.bottom <= geometry.top
+            ) return@mapNotNull null
             val center = NormalizedPoint(
                 (geometry.left + geometry.right) / 2f,
                 (geometry.top + geometry.bottom) / 2f
