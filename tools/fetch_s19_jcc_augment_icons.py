@@ -8,6 +8,7 @@ No TFT Data Dragon fallback is used.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -241,6 +242,7 @@ def main() -> int:
     parser.add_argument("--reconcile-api", action="store_true", help="enrich current stats rows only when matched to the season API by ID/name or name/icon")
     parser.add_argument("--api-manifest", default="", help="reuse a previously fetched season API candidate manifest instead of making a second request")
     parser.add_argument("--limit", type=int, default=0, help="download only the first N entries for a smoke test")
+    parser.add_argument("--workers", type=int, default=6, help="parallel image checks (1..16)")
     parser.add_argument("--no-retain", action="store_true", help="verify and hash images, then delete binary files")
     args = parser.parse_args()
 
@@ -290,38 +292,44 @@ def main() -> int:
     if args.limit > 0:
         entries = entries[:args.limit]
     os.makedirs(args.out, exist_ok=True)
-    downloaded = 0
-    failures = []
-    for entry in entries:
-        url = entry["sourceUrl"]
+    if not 1 <= args.workers <= 16:
+        raise ValueError("--workers must be between 1 and 16")
+
+    def verify_entry(original: dict):
+        entry = dict(original)
+        url = entry.get("sourceUrl") or ""
         if not url or args.no_images:
             entry["stagedPath"] = None
             entry["sha256"] = None
             entry["imageVerified"] = None
-            continue
+            return entry, None
         try:
             blob, content_type = get_bytes(url)
             ext = image_extension(blob, content_type)
             if not ext:
                 raise ValueError(f"unsupported image payload ({content_type})")
-            filename = re.sub(r"[^A-Za-z0-9_-]", "_", entry["id"]) + ext
-            path = os.path.join(args.out, filename)
-            with open(path, "wb") as output:
-                output.write(blob)
             entry["sha256"] = hashlib.sha256(blob).hexdigest()
             entry["imageVerified"] = True
             if args.no_retain:
-                os.remove(path)
                 entry["stagedPath"] = None
             else:
+                filename = re.sub(r"[^A-Za-z0-9_-]", "_", entry["id"]) + ext
+                path = os.path.join(args.out, filename)
+                with open(path, "wb") as output:
+                    output.write(blob)
                 entry["stagedPath"] = os.path.relpath(path, ROOT).replace(os.sep, "/")
-            downloaded += 1
+            return entry, None
         except Exception as exc:
-            failures.append({"id": entry["id"], "name": entry["name"], "error": str(exc)})
             entry["stagedPath"] = None
             entry["sha256"] = None
             entry["imageVerified"] = False
-        time.sleep(0.08)
+            return entry, {"id": entry["id"], "name": entry["name"], "error": str(exc)}
+
+    with ThreadPoolExecutor(max_workers=args.workers) as executor:
+        verified = list(executor.map(verify_entry, entries))
+    entries = [result[0] for result in verified]
+    failures = [result[1] for result in verified if result[1] is not None]
+    downloaded = sum(1 for entry in entries if entry.get("imageVerified") is True)
 
     host_counts = {}
     for entry in entries:
