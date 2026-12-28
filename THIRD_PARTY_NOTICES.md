@@ -81,10 +81,12 @@ Third-party notices
    matcher (grayscale NCC + HSV histogram similarity + 3×3 cell similarity)
    from the same MIT source is also ported in EquipmentIconMatcher.kt; it
    accepts caller-supplied templates, but no S18 or unverified item artwork is
-   bundled. Champion-name recognition is not included.
+   bundled. Equipment and champion portrait matchers accept caller-supplied
+   templates only; no S18/S19 champion artwork is bundled.
    Modified files:
    - app/src/main/java/com/chesscoach/BoardUnitVision.kt
    - app/src/main/java/com/chesscoach/EquipmentIconMatcher.kt
+   - app/src/main/java/com/chesscoach/ChampionPortraitMatcher.kt
    - app/src/main/java/com/chesscoach/EconomyPlanner.kt
    EconomyPlanner.kt ports the generic stage/health/gold candidate-action rules
    from core/economy.py. Its timing and thresholds remain configurable defaults;
