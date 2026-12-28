@@ -193,6 +193,96 @@
         "apk_packaging"
       ],
       "notes": "Potential source of multiple near-full-match examples; actual video playback and mobile/PC client identity are not verified."
+    },
+    {
+      "id": "bilibili_BV1vGyMzGEPP",
+      "platform": "bilibili",
+      "url": "https://www.bilibili.com/video/BV1vGyMzGEPP/",
+      "title": "[录播] 可乐金铲铲之战 2026-12-13 07点场 S19新赛季冲第一",
+      "creatorOrUploader": "格温的录像机",
+      "publishedAt": "2026-12-13",
+      "contentType": "livestream_archive_collection",
+      "durationEvidence": "Page metadata lists multiple continuous one-hour livestream segments from the 2026-12-13 S19 session.",
+      "gameVersionClaim": "S19",
+      "gameVersionConfidence": "title_claim_only",
+      "patchVerified": false,
+      "pageMetadataObserved": true,
+      "playableVideoVerified": false,
+      "downloadable": false,
+      "creatorPermission": "not_verified",
+      "platformTermsReview": "pending",
+      "allowedUse": [
+        "discovery",
+        "metadata_indexing"
+      ],
+      "excludedUse": [
+        "video_download",
+        "frame_extraction",
+        "model_training",
+        "redistribution",
+        "apk_packaging"
+      ],
+      "notes": "Long-form candidate; page metadata only, playback and exact patch not verified."
+    },
+    {
+      "id": "bilibili_BV1sVCvzYEhL",
+      "platform": "bilibili",
+      "url": "https://www.bilibili.com/video/BV1sVCvzYEhL/",
+      "title": "[录播] 木木ney（金铲铲之战）2026-12-09 10点场 S19第一天，叶神传媒木木神临小叶杯！",
+      "creatorOrUploader": "格温的录像机",
+      "publishedAt": "2026-12-09",
+      "contentType": "livestream_archive_collection",
+      "durationEvidence": "Page metadata lists multiple continuous 30-minute segments across the S19 event day.",
+      "gameVersionClaim": "S19",
+      "gameVersionConfidence": "title_claim_only",
+      "patchVerified": false,
+      "pageMetadataObserved": true,
+      "playableVideoVerified": false,
+      "downloadable": false,
+      "creatorPermission": "not_verified",
+      "platformTermsReview": "pending",
+      "allowedUse": [
+        "discovery",
+        "metadata_indexing"
+      ],
+      "excludedUse": [
+        "video_download",
+        "frame_extraction",
+        "model_training",
+        "redistribution",
+        "apk_packaging"
+      ],
+      "notes": "Tournament/creator perspective candidate; collection also includes other dates and seasons, so segment-level version verification is required."
+    },
+    {
+      "id": "bilibili_BV19NywzXET1",
+      "platform": "bilibili",
+      "url": "https://www.bilibili.com/video/BV19NywzXET1/",
+      "title": "[录播] 可乐金铲铲之战 2026-12-12 11点场 S19新赛季冲第一",
+      "creatorOrUploader": "格温的录像机",
+      "publishedAt": "2026-12-12",
+      "contentType": "livestream_archive_collection",
+      "durationEvidence": "Page metadata lists multiple long segments from 2026-12-12 and adjacent sessions.",
+      "gameVersionClaim": "S19",
+      "gameVersionConfidence": "title_claim_only",
+      "patchVerified": false,
+      "pageMetadataObserved": true,
+      "playableVideoVerified": false,
+      "downloadable": false,
+      "creatorPermission": "not_verified",
+      "platformTermsReview": "pending",
+      "allowedUse": [
+        "discovery",
+        "metadata_indexing"
+      ],
+      "excludedUse": [
+        "video_download",
+        "frame_extraction",
+        "model_training",
+        "redistribution",
+        "apk_packaging"
+      ],
+      "notes": "Long-form candidate; page contains adjacent session dates, so only identified S19 segments should be considered after rights review."
     }
   ]
 }
