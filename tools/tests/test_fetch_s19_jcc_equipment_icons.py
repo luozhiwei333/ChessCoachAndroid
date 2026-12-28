@@ -35,6 +35,13 @@ class FetchS19JccEquipmentIconsTest(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertTrue(a.startswith("jcc_s19_item_"))
 
+
+    def test_accepts_version_identity_embedded_in_flight_payload(self):
+        rows = [{"name": "装备乙", "icon": "https://img.dataj.cc/b.png"}]
+        flight = 'S19 19.2d "initialRows":' + json.dumps(rows, ensure_ascii=False)
+        html = "self.__next_f.push([1," + json.dumps(flight, ensure_ascii=False) + "])"
+        self.assertEqual("装备乙", MODULE.parse_equipment_page(html)[0]["name"])
+
     def test_rejects_wrong_patch_or_missing_icon(self):
         with self.assertRaises(ValueError):
             MODULE.parse_equipment_page("S19 19.1")
