@@ -191,6 +191,7 @@ class CaptureService : Service() {
             "com.chesscoach.TOGGLE_RECOGNITION" -> {
                 recognitionEnabled = intent.getBooleanExtra("enabled", false)
                 if (!recognitionEnabled) {
+                    LatestAgentFrameStore.clear()
                     shopRowStabilityTracker.reset()
                     boardUnitTemporalTracker.reset()
                     frameChangeMonitor.reset()
@@ -530,6 +531,20 @@ class CaptureService : Service() {
                     selectedLines = recognizeWithMlKit(enlargedBitmap!!)
                     selectedWidth = enlargedBitmap!!.width
                     selectedHeight = enlargedBitmap!!.height
+                }
+
+                val agentHud = HudObservationParser.parse(
+                    selectedLines,
+                    selectedWidth,
+                    selectedHeight,
+                    SystemClock.elapsedRealtime()
+                )
+                val agentFrame = AgentFrameEncoder.encode(sourceBitmap, agentHud)
+                if (agentFrame != null) {
+                    LatestAgentFrameStore.publish(agentFrame)
+                    log("AGENT_FRAME_READY frame=${agentFrame.observation.frame.frameId} size=${sourceBitmap.width}x${sourceBitmap.height} shop=0 board=0; image+HUD only")
+                } else {
+                    LatestAgentFrameStore.clear()
                 }
 
                 handleOcrResult(
