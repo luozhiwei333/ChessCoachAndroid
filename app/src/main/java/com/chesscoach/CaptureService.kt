@@ -72,6 +72,8 @@ class CaptureService : Service() {
 
     private val ocrBusy = AtomicBoolean(false)
     private val frameChangeMonitor = FrameChangeMonitor()
+    // Per-match temporal context; bounded and reset with this capture-service session.
+    private val matchMemory = GameSessionMemory()
     private var lastOcrTime = 0L
     private var frameCount = 0
     private var recognizerCreated = false
@@ -375,7 +377,23 @@ class CaptureService : Service() {
                         return@addOnSuccessListener
                     }
                     val state = parseGameState(ocrLines, sourceBitmap.width, sourceBitmap.height)
+                    if (state.isGameScreen) {
+                        matchMemory.record(
+                            MatchObservation(
+                                capturedAtMs = SystemClock.elapsedRealtime(),
+                                stage = state.stage,
+                                gold = state.gold,
+                                health = state.hp,
+                                level = state.level,
+                                experience = state.experience
+                            )
+                        )
+                    }
+                    val memorySummary = matchMemory.summary()
                     log("OCR完成 frame=$frameCount stage=${state.stage ?: "-"} gold=${state.gold ?: -1} hp=${state.hp ?: -1} level=${state.level ?: -1} xp=${state.experience ?: -1}")
+                    if (state.isGameScreen) {
+                        log("对局记忆 observations=${memorySummary.observationCount} stages=${memorySummary.stagesSeen.joinToString(",")} lowestHp=${memorySummary.lowestHealth ?: -1}")
+                    }
                     // 诊断信息仅保存在本机日志，记录 OCR 行文本及坐标，供适配游戏 HUD 使用
                     visionText.textBlocks.flatMap { it.lines }.take(80).forEach { line ->
                         val b = line.boundingBox
