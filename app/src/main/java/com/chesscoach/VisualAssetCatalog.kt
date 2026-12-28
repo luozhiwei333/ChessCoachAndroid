@@ -61,7 +61,6 @@ object VisualAssetCatalogLoader {
             locale != GameDataIdentity.LOCALE_ZH_CN || source.isBlank()) return null
 
         val data = root.optJSONArray("assets") ?: return null
-        if (data.length() == 0) return null
         val entries = (0 until data.length()).mapNotNull { i ->
             val item = data.optJSONObject(i) ?: return@mapNotNull null
             val id = item.optString("id")
