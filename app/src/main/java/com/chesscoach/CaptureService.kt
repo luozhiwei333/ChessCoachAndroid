@@ -698,7 +698,7 @@ class CaptureService : Service() {
         }
         val actionLines = evaluation.plan.actions.map { action ->
             val label = when (action.type) {
-                CoachActionType.STABILIZE -> "稳血优先"
+                CoachActionType.NO_ACTION -> "稳血/不操作提示"
                 CoachActionType.LEVEL_UP -> "升级节奏参考"
                 CoachActionType.REROLL -> "刷新策略提醒"
                 CoachActionType.HOLD_GOLD -> "经济管理"
