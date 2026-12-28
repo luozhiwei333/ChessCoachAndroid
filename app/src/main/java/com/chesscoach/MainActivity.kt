@@ -24,10 +24,7 @@ import java.io.File
 
 class MainActivity : Activity() {
     private val captureRequest = 1001
-    private var assistantVisible = false
     private var recognitionEnabled = false
-    private lateinit var recognitionButton: Button
-    private lateinit var overlayButton: Button
     private lateinit var lockButton: Button
     private lateinit var statusText: TextView
 
@@ -42,7 +39,6 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.rgb(13, 20, 31)
         window.navigationBarColor = Color.rgb(13, 20, 31)
         recognitionEnabled = prefs.getBoolean("recognition_enabled", false)
-        assistantVisible = prefs.getBoolean("overlay_visible", false)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
