@@ -233,6 +233,7 @@ def reconcile_stats_with_catalog(stats_entries: list[dict], api_entries: list[di
                 candidate = None
 
         row = dict(stat)
+        row.setdefault("description", "")
         row["apiMatched"] = candidate is not None
         row["apiMatchMethod"] = method
         if candidate:
