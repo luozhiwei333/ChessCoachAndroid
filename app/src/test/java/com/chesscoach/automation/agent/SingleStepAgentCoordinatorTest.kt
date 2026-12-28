@@ -69,6 +69,32 @@ class SingleStepAgentCoordinatorTest {
         assertNull(result.stoppedReason)
     }
 
+    @Test fun postActionCaptureExceptionReturnsInconclusiveInsteadOfEscaping() = runBlocking {
+        var captureCount = 0
+        var executeCount = 0
+        val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f1")
+        val coordinator = SingleStepAgentCoordinator(
+            cloud = CloudDecisionProvider { CloudDecisionResponse(it.requestId, action, "buy", emptyList(), false) },
+            observations = AgentObservationSource {
+                if (captureCount++ == 0) captured("f1", 10_000L, 10)
+                else throw IllegalStateException("capture failed")
+            },
+            executor = AgentActionExecutor { _, _ ->
+                executeCount++
+                ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", null, "gesture completed")
+            },
+            isAutomationEnabled = { true },
+            currentTimeMs = { 10_100L },
+            gamePatch = "19.2d",
+            isNetworkAvailable = { true }
+        )
+        val result = coordinator.runOneStep("post-capture-error", emptyList(), setOf(GameActionType.BUY_SHOP_SLOT))
+        assertEquals(1, executeCount)
+        assertEquals(VerificationStatus.INCONCLUSIVE, result.verification?.status)
+        assertEquals("missing_after_frame", result.verification?.reason)
+        assertEquals("action_not_confirmed:missing_after_frame", result.stoppedReason)
+    }
+
     @Test fun offlineNetworkBlocksBeforeScreenCapture() = runBlocking {
         var captureCount = 0
         var cloudCount = 0
