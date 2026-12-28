@@ -1,0 +1,2042 @@
+{
+  "schemaVersion": 1,
+  "setId": "19",
+  "gamePatch": "19.2d",
+  "locale": "zh_CN",
+  "productId": "jcc_cn",
+  "region": "CN",
+  "source": "AITFT JCC S19 database; independently cross-checked against a public JCC S19 catalog on 2026-12-28; third_party_unverified",
+  "sourceUrl": "https://jcc.aitft.com/jcc/database",
+  "data": [
+    {
+      "id": "534",
+      "name": "风仙子",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_5_18",
+          "name": "迦娜",
+          "cost": 5
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "520",
+      "name": "说唱女王",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_5_02",
+          "name": "阿卡丽（真实伤害）",
+          "cost": 5
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "525",
+      "name": "灵罗吉他",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_5_05",
+          "name": "格温",
+          "cost": 5
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "532",
+      "name": "合成器浪潮",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_4_06",
+          "name": "盖伦",
+          "cost": 4
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "522",
+      "name": "气氛大王",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_5_19",
+          "name": "提莫",
+          "cost": 5
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "519",
+      "name": "EMO",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_3_01",
+          "name": "阿木木",
+          "cost": 3
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "358",
+      "name": "音乐制作人",
+      "category": "职业羁绊",
+      "breakpoints": [
+        2,
+        4
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_2_09",
+          "name": "卢锡安",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_2_17",
+          "name": "崔丝塔娜",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_11",
+          "name": "赛娜",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_09",
+          "name": "金克丝",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_18",
+          "name": "霞",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_07",
+          "name": "厄运小姐",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "1个【金曲制作人】，20%【物理加成】"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "2个【金曲制作人】，45%【物理加成】"
+        }
+      ]
+    },
+    {
+      "id": "359",
+      "name": "经纪人",
+      "category": "职业羁绊",
+      "breakpoints": [
+        2,
+        3,
+        4
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_4_01",
+          "name": "拉露恩",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_11",
+          "name": "蕾欧娜",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_04",
+          "name": "蒙多医生",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "6%【物理加成】【法术加成】"
+        },
+        {
+          "countLabel": "3 人",
+          "effect": "以及8法力值"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "以及他们还会掉落1金币！(总计：0金币)"
+        }
+      ]
+    },
+    {
+      "id": "365",
+      "name": "花式射手",
+      "category": "职业羁绊",
+      "breakpoints": [
+        2,
+        3,
+        4
+      ],
+      "unique": false,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_1_02",
+          "name": "纳尔",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_16",
+          "name": "莎弥拉",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_09",
+          "name": "卡莎",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_3_16",
+          "name": "德莱文",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_16",
+          "name": "薇恩",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_14",
+          "name": "崔斯特",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "1次弹射；造成前一次伤害的22%"
+        },
+        {
+          "countLabel": "3 人",
+          "effect": "1次弹射；造成前一次伤害的30%"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "2次弹射；造成前一次伤害的30%"
+        }
+      ]
+    },
+    {
+      "id": "353",
+      "name": "护卫",
+      "category": "职业羁绊",
+      "breakpoints": [
+        2,
+        4,
+        6
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_05",
+          "name": "凯南",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_07",
+          "name": "莉莉娅",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_07",
+          "name": "贾克斯",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_2_12",
+          "name": "内瑟斯",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_08",
+          "name": "奎桑提",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_3_14",
+          "name": "提伯斯",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_11",
+          "name": "蕾欧娜",
+          "cost": 4
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "获得22【护甲】【魔法抗性】护甲和魔抗"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "获得55【护甲】【魔法抗性】护甲和魔抗"
+        },
+        {
+          "countLabel": "6 人",
+          "effect": "获得100【护甲】【魔法抗性】护甲和魔抗。"
+        }
+      ]
+    },
+    {
+      "id": "508",
+      "name": "海之歌",
+      "category": "种族羁绊",
+      "breakpoints": [
+        3,
+        5,
+        7
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_11",
+          "name": "塔里克",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_15",
+          "name": "佐伊",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_02",
+          "name": "艾希",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_2_15",
+          "name": "雷克顿",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_13",
+          "name": "辛德拉",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_07",
+          "name": "格雷福斯",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_22",
+          "name": "扎克",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_13",
+          "name": "塔莉垭",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "3 人",
+          "effect": "1件乐器；25%【攻击速度】，5法力值"
+        },
+        {
+          "countLabel": "5 人",
+          "effect": "2件乐器；45%【攻击速度】，9法力值"
+        },
+        {
+          "countLabel": "7 人",
+          "effect": "以及每10秒，一阵和煦的海风拂面吹来，治疗【海之歌】弈子20%【生命上限】生命值并为其提供30法力值。"
+        }
+      ]
+    },
+    {
+      "id": "357",
+      "name": "主宰",
+      "category": "职业羁绊",
+      "breakpoints": [
+        2,
+        4,
+        6
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_09",
+          "name": "奥拉夫",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_11",
+          "name": "塔里克",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_01",
+          "name": "安妮",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_2_05",
+          "name": "古拉加斯",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_02",
+          "name": "布隆",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_3_05",
+          "name": "艾克",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_21",
+          "name": "约里克",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_22",
+          "name": "扎克",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_15",
+          "name": "蔚",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "18%【伤害减免】至25%【伤害减免】"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "28%【伤害减免】至35%【伤害减免】"
+        },
+        {
+          "countLabel": "6 人",
+          "effect": "35%【伤害减免】至48%【伤害减免】"
+        }
+      ]
+    },
+    {
+      "id": "514",
+      "name": "8比特音乐",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_5_07",
+          "name": "厄运小姐",
+          "cost": 5
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "504",
+      "name": "心之钢",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1,
+        3,
+        5,
+        7
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_04",
+          "name": "凯隐",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_10",
+          "name": "瑟提",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_04",
+          "name": "伊泽瑞尔",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_08",
+          "name": "奎桑提",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_01",
+          "name": "拉露恩",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_20",
+          "name": "永恩",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_03",
+          "name": "厄斐琉斯",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "1 人",
+          "effect": "【心之钢】成员为你的队伍提供加成。"
+        },
+        {
+          "countLabel": "3 人",
+          "effect": "选择1个【本命】，强化其技能。"
+        },
+        {
+          "countLabel": "5 人",
+          "effect": "选择第2个【本命】。"
+        },
+        {
+          "countLabel": "7 人",
+          "effect": "【心之钢】弈子额外获得140%已激活的【心之钢】加成。  瑟提：75【生命上限】 凯隐：7%【物理加成】 伊泽瑞尔：10%【暴击率】 奎桑提：8【护甲】【魔法抗性】 拉露恩：7%【法术加成】 永恩：5%【全能吸血】 厄斐琉斯：6%【攻击速度】 纹章：3%【伤害减免】 娑娜：5%治疗/护盾提升"
+        }
+      ]
+    },
+    {
+      "id": "509",
+      "name": "五杀乐队",
+      "category": "种族羁绊",
+      "breakpoints": [
+        3,
+        5,
+        7
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_02",
+          "name": "纳尔",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_09",
+          "name": "奥拉夫",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_08",
+          "name": "卡尔萨斯",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_15",
+          "name": "佛耶戈",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_10",
+          "name": "凯尔",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_21",
+          "name": "约里克",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_08",
+          "name": "莫德凯撒",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "3 人",
+          "effect": "15%【物理加成】【法术加成】，2个敌人"
+        },
+        {
+          "countLabel": "5 人",
+          "effect": "35%【物理加成】【法术加成】，3个敌人"
+        },
+        {
+          "countLabel": "7 人",
+          "effect": "40%【物理加成】【法术加成】，4个敌人。第一个倒下的敌人转而在原地召唤【铁娘子】40%【物理加成】【法术加成】，开始狂舞！！。"
+        }
+      ]
+    },
+    {
+      "id": "512",
+      "name": "真实伤害",
+      "category": "种族羁绊",
+      "breakpoints": [
+        3,
+        5
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_05",
+          "name": "凯南",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_13",
+          "name": "奇亚娜",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_05",
+          "name": "艾克",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_3_11",
+          "name": "赛娜",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_19",
+          "name": "亚索",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_02",
+          "name": "阿卡丽（真实伤害）",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "3 人",
+          "effect": "【真实伤害】成员造成18%额外真实伤害。如果你赢得了对战，获得2×战斗期间击杀数+15的【珠光贵气】。在失败后，获得22+4×处于B面时的连败数的【珠光贵气】。如果你胜利了，失去你的10%【珠光贵气】。"
+        },
+        {
+          "countLabel": "5 人",
+          "effect": "30%真实伤害。如果赢得对战，获得4×战斗期间击杀数+20的【珠光贵气】。每回合战斗结束后，治疗2玩家生命值，并获得2经验值。"
+        }
+      ]
+    },
+    {
+      "id": "356",
+      "name": "安可",
+      "category": "职业羁绊",
+      "breakpoints": [
+        2,
+        4
+      ],
+      "unique": false,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_1_08",
+          "name": "妮蔻",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_12",
+          "name": "韦鲁斯",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_04",
+          "name": "伊泽瑞尔",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_2_09",
+          "name": "卢锡安",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_4_02",
+          "name": "悠米",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_08",
+          "name": "烬",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_13",
+          "name": "塔莉垭",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "25%效能"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "50%效能"
+        }
+      ]
+    },
+    {
+      "id": "503",
+      "name": "国风",
+      "category": "种族羁绊",
+      "breakpoints": [
+        2,
+        3,
+        4
+      ],
+      "unique": false,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_4_17",
+          "name": "孙悟空",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_18",
+          "name": "霞",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_06",
+          "name": "李青",
+          "cost": 5
+        },
+        {
+          "championId": "jcc_s19_5_18",
+          "name": "迦娜",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "每级：2%【物理加成】【法术加成】%和2【护甲】【魔法抗性】。"
+        },
+        {
+          "countLabel": "3 人",
+          "effect": "以及每级：2%【生命上限】。"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "在2份【绘卷】中选择1份，【绘卷】能够由【国风】弈子携带。其中1份【绘卷】会开辟通往11级的艰苦卓绝之路——如临深渊，如履薄冰。  属性：0%【物理加成】【法术加成】，0【护甲】【魔法抗性】，0%【生命上限】，0%【生命上限】"
+        }
+      ]
+    },
+    {
+      "id": "507",
+      "name": "K/DA",
+      "category": "种族羁绊",
+      "breakpoints": [
+        3,
+        5,
+        7,
+        10,
+        13,
+        15
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_07",
+          "name": "莉莉娅",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_08",
+          "name": "妮蔻",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_05",
+          "name": "古拉加斯",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_06",
+          "name": "伊芙琳",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_3_09",
+          "name": "卡莎",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_03",
+          "name": "阿狸",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_11",
+          "name": "蕾欧娜",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_01",
+          "name": "阿卡丽（K/DA）",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "3 人",
+          "effect": "《POP/STARS》：施放技能所消耗的法力值降低8%。"
+        },
+        {
+          "countLabel": "5 人",
+          "effect": "《DRUMGODUM》：8%【生命上限】护盾值，持续8秒。"
+        },
+        {
+          "countLabel": "7 人",
+          "effect": "《VILLAIN》：在8秒内衰减的45%【攻击速度】攻击速度。"
+        },
+        {
+          "countLabel": "10 人",
+          "effect": "《I'LLSHOWYOU》：之前的所有效果提升25%。"
+        },
+        {
+          "countLabel": "13 人",
+          "effect": "《登场(WATCHME)》：晕眩所有敌人0.8秒。"
+        },
+        {
+          "countLabel": "15 人",
+          "effect": "《燃(FIRESTARTER)》：敌人在8秒内受到相当于8%最大生命值的魔法伤害。"
+        }
+      ]
+    },
+    {
+      "id": "502",
+      "name": "电子舞曲",
+      "category": "种族羁绊",
+      "breakpoints": [
+        2
+      ],
+      "unique": false,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_2_07",
+          "name": "贾克斯",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_5_15",
+          "name": "蔚",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "【电子舞曲】技能变得更硬核、更强劲、更快速、更有力。"
+        }
+      ]
+    },
+    {
+      "id": "505",
+      "name": "高能流行",
+      "category": "种族羁绊",
+      "breakpoints": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "unique": false,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_1_06",
+          "name": "可酷伯",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_14",
+          "name": "吉格斯",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_10",
+          "name": "璐璐",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_2_17",
+          "name": "崔丝塔娜",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_5_19",
+          "name": "提莫",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "+100【生命上限】+10%【攻击速度】"
+        },
+        {
+          "countLabel": "3 人",
+          "effect": "+150【生命上限】+15%【攻击速度】1.5×【热度】"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "+200【生命上限】+20%【攻击速度】2.5×【热度】"
+        },
+        {
+          "countLabel": "5 人",
+          "effect": "+350【生命上限】+33%【攻击速度】3×【热度】"
+        }
+      ]
+    },
+    {
+      "id": "521",
+      "name": "哥特",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_5_17",
+          "name": "泽丽",
+          "cost": 5
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "501",
+      "name": "古典乐",
+      "category": "种族羁绊",
+      "breakpoints": [
+        2,
+        4,
+        6
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_03",
+          "name": "卡特琳娜",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_12",
+          "name": "内瑟斯",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_2_14",
+          "name": "烈娜塔·戈拉斯克",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_2_16",
+          "name": "莎弥拉",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_4_08",
+          "name": "烬",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_15",
+          "name": "锤石",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_16",
+          "name": "弗拉基米尔",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "8%【伤害加成】；陷入【沉醉】的敌人造成伤害降低10%。"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "20%【伤害加成】；陷入【沉醉】的敌人在阵亡时抛出【玫瑰】，治疗1个【古典乐】弈子10%【生命上限】生命值"
+        },
+        {
+          "countLabel": "6 人",
+          "effect": "35%【伤害加成】；陷入【沉醉】的敌人在阵亡时有15%几率加入到你的备战席。"
+        }
+      ]
+    },
+    {
+      "id": "500",
+      "name": "大触打击乐",
+      "category": "种族羁绊",
+      "breakpoints": [
+        2,
+        3,
+        4
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_2_06",
+          "name": "俄洛伊",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_02",
+          "name": "布隆",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_3_16",
+          "name": "德莱文",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_02",
+          "name": "悠米",
+          "cost": 4
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "10分贝"
+        },
+        {
+          "countLabel": "3 人",
+          "effect": "16分贝"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "18分贝，混音效果增强50%  生命值：0%【生命上限】 物理加成：0%【物理加成】 法术加成：0%【法术加成】 在击败时掉落金币几率：0%【金币】"
+        }
+      ]
+    },
+    {
+      "id": "528",
+      "name": "唱片大亨",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_5_04",
+          "name": "蒙多医生",
+          "cost": 5
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "363",
+      "name": "迅击鼓手",
+      "category": "职业羁绊",
+      "breakpoints": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_13",
+          "name": "芸阿娜",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_14",
+          "name": "吉格斯",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_02",
+          "name": "艾希",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_2_07",
+          "name": "贾克斯",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_04",
+          "name": "巴德",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_10",
+          "name": "凯尔",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_12",
+          "name": "洛克",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_17",
+          "name": "泽丽",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "每层5%【攻击速度】"
+        },
+        {
+          "countLabel": "3 人",
+          "effect": "每层8%【攻击速度】"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "每层15%【攻击速度】"
+        },
+        {
+          "countLabel": "5 人",
+          "effect": "每层20%【攻击速度】"
+        }
+      ]
+    },
+    {
+      "id": "506",
+      "name": "爵士乐",
+      "category": "种族羁绊",
+      "breakpoints": [
+        2,
+        3,
+        4
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_2_09",
+          "name": "卢锡安",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_04",
+          "name": "巴德",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_3_07",
+          "name": "加里奥",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_7_02",
+          "name": "史密奇",
+          "cost": 7
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "1%【生命上限】，1%【伤害加成】"
+        },
+        {
+          "countLabel": "3 人",
+          "effect": "1.5%【生命上限】，1.5%【伤害加成】"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "【爵士乐】弈子额外获得50%该加成。  额外生命值：0.0% 额外伤害加成：0.00%"
+        }
+      ]
+    },
+    {
+      "id": "533",
+      "name": "探戈",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_5_14",
+          "name": "崔斯特",
+          "cost": 5
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "352",
+      "name": "法师",
+      "category": "职业羁绊",
+      "breakpoints": [
+        2,
+        4,
+        6
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_14",
+          "name": "吉格斯",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_15",
+          "name": "佐伊",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_01",
+          "name": "安妮",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_2_08",
+          "name": "卡尔萨斯",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_12",
+          "name": "斯维因",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_13",
+          "name": "梅尔",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_16",
+          "name": "弗拉基米尔",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "12%【法术加成】，【法师】获得25%【法术加成】"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "18%【法术加成】，【法师】获得50%【法术加成】"
+        },
+        {
+          "countLabel": "6 人",
+          "effect": "35%【法术加成】，【法师】获得80%【法术加成】"
+        }
+      ]
+    },
+    {
+      "id": "354",
+      "name": "编舞师",
+      "category": "职业羁绊",
+      "breakpoints": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_2_10",
+          "name": "璐璐",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_2_14",
+          "name": "烈娜塔·戈拉斯克",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_13",
+          "name": "辛德拉",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_3_15",
+          "name": "佛耶戈",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_03",
+          "name": "阿狸",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_06",
+          "name": "盖伦",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_09",
+          "name": "奈德丽",
+          "cost": 5
+        },
+        {
+          "championId": "jcc_s19_7_04",
+          "name": "洛",
+          "cost": 7
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "150护盾值；6%【伤害加成】"
+        },
+        {
+          "countLabel": "3 人",
+          "effect": "225护盾值；9%【伤害加成】"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "375护盾值；13%【伤害加成】"
+        },
+        {
+          "countLabel": "5 人",
+          "effect": "550护盾值；18%【伤害加成】"
+        }
+      ]
+    },
+    {
+      "id": "513",
+      "name": "离子火花",
+      "category": "种族羁绊",
+      "breakpoints": [
+        3,
+        5,
+        7
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_01",
+          "name": "伊莉丝",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_13",
+          "name": "芸阿娜",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_01",
+          "name": "安妮",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_2_11",
+          "name": "拉克丝",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_03",
+          "name": "贝蕾亚",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_3_14",
+          "name": "提伯斯",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_05",
+          "name": "阿萝拉",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_09",
+          "name": "金克丝",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_14",
+          "name": "希瓦娜",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_05",
+          "name": "格温",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "3 人",
+          "effect": "100【生命上限】；可以回复2%生命值和提供7【攻击速度】%的【信封】"
+        },
+        {
+          "countLabel": "5 人",
+          "effect": "225【生命上限】；可以提供25%【物理加成】或25%【法术加成】的【专属礼物】"
+        },
+        {
+          "countLabel": "7 人",
+          "effect": "400【生命上限】；每过2场玩家对战，就会获得金币和1个消耗品！  下次投喂：2场玩家对战  【零食】会为【离子火花】弈子提供永久属性。"
+        }
+      ]
+    },
+    {
+      "id": "535",
+      "name": "幻翎BOYS",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_7_04",
+          "name": "洛",
+          "cost": 7
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "518",
+      "name": "迪斯科",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_5_10",
+          "name": "努努和威朗普",
+          "cost": 5
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "526",
+      "name": "一只怪乐团",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_7_01",
+          "name": "纳什男爵",
+          "cost": 7
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "524",
+      "name": "马里亚奇",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_5_09",
+          "name": "奈德丽",
+          "cost": 5
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "516",
+      "name": "作曲家",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_3_10",
+          "name": "玛尔扎哈",
+          "cost": 3
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "523",
+      "name": "独立音乐人",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_2_18",
+          "name": "萨勒芬妮",
+          "cost": 2
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "529",
+      "name": "明日新星",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [],
+      "tiers": []
+    },
+    {
+      "id": "530",
+      "name": "超级巨星",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [],
+      "tiers": []
+    },
+    {
+      "id": "364",
+      "name": "主唱",
+      "category": "职业羁绊",
+      "breakpoints": [
+        2,
+        4,
+        6
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_01",
+          "name": "伊莉丝",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_06",
+          "name": "可酷伯",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_10",
+          "name": "瑟提",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_06",
+          "name": "俄洛伊",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_2_15",
+          "name": "雷克顿",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_07",
+          "name": "加里奥",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_3_12",
+          "name": "斯维因",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_14",
+          "name": "希瓦娜",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_15",
+          "name": "锤石",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_10",
+          "name": "努努和威朗普",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "15%【生命上限】，提升至25%【生命上限】"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "22%【生命上限】，提升至40%【生命上限】"
+        },
+        {
+          "countLabel": "6 人",
+          "effect": "35%【生命上限】，提升至60%【生命上限】"
+        }
+      ]
+    },
+    {
+      "id": "510",
+      "name": "R&B",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1,
+        2
+      ],
+      "unique": false,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_4_13",
+          "name": "梅尔",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_12",
+          "name": "芮尔",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "1 人",
+          "effect": "己方弈子沉浸在R&B(节奏布鲁斯)的歌声之中，你的队伍受到的技能伤害减少6%。"
+        },
+        {
+          "countLabel": "2 人",
+          "effect": "你最强大的那个【梅尔】和【芮尔】会将彼此灵魂相连。【梅尔】受到伤害的70%会转移给【芮尔】。【芮尔】治疗相当于【梅尔】25%造成伤害的生命值。"
+        }
+      ]
+    },
+    {
+      "id": "511",
+      "name": "摇滚恶魔",
+      "category": "种族羁绊",
+      "breakpoints": [
+        3,
+        4,
+        5,
+        7
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_09",
+          "name": "奥拉夫",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_12",
+          "name": "韦鲁斯",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_03",
+          "name": "卡蜜尔",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_12",
+          "name": "斯维因",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_12",
+          "name": "洛克",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_16",
+          "name": "薇恩",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_11",
+          "name": "派克",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "3 人",
+          "effect": "召唤【地狱偶像】。"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "他会治疗相当于【摇滚恶魔】弈子10%造成伤害的生命值。"
+        },
+        {
+          "countLabel": "5 人",
+          "effect": "施放技能时，他会向最大的敌群发射一道巨型冲击波！"
+        },
+        {
+          "countLabel": "7 人",
+          "effect": "他每存活3秒，就会向附近的敌人射出2道飞弹，造成相当于【摇滚恶魔】弈子18%造成伤害的魔法伤害。  【地狱偶像】的强度会基于你的【摇滚恶魔】弈子总星级提升。"
+        }
+      ]
+    },
+    {
+      "id": "355",
+      "name": "合奏",
+      "category": "职业羁绊",
+      "breakpoints": [
+        3,
+        5
+      ],
+      "unique": false,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_7_03",
+          "name": "娑娜",
+          "cost": 7
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "3 人",
+          "effect": "12%【物理加成】【法术加成】"
+        },
+        {
+          "countLabel": "5 人",
+          "effect": "25%【物理加成】【法术加成】  每局游戏都会有不同的1组弈子获得【合奏】羁绊！"
+        }
+      ]
+    },
+    {
+      "id": "517",
+      "name": "乡村音乐",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_4_04",
+          "name": "阿利斯塔",
+          "cost": 4
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "362",
+      "name": "舞者",
+      "category": "职业羁绊",
+      "breakpoints": [
+        2,
+        4,
+        6
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_03",
+          "name": "卡特琳娜",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_1_04",
+          "name": "凯隐",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_03",
+          "name": "卡蜜尔",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_03",
+          "name": "贝蕾亚",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_3_15",
+          "name": "佛耶戈",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_19",
+          "name": "亚索",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_20",
+          "name": "永恩",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_7_02",
+          "name": "史密奇",
+          "cost": 7
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "20%【攻击速度】，8%【全能吸血】"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "35%【攻击速度】，10%【全能吸血】"
+        },
+        {
+          "countLabel": "6 人",
+          "effect": "55%【攻击速度】，12%【全能吸血】"
+        }
+      ]
+    },
+    {
+      "id": "527",
+      "name": "音乐总监",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_7_03",
+          "name": "娑娜",
+          "cost": 7
+        }
+      ],
+      "tiers": []
+    },
+    {
+      "id": "361",
+      "name": "非主流",
+      "category": "职业羁绊",
+      "breakpoints": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_2_13",
+          "name": "奇亚娜",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_2_16",
+          "name": "莎弥拉",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_06",
+          "name": "伊芙琳",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_05",
+          "name": "阿萝拉",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_4_07",
+          "name": "格雷福斯",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_11",
+          "name": "派克",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "15%【暴击率】，12%【暴击倍率】"
+        },
+        {
+          "countLabel": "3 人",
+          "effect": "20%【暴击率】，16%【暴击倍率】"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "25%【暴击率】，20%【暴击倍率】"
+        },
+        {
+          "countLabel": "5 人",
+          "effect": "35%【暴击率】，22%【暴击倍率】。此外，【非主流】获得10%伤害减免。"
+        }
+      ]
+    },
+    {
+      "id": "366",
+      "name": "天才",
+      "category": "职业羁绊",
+      "breakpoints": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "unique": false,
+      "hasEmblem": true,
+      "members": [
+        {
+          "championId": "jcc_s19_1_08",
+          "name": "妮蔻",
+          "cost": 1
+        },
+        {
+          "championId": "jcc_s19_2_11",
+          "name": "拉克丝",
+          "cost": 2
+        },
+        {
+          "championId": "jcc_s19_3_05",
+          "name": "艾克",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_3_10",
+          "name": "玛尔扎哈",
+          "cost": 3
+        },
+        {
+          "championId": "jcc_s19_4_01",
+          "name": "拉露恩",
+          "cost": 4
+        },
+        {
+          "championId": "jcc_s19_5_18",
+          "name": "迦娜",
+          "cost": 5
+        }
+      ],
+      "tiers": [
+        {
+          "countLabel": "2 人",
+          "effect": "2【法力回复】"
+        },
+        {
+          "countLabel": "3 人",
+          "effect": "3【法力回复】"
+        },
+        {
+          "countLabel": "4 人",
+          "effect": "5【法力回复】"
+        },
+        {
+          "countLabel": "5 人",
+          "effect": "6【法力回复】；生命值最低的友军治疗自身相当于【天才】10%造成伤害的生命值。"
+        }
+      ]
+    },
+    {
+      "id": "531",
+      "name": "节奏大师",
+      "category": "种族羁绊",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "hasEmblem": false,
+      "members": [
+        {
+          "championId": "jcc_s19_5_12",
+          "name": "芮尔",
+          "cost": 5
+        }
+      ],
+      "tiers": []
+    }
+  ]
+}
