@@ -130,3 +130,20 @@ Third-party notices
    rules are marked as unverified. Those values are NOT treated as verified
    China-server constants in this project. No AITFT source code or data files
    are copied into this repository.
+
+
+8. jcc_s18 augment-icon matching algorithm
+   Repository: https://github.com/zhansan379/jcc_s18
+   Copyright (c) 2026 zhansan379
+   License: MIT
+   The color-mask extraction, bounding-box scale normalization, translated IoU
+   ranking, and best-score/runner-up-gap rejection approach from
+   core/augments.py is ported into AugmentIconMatcher.kt. This is an algorithmic
+   Kotlin adaptation; no S18 augment images, icon templates, or season data are
+   copied. S19 CN templates must be independently sourced and patch-pinned.
+   Modified/new files:
+   - app/src/main/java/com/chesscoach/AugmentIconMatcher.kt
+   - app/src/test/java/com/chesscoach/AugmentIconMatcherTest.kt
+
+   The MIT License text reproduced in section 5 applies; the original notice
+   and disclaimer are retained above.
