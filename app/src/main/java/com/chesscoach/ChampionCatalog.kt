@@ -15,7 +15,9 @@ data class ChampionCatalog(
     val gamePatch: String,
     val locale: String,
     val source: String,
-    val entries: List<ChampionCatalogEntry>
+    val entries: List<ChampionCatalogEntry>,
+    val productId: String,
+    val region: String
 ) {
     fun nameToEntry(): Map<String, ChampionCatalogEntry> =
         entries.flatMap { entry -> (entry.aliases + entry.name).distinct().map { it to entry } }.toMap()
@@ -47,8 +49,11 @@ object ChampionCatalogLoader {
             val patch = root.optString("gamePatch")
             val locale = root.optString("locale")
             val source = root.optString("source")
+            val productId = root.optString("productId")
+            val region = root.optString("region")
             if (setId != EXPECTED_SET || patch != EXPECTED_PATCH ||
-                locale != EXPECTED_LOCALE || source.isBlank()
+                locale != EXPECTED_LOCALE || source.isBlank() ||
+                productId != GameDataIdentity.PRODUCT_JCC_CN || region != GameDataIdentity.REGION_CN
             ) return null
 
             val data = root.optJSONArray("data") ?: return null
@@ -70,7 +75,7 @@ object ChampionCatalogLoader {
             ) return null
             val allNames = entries.flatMap { it.aliases + it.name }
             if (allNames.size != allNames.distinct().size) return null
-            ChampionCatalog(setId, patch, locale, source, entries)
+            ChampionCatalog(setId, patch, locale, source, entries, productId, region)
         } catch (_: Exception) {
             null
         }
