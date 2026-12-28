@@ -82,7 +82,9 @@ class CaptureService : Service() {
     @Volatile private var paddleOcrEngine: PaddleOcrEngine? = null
     private val frameChangeMonitor = FrameChangeMonitor()
     // Per-match temporal context; bounded and reset with this capture-service session.
-    private val matchMemory = GameSessionMemory()\n    private val augmentCatalog by lazy { AugmentCatalogLoader.load(assets) }\n    @Volatile private var augmentCatalogWarningLogged = false
+    private val matchMemory = GameSessionMemory()
+    private val augmentCatalog by lazy { AugmentCatalogLoader.load(assets) }
+    @Volatile private var augmentCatalogWarningLogged = false
     private var lastOcrTime = 0L
     private var frameCount = 0
     private var recognizerCreated = false
