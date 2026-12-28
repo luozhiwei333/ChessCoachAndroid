@@ -57,4 +57,11 @@ class AgentContractsTest {
         } catch (_: IllegalArgumentException) { }
     }
 
+
+    @Test fun blocksUnimplementedActionPreconditions() {
+        val obs = observation()
+        val action = PlannedGameAction("xp", GameActionType.BUY_XP, rationale = "test", basedOnFrameId = "f1")
+        assertEquals(ActionGateResult.Rejected("action_preconditions_not_implemented"), ActionPreconditionGate.validate(obs, action, 10_100L))
+    }
+
 }
