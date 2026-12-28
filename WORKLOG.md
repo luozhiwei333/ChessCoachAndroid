@@ -1,0 +1,157 @@
+# Project Work Log & Handoff
+
+> Canonical continuity record for future development sessions. Read this file before changing code.
+> Update it in the same work session as every meaningful implementation, test, build, or release.
+> Keep entries factual: distinguish implemented, CI-verified, APK-produced, and real-device-verified.
+
+## Project identity
+
+- Repository: `luozhiwei333/ChessCoachAndroid`
+- Active branch: `ppocrv6-android-experiment`
+- Product: Android assistant for **金铲铲之战国服 S19** (JCC CN; not PC TFT / 云顶之弈).
+- Goal: progress toward reliable full-game automated play, with explicit safety gates and a human-supervised test cycle.
+- User's device: Android; official JCC CN client. User normally plays in mainland China without VPN; VPN can introduce network instability.
+- User has agreed to install test APKs, perform real-device tests, and return diagnostic logs for iterative debugging.
+- Do not ask the user to re-upload already available materials without a compelling reason. Do not repeat old-version uninstall advice.
+
+## Operating rules for every future session
+
+1. Read this file and inspect the current branch HEAD before making changes. Never rely on a previous chat summary as the sole source of truth.
+2. Inspect the actual current source and tests before assuming paths, APIs, or architecture.
+3. Work on the active branch unless the user explicitly changes it.
+4. After each coherent code change: run or inspect the relevant CI workflow, record commit SHA/run ID/status, and investigate failures. Never call a queued/running build successful.
+5. Only call an APK a deliverable after the workflow is completed successfully and its APK artifact is confirmed. Provide a verified artifact/download route; never invent one.
+6. Keep separate status labels: **implemented**, **unit-tested**, **CI passed**, **APK artifact confirmed**, **real-device verified**.
+7. Do not claim background work between user messages. Continue when the user returns.
+8. Safety is fail-closed: no stale-frame actions, no actions on uncertain state, no replay of an action after timeout without observing a fresh frame, and stop actions on network loss.
+9. Accessibility gesture completion means only Android completed the gesture; it is not proof that the game action succeeded. Require fresh-frame state verification.
+10. Mainland network compatibility must be addressed honestly. Do not assume an overseas OpenAI endpoint is reliably reachable without VPN. Keep cloud provider transport abstract/configurable and do not hardcode credentials.
+11. Do not fabricate JCC CN S19 champion portraits, device calibration, board identity, or live game observations. Empty verified asset manifests mean no approved templates exist yet.
+12. Respect third-party licenses and image/game-asset redistribution restrictions.
+
+## User experience requirements
+
+- Commercial-quality app icon, visual system, main/settings screens, and in-game overlay.
+- Separate controls for recognition start/pause and overlay show/hide.
+- Minimize overlay into a draggable circular bubble; tapping restores it.
+- Overlay transparency control.
+- Do not interfere in lobby/loading/non-game screens.
+- Focus on user's own board. Ask for opponent scouting only when it materially changes a decision and specify exactly what to inspect.
+- Full automation is the long-term goal, but begin real-device testing with diagnostics and tightly gated single-step actions.
+
+## Architecture and verified facts at last audit
+
+### Android runtime
+- Existing MediaProjection + AccessibilityService implementation is present; do not create a duplicate screenshot service.
+- `CaptureService` owns capture lifecycle and publishes frames only when the game package is foreground and screen appears to be in-game.
+- Latest frame freshness target: 1.5 seconds; source timeout: 6 seconds.
+- Pausing recognition clears latest frame and resets temporal trackers.
+- Projection stop/revocation clears capture state.
+- `ChessCoachAccessibilityService`:
+  - tracks a singleton instance on `onServiceConnected`;
+  - checks foreground package against target game before dispatch;
+  - uses `dispatchGesture` with normalized coordinates;
+  - disables automation and clears in-flight state on interrupt/destroy;
+  - reports Android gesture completion only, not game success.
+- `CaptureService.onDestroy` releases capture, closes recognizer, cancels service scope, releases OCR engine, removes overlays, and quits capture thread.
+- The exact app service binding/lifecycle integration still needs review and tests.
+
+### Agent integration
+- `SingleStepAgentCoordinator` and agent contracts exist.
+- A concrete `AgentActionExecutor` adapter connecting coordinator actions to the AccessibilityService has **not** been implemented/verified.
+- The observation source / cloud decision provider / executor full lifecycle binding is incomplete.
+- Existing `ActionPreconditionGate` currently allows only tightly constrained BUY_SHOP_SLOT and CHOOSE_AUGMENT cases plus NO_OP; MOVE_UNIT and several other actions deliberately reject due to incomplete evidence.
+- Action result verification must use a fresh frame; a gesture callback alone is not success.
+- Existing network monitor uses Android `ConnectivityManager` and `NetworkCallback`, requiring INTERNET + VALIDATED and releasing callback on close. Verify actual current source before modifying.
+
+### Visual data and S19
+- S19 catalog files exist for 94 champions and 49 traits, marked third-party unverified and tied to JCC CN S19 19.2d zh_CN metadata.
+- Trait catalog validates identity, links, IDs, member costs and thresholds. Synergy evaluator is deterministic but not yet fed reliable live board data.
+- Board adapter/calibration contracts and verifier tests exist. Real device calibration is not yet loaded/generated in CaptureService.
+- Portrait template manifest `app/src/main/assets/s19_visual_assets_zh_cn.json` intentionally has an empty asset list; no game image assets have passed rights and client-identity verification.
+- Diagnostic board/shop OCR does not yet equal trusted agent observations; board/shop data has not been fully integrated into the trusted decision path.
+
+### Dataset / open-source audit
+- Public gameplay metadata catalog exists at `data/public_gameplay_sources/s19_cn_video_catalog.json`; currently metadata-only entries, not frame-verified or licensed for download/training/redistribution.
+- Do not infer that a public video has been watched or that metadata grants rights to extract/redistribute frames.
+- Open-source audit notes are in repository docs; re-check license before reuse. In particular, avoid importing unlicensed game images and incompatible PC TFT assets.
+
+## Previous implementation milestones
+
+- S19 champion/trait catalogs, strict loader, synergy evaluator, and tests.
+- Board observation adapter and calibration contracts/verifier with multi-frame, frame fingerprint, build, aspect-ratio, and anchor uniqueness checks.
+- Visual asset catalog supports champion portrait templates with champion ID/star-level metadata and validates manifest identity, hashes, image bounds, and redistribution permission.
+- CaptureService lazy-loads the visual manifest and logs missing/invalid template status; empty manifest is intentionally safe.
+- Metadata-only public gameplay video catalog, validator, tests, and dataset rights documentation.
+- Workflow concurrency control for Android APK builds.
+- Latest prior confirmed successful Android APK Build before the diagnostics change: run `52348645057`, commit `b6b851e3230819f83f134d367138ceaf73e3f793`, conclusion success. This proves that workflow succeeded for that SHA; check artifacts separately before asserting a downloadable APK exists.
+
+## Current work session — 2026-12-29
+
+### Changes made
+- Added `app/src/main/java/com/chesscoach/automation/agent/AgentDiagnosticBuffer.kt`.
+  - Structured allowlisted categories/outcomes.
+  - Bounded in-memory buffer (default 500, max 5000) with eviction counter.
+  - JSON Lines export.
+  - Excludes screenshots, OCR text, account/device identifiers, raw frame IDs, and free-form model output.
+  - No automatic upload; caller controls persistence/export.
+- Added `app/src/test/java/com/chesscoach/automation/agent/AgentDiagnosticBufferTest.kt`.
+  - Covers bounded buffer/evictions, export fields, rejection of free-form reason text, invalid capacity, and clear semantics.
+- Diagnostic implementation commit: `0a82ef33cd0cc3a0e7b8f549c2cf809b30f70ba7`.
+- Test commit and current branch HEAD: `a5663cb13ae9548ed383f8a714485b0f5e1e3fd5`.
+- Workflow run `52349381830` for HEAD `a5663cb13ae9548ed383f8a714485b0f5e1e3fd5` was observed **in_progress** at last check. Steps through visual asset tests, cloud gateway tests, and PP-OCRv6 model verification had succeeded; **Build Debug APK** was still running; artifact upload had not yet run. Recheck before reporting status.
+
+### Important code review findings
+- The diagnostics buffer is currently a standalone component. It is **not yet wired** into CaptureService, coordinator, network monitor, or accessibility execution.
+- Current JSON quoting is safe for current enum/reason-code values, but if any future free-form string field is added, use a real JSON serializer rather than concatenation.
+- Current tests were added but their CI result is not yet known; do not claim tests passed until run completion is confirmed.
+
+## Prioritized next work
+
+### P0 — Verify current build
+1. Poll workflow run `52349381830` until completed.
+2. Inspect all job steps and artifact list.
+3. If failed, fetch logs and fix; if success, confirm APK artifact name/download URL and record it.
+4. If successful artifact exists, provide the user the verified APK route and a short safe test checklist.
+
+### P1 — Make diagnostics useful in real testing
+1. Inspect existing `coach.log` and export/share UI implementation before changing.
+2. Integrate structured diagnostics with capture lifecycle, recognition pause/resume, network changes, coordinator decisions, execution rejection/completion, and fresh-frame verification.
+3. Persist bounded logs locally (rotation/size cap); expose explicit user-triggered export/share. Never auto-upload.
+4. Include build/version, app/game version if safely available, frame freshness, confidence, reason codes, and durations; do not log account identifiers or unnecessary content.
+5. Add tests for persistence, rotation, redaction, and export correctness.
+
+### P2 — Service lifecycle and action execution
+1. Inspect full current implementations of CaptureService, ChessCoachAccessibilityService, AgentNetworkMonitor, SingleStepAgentCoordinator, observation source, and decision provider.
+2. Design a testable runtime owner/state machine with idempotent start/stop and explicit states (disabled, waiting for game, capturing, decision pending, executing, verifying, stopped/error).
+3. Ensure user recognition toggle, overlay visibility, service destruction, projection revocation, foreground package loss, and network loss stop the pipeline and clear stale frames.
+4. Add a concrete executor adapter only after inspecting exact contracts. Use a strict action allowlist; recheck current frame, foreground package, user enablement, and network immediately before dispatch.
+5. Require a fresh observation and action-specific verifier after dispatch. On timeout, state is unknown; do not replay action blindly.
+
+### P3 — Trusted game observations
+1. Keep board/shop observations diagnostic-only until same-frame identity/confidence/calibration checks pass.
+2. Do not invent or silently trust device calibration or portrait templates.
+3. Build test hooks/diagnostic evidence path to make future user-provided device test results actionable.
+4. Use public gameplay material only under explicit rights and correct JCC CN S19 verification.
+
+## Session update template
+
+For each future work session, append:
+- Date/session:
+- Starting branch HEAD:
+- Files changed:
+- Commit SHA(s):
+- CI run ID/status/conclusion:
+- APK artifact confirmed? (yes/no + exact name)
+- Tests run and results:
+- Real-device evidence (if any):
+- Open blockers:
+- Exact next action:
+
+## User test protocol (when a verified APK is available)
+
+- Confirm app version/build number and Android version.
+- First test app launch, permissions, overlay show/hide/minimize/restore, recognition pause/resume, and clean stop.
+- Then test capture/diagnostic-only in lobby and in a real match; confirm no actions occur while paused or outside the match.
+- Only enable single-step actions after the build explicitly indicates they are enabled and their preconditions pass.
+- Export diagnostics using the in-app explicit action and share the file. The log must be scrubbed of private identifiers before any external sharing.
