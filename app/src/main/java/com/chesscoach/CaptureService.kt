@@ -535,7 +535,8 @@ class CaptureService : Service() {
                     lines = selectedLines,
                     imageWidth = selectedWidth,
                     imageHeight = selectedHeight,
-                    engineName = selectedEngine
+                    engineName = selectedEngine,
+                    frameChangedRegions = frameChangedRegions
                 )
             } catch (e: Exception) {
                 log("识别启动/推理异常：${e.message}")
@@ -574,7 +575,8 @@ class CaptureService : Service() {
         lines: List<OcrLine>,
         imageWidth: Int,
         imageHeight: Int,
-        engineName: String
+        engineName: String,
+        frameChangedRegions: Set<String>
     ) {
         val coachUiMarkers = listOf(
             "CHESS COACH", "对局控制", "悬浮助手外观",
