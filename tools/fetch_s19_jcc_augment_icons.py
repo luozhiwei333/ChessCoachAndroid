@@ -170,6 +170,7 @@ def main() -> int:
     parser.add_argument("--out", default=OUT)
     parser.add_argument("--no-images", action="store_true")
     parser.add_argument("--limit", type=int, default=0, help="download only the first N entries for a smoke test")
+    parser.add_argument("--no-retain", action="store_true", help="verify and hash images, then delete binary files")
     args = parser.parse_args()
 
     source_url = API
@@ -193,6 +194,7 @@ def main() -> int:
         if not url or args.no_images:
             entry["stagedPath"] = None
             entry["sha256"] = None
+            entry["imageVerified"] = None
             continue
         try:
             blob, content_type = get_bytes(url)
@@ -203,13 +205,19 @@ def main() -> int:
             path = os.path.join(args.out, filename)
             with open(path, "wb") as output:
                 output.write(blob)
-            entry["stagedPath"] = os.path.relpath(path, ROOT).replace(os.sep, "/")
             entry["sha256"] = hashlib.sha256(blob).hexdigest()
+            entry["imageVerified"] = True
+            if args.no_retain:
+                os.remove(path)
+                entry["stagedPath"] = None
+            else:
+                entry["stagedPath"] = os.path.relpath(path, ROOT).replace(os.sep, "/")
             downloaded += 1
         except Exception as exc:
             failures.append({"id": entry["id"], "name": entry["name"], "error": str(exc)})
             entry["stagedPath"] = None
             entry["sha256"] = None
+            entry["imageVerified"] = False
         time.sleep(0.08)
 
     version_counts = {}
@@ -231,6 +239,7 @@ def main() -> int:
         "apiError": api_error,
         "sourceStatus": "third_party_unverified_candidate",
         "redistributionAllowed": False,
+        "binaryRetention": not args.no_retain,
         "catalogCount": len(entries),
         "sourceCatalogCount": source_catalog_count,
         "sourceVersionCounts": version_counts,
