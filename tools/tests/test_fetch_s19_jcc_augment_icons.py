@@ -32,7 +32,7 @@ class FetchS19JccAugmentIconsTest(unittest.TestCase):
     def test_reconciles_by_id_and_name_and_attaches_description(self):
         stats = [{"id": "hex_1", "name": "测试符文", "sourceUrl": "https://img.dataj.cc/a.png"}]
         api = [{"id": "hex_1", "name": "测试符文", "sourceUrl": "https://img.dataj.cc/a.png",
-                "description": "效果描述", "sourceVersion": "19.19.1", "setId": "19"}]
+                "description": "效果描述", "sourceVersion": "19.2d", "setId": "19"}]
         result = MODULE.reconcile_stats_with_catalog(stats, api)[0]
         self.assertTrue(result["apiMatched"])
         self.assertEqual("id_and_name", result["apiMatchMethod"])
@@ -46,6 +46,30 @@ class FetchS19JccAugmentIconsTest(unittest.TestCase):
         result = MODULE.reconcile_stats_with_catalog(stats, api)[0]
         self.assertTrue(result["apiMatched"])
         self.assertEqual("name_and_icon", result["apiMatchMethod"])
+
+    def test_rejects_cross_patch_api_description_even_when_id_and_name_match(self):
+        stats = [{"id": "hex_1", "name": "测试符文",
+                  "sourceUrl": "https://img.dataj.cc/a.png",
+                  "description": "当前19.2d页面描述"}]
+        api = [{"id": "hex_1", "name": "测试符文",
+                "sourceUrl": "https://img.dataj.cc/a.png",
+                "description": "旧版本描述", "sourceVersion": "19.19.1", "setId": "19"}]
+        result = MODULE.reconcile_stats_with_catalog(stats, api)[0]
+        self.assertFalse(result["apiMatched"])
+        self.assertIsNone(result["apiId"])
+        self.assertEqual("当前19.2d页面描述", result["description"])
+
+    def test_rejects_api_rows_without_exact_patch_identity(self):
+        stats = [{"id": "hex_1", "name": "测试符文",
+                  "sourceUrl": "https://img.dataj.cc/a.png"}]
+        for api_row in (
+            {"id": "hex_1", "name": "测试符文", "sourceUrl": "https://img.dataj.cc/a.png",
+             "description": "描述", "sourceVersion": "19.2d", "setId": "18"},
+            {"id": "hex_1", "name": "测试符文", "sourceUrl": "https://img.dataj.cc/a.png",
+             "description": "描述", "sourceVersion": "", "setId": "19"},
+        ):
+            result = MODULE.reconcile_stats_with_catalog(stats, [api_row])[0]
+            self.assertFalse(result["apiMatched"])
 
     def test_does_not_reconcile_same_name_with_different_icon(self):
         stats = [{"id": "stats_1", "name": "测试符文", "sourceUrl": "https://img.dataj.cc/a.png"}]
