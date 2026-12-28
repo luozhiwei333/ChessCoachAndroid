@@ -138,16 +138,44 @@ object ActionResultVerifier {
                 }
             }
             GameActionType.BUY_XP -> {
-                val oldGold = before.gold?.value
-                val newGold = after.gold?.value
-                if (oldGold == null || newGold == null) ActionVerification(VerificationStatus.INCONCLUSIVE, "gold_delta_unknown")
-                else if (newGold < oldGold) ActionVerification(VerificationStatus.CONFIRMED, "gold_decreased_after_xp_purchase")
-                else ActionVerification(VerificationStatus.NOT_CONFIRMED, "xp_purchase_not_reflected")
+                val oldGold = before.gold
+                val newGold = after.gold
+                val oldXp = before.experience
+                val newXp = after.experience
+                val oldLevel = before.level
+                val newLevel = after.level
+                val evidenceIsFreshAndConfident =
+                    oldGold?.frameId == before.frame.frameId && newGold?.frameId == after.frame.frameId &&
+                    oldXp?.frameId == before.frame.frameId && newXp?.frameId == after.frame.frameId &&
+                    oldLevel?.frameId == before.frame.frameId && newLevel?.frameId == after.frame.frameId &&
+                    listOf(oldGold, newGold, oldXp, newXp, oldLevel, newLevel).all { it != null && it.confidence >= 0.90f && it.value != null }
+                if (!evidenceIsFreshAndConfident) {
+                    ActionVerification(VerificationStatus.INCONCLUSIVE, "xp_purchase_evidence_incomplete")
+                } else if (newGold!!.value!! < oldGold!!.value!! &&
+                    (newXp!!.value!! > oldXp!!.value!! || newLevel!!.value!! > oldLevel!!.value!!)
+                ) {
+                    ActionVerification(VerificationStatus.CONFIRMED, "gold_and_experience_or_level_delta_observed")
+                } else {
+                    ActionVerification(VerificationStatus.INCONCLUSIVE, "xp_purchase_effect_not_fully_observed")
+                }
             }
             GameActionType.REFRESH_SHOP -> {
-                if (before.shop.size != 5 || after.shop.size != 5) ActionVerification(VerificationStatus.INCONCLUSIVE, "shop_not_fully_observed")
-                else if (before.shop.map { it.championId?.value } != after.shop.map { it.championId?.value }) {
-                    ActionVerification(VerificationStatus.CONFIRMED, "shop_contents_changed")
+                fun completeReliableShop(observation: GameObservation): List<String>? {
+                    if (observation.shop.size != 5 || observation.shop.map { it.slot }.toSet() != (0..4).toSet()) return null
+                    val ids = observation.shop.sortedBy { it.slot }.map { slot ->
+                        val champion = slot.championId ?: return null
+                        val id = champion.value ?: return null
+                        if (id.isBlank() || champion.frameId != observation.frame.frameId || champion.confidence < 0.90f) return null
+                        id
+                    }
+                    return ids
+                }
+                val oldShop = completeReliableShop(before)
+                val newShop = completeReliableShop(after)
+                if (oldShop == null || newShop == null) {
+                    ActionVerification(VerificationStatus.INCONCLUSIVE, "shop_evidence_incomplete")
+                } else if (oldShop != newShop) {
+                    ActionVerification(VerificationStatus.CONFIRMED, "reliable_shop_contents_changed")
                 } else ActionVerification(VerificationStatus.INCONCLUSIVE, "shop_change_not_observed")
             }
             GameActionType.CHOOSE_AUGMENT -> ActionVerification(
