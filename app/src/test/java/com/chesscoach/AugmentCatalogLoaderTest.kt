@@ -13,6 +13,8 @@ class AugmentCatalogLoaderTest {
           "setId": "19",
           "gamePatch": "$patch",
           "locale": "zh_CN",
+          "productId": "jcc_cn",
+          "region": "CN",
           "source": "verified-cn-build",
           "data": [$data]
         }
@@ -26,6 +28,11 @@ class AugmentCatalogLoaderTest {
         assertEquals("zh_CN", catalog.locale)
         assertEquals("aug_001", catalog.aliases()["测试强化符文"])
         assertEquals("获得明确的测试效果。", catalog.entries.single().description)
+    }
+
+    @Test fun rejectsTftCnCatalogAndNonCnRegion() {
+        assertNull(AugmentCatalogLoader.parse(json().replace("\"productId\": \"jcc_cn\"", "\"productId\": \"tft_cn\"")))
+        assertNull(AugmentCatalogLoader.parse(json().replace("\"region\": \"CN\"", "\"region\": \"TW\"")))
     }
 
     @Test fun rejectsWrongPatchOrLocale() {
