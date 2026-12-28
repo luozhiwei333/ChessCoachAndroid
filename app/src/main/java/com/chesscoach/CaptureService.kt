@@ -71,6 +71,7 @@ class CaptureService : Service() {
     }
 
     private val ocrBusy = AtomicBoolean(false)
+    private val frameChangeMonitor = FrameChangeMonitor()
     private var lastOcrTime = 0L
     private var frameCount = 0
     private var recognizerCreated = false
@@ -269,10 +270,18 @@ class CaptureService : Service() {
                     frameCount++
                     if (!recognitionEnabled) {
                         image.close()
+                    } else if (image.width <= image.height) {
+                        // 金铲铲实战画面为横屏；竖屏通常是主程序、桌面或授权页面。
+                        image.close()
+                        if (frameCount % 60 == 0) log("跳过竖屏画面，等待横屏游戏")
                     } else {
                         val now = SystemClock.elapsedRealtime()
-                        if (now - lastOcrTime >= 5000 && ocrBusy.compareAndSet(false, true)) {
+                        val elapsed = now - lastOcrTime
+                        val changed = frameChangeMonitor.shouldAnalyze(image)
+                        val shouldRunOcr = lastOcrTime == 0L || (changed && elapsed >= 1200L) || elapsed >= 5000L
+                        if (shouldRunOcr && ocrBusy.compareAndSet(false, true)) {
                             lastOcrTime = now
+                            if (changed) log("画面关键区域发生变化，触发识别")
                             processImage(image)
                         } else {
                             image.close()
