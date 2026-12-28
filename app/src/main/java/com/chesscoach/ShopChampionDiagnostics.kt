@@ -13,7 +13,9 @@ object ShopChampionDiagnostics {
         val normalizedCenterX: Float,
         val normalizedCenterY: Float,
         val confidence: Float,
-        val text: String
+        val text: String,
+        val normalizedBoxWidth: Float = 0f,
+        val normalizedBoxHeight: Float = 0f
     )
 
     data class RowHypothesis(
@@ -49,7 +51,9 @@ object ShopChampionDiagnostics {
                 normalizedCenterX = ((line.left + line.right) / 2f / imageWidth).coerceIn(0f, 1f),
                 normalizedCenterY = ((line.top + line.bottom) / 2f / imageHeight).coerceIn(0f, 1f),
                 confidence = line.confidence,
-                text = line.text
+                text = line.text,
+                normalizedBoxWidth = ((line.right - line.left).coerceAtLeast(0)).toFloat() / imageWidth,
+                normalizedBoxHeight = ((line.bottom - line.top).coerceAtLeast(0)).toFloat() / imageHeight
             )
         }
     }
