@@ -646,7 +646,25 @@ class CaptureService : Service() {
         if (missing.isNotEmpty()) {
             return "金铲铲 AI 教练 · 第十一版\n疑似对局画面：${detected.joinToString(" | ")}\n关键数据缺失：${missing.joinToString("、")}\n暂不编造买牌/升级/D牌指令\n${checklist.joinToString("\n")}"
         }
-        return "金铲铲 AI 棋手 · 第十版\n已识别：${detected.joinToString(" | ")}\n商店、棋盘、装备、强化符文尚未接入，暂不输出具体买卖/升级/D牌指令\n${checklist.joinToString("\n")}"
+        val economyActions = EconomyPlanner.plan(
+            EconomyPlanner.State(state.stage, state.level, state.gold, state.hp)
+        )
+        val actionLines = economyActions.map { action ->
+            val label = when (action.type) {
+                EconomyPlanner.ActionType.STABILIZE -> "稳血优先"
+                EconomyPlanner.ActionType.LEVEL -> "人口节奏"
+                EconomyPlanner.ActionType.SAVE -> "经济管理"
+                EconomyPlanner.ActionType.BUY -> "买牌候选"
+                EconomyPlanner.ActionType.ROLL -> "刷新候选"
+            }
+            "• $label：${action.explanation}"
+        }
+        val economyText = if (actionLines.isEmpty()) {
+            "当前阶段暂无足够依据生成经济动作"
+        } else {
+            actionLines.joinToString("\n")
+        }
+        return "金铲铲 AI 教练 · 经济规则试运行\n已识别：${detected.joinToString(" | ")}\n候选运营提示（参考节奏，非自动操作）：\n$economyText\n商店/棋盘/装备/符文尚未接入完整策略链，暂不编造具体买卖与D牌指令\n${checklist.joinToString("\n")}"
     }
     private fun imageToSmallBitmap(image: Image): Bitmap {
         val plane = image.planes[0]
