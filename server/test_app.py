@@ -1,7 +1,7 @@
 import base64
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from fastapi import HTTPException
 import app as gateway
@@ -48,11 +48,8 @@ def valid_payload(**overrides):
 
 
 def fake_client(decision):
-    return SimpleNamespace(
-        responses=SimpleNamespace(
-            parse=lambda **kwargs: SimpleNamespace(output_parsed=decision)
-        )
-    )
+    parse = Mock(return_value=SimpleNamespace(output_parsed=decision))
+    return SimpleNamespace(responses=SimpleNamespace(parse=parse))
 
 
 class ImagePayloadTests(unittest.TestCase):
@@ -107,7 +104,7 @@ class GatewayDecisionTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as context:
                 gateway.decide(payload, authorization="Bearer secret")
         self.assertEqual(context.exception.status_code, 422)
-        model.assert_not_called()
+        model.responses.parse.assert_not_called()
 
     def test_rejects_non_game_screen_before_model_call(self):
         raw = valid_payload(screenState="LOBBY")
@@ -116,7 +113,7 @@ class GatewayDecisionTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as context:
                 gateway.decide(payload, authorization="Bearer secret")
         self.assertEqual(context.exception.status_code, 409)
-        model.assert_not_called()
+        model.responses.parse.assert_not_called()
 
     def test_accepts_one_structured_decision_for_matching_frame(self):
         payload = AgentRequest.model_validate(valid_payload())
