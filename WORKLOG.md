@@ -248,3 +248,31 @@ For each future work session, append:
 - Updated `AgentDiagnosticJournalTest.kt` (commit `7a9cf60e711463196ea8a3c37afff4d59fb71269`) to assert output size and valid JSONL line boundaries.
 - Current code HEAD before this WORKLOG checkpoint: `7a9cf60e711463196ea8a3c37afff4d59fb71269`.
 - This WORKLOG commit is the final checkpoint for the current diagnostic implementation. The next workflow run must validate all changes together; do not treat intermediate cancelled runs as failures in source code or as successful tests.
+
+
+## Session update — 2026-12-29 (network diagnostic transition hook)
+
+### Starting-state verification
+- Confirmed active branch HEAD before this change: `aa285d07b8e3a148b16ed1a137303c76123f8d12`.
+- Confirmed this HEAD matches the latest WORKLOG checkpoint.
+- Android workflow run `52351309556` targets that exact HEAD and remains `in_progress`.
+- Its `Check project work log freshness` step passed. At the last inspection, the job was still in Gradle setup; all tests/build/upload steps remained pending and no artifact existed.
+- The older run `52350800338` ended `cancelled`; it is not a source failure and produced no artifact. Attempting to retrieve its job log returned BlobNotFound, so no further failure diagnosis is possible from that run.
+
+### Implemented — network availability observer
+- Updated `app/src/main/java/com/chesscoach/AgentNetworkMonitor.kt` (commit `6b85d68c3837d369269769a96220a16bcb39343d`).
+  - Added an optional `onAvailabilityChanged(Boolean)` callback with a no-op default, preserving existing construction call sites.
+  - Reports the initial validated-route state and subsequent validated/unvalidated transitions.
+  - Deduplicates repeated status notifications.
+  - Isolates observer exceptions so diagnostic consumers cannot alter network state or automation behavior.
+  - Emits unavailable on close; monitor still requires INTERNET + VALIDATED and does not claim that a specific cloud provider is reachable.
+- Added Android-free `AgentNetworkStatusPublisher.kt` (commit `db7e5dc98c9ad595f24cdd47e4cd6637d883d69f`) to deduplicate transitions and isolate observer failures.
+- Added `AgentNetworkStatusPublisherTest.kt` (commit `2f01a4b77d045329d3ba85c63a3b05238b3aed98`) covering initial/duplicate/changed states and callback exception isolation.
+- These tests are implemented but have not yet been run locally or verified by CI.
+
+### Current state and next actions
+- The network monitor now exposes a safe hook; it is not yet instantiated by the app runtime or wired to the diagnostic journal. Do not claim end-to-end network telemetry.
+- Current code commits since the previous checkpoint: `6b85d68c3837d369269769a96220a16bcb39343d`, `db7e5dc98c9ad595f24cdd47e4cd6637d883d69f`, `2f01a4b77d045329d3ba85c63a3b05238b3aed98`.
+- Next WORKLOG commit is the required checkpoint and will trigger a new Android workflow. Inspect freshness, unit tests, APK build, and artifact before claiming verification.
+- After CI, continue by designing a small testable agent-runtime state machine and auditing exact Android service lifecycle ownership before wiring the coordinator. Keep action execution disabled until fresh-frame and foreground/network/user-enable gates are proven.
+- No new APK artifact or real-device verification has been confirmed for these changes.
