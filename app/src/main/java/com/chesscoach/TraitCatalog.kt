@@ -47,7 +47,8 @@ object TraitCatalogLoader {
         null
     }
 
-    internal fun parse(json: String, champions: ChampionCatalog? = null): TraitCatalog? = try {
+    internal fun parse(json: String, champions: ChampionCatalog? = null): TraitCatalog? {
+        return try {
         val root = JSONObject(json)
         if (root.optInt("schemaVersion", -1) != 1 ||
             root.optString("setId") != "19" ||
@@ -121,7 +122,8 @@ object TraitCatalogLoader {
             }
         }
         TraitCatalog("19", "19.2d", "zh_CN", root.optString("source"), entries)
-    } catch (_: Exception) {
-        null
+        } catch (_: Exception) {
+            null
+        }
     }
 }
