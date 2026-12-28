@@ -26,6 +26,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Run visual asset fetcher unit tests
+        run: python3 -m unittest discover -s tools/tests -p 'test_*.py'
+
       - name: Download and verify PP-OCRv6 models
         run: bash scripts/download_ppocrv6_models.sh
 
