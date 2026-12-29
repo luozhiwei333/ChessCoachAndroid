@@ -7,9 +7,12 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -20,6 +23,7 @@ import kotlin.math.min
 /** Holds only a small, recent frame captured while the official game was foreground. */
 object LatestCapturePreview {
     private const val MAX_WIDTH = 640
+    private const val MAX_AGE_MS = 15_000L
     private var latest: Bitmap? = null
     private var lastUpdateElapsedMs = 0L
 
@@ -37,10 +41,17 @@ object LatestCapturePreview {
     }
 
     @Synchronized
-    fun hasPreview(): Boolean = latest != null && !latest!!.isRecycled
+    fun hasPreview(): Boolean {
+        val age = SystemClock.elapsedRealtime() - lastUpdateElapsedMs
+        return latest?.isRecycled == false && age in 0L..MAX_AGE_MS
+    }
 
     @Synchronized
-    fun obtainCopy(): Bitmap? = latest?.takeIf { !it.isRecycled }?.copy(Bitmap.Config.ARGB_8888, false)
+    fun obtainCopy(): Bitmap? {
+        val age = SystemClock.elapsedRealtime() - lastUpdateElapsedMs
+        if (age !in 0L..MAX_AGE_MS) return null
+        return latest?.takeIf { !it.isRecycled }?.copy(Bitmap.Config.ARGB_8888, false)
+    }
 }
 
 class ShopCalibrationActivity : Activity() {
@@ -48,52 +59,28 @@ class ShopCalibrationActivity : Activity() {
     private lateinit var preview: ShopCalibrationPreviewView
     private lateinit var progress: TextView
     private var previewBitmap: Bitmap? = null
+    private var gameBuild: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         previewBitmap = LatestCapturePreview.obtainCopy()
         val bitmap = previewBitmap
         if (bitmap == null) {
-            Toast.makeText(this, "还没有游戏画面样本。先进入真实对局、展开商店并开启识别，再返回这里。", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "游戏画面样本已过期。回到真实对局，展开商店并开启识别，再返回这里。", Toast.LENGTH_LONG).show()
             finish()
             return
         }
-        val gameBuild = try {
+        gameBuild = try {
             @Suppress("DEPRECATION")
             packageManager.getPackageInfo(ChessCoachAccessibilityService.TARGET_GAME_PACKAGE, 0).versionName.orEmpty()
-        } catch (_: Exception) {
-            ""
-        }
+        } catch (_: Exception) { "" }
         if (gameBuild.isBlank()) {
             Toast.makeText(this, "无法读取金铲铲客户端版本，暂不能保存校准。", Toast.LENGTH_LONG).show()
             finish()
             return
         }
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(13, 20, 31))
-            setPadding(dp(14), dp(14), dp(14), dp(14))
-        }
-        root.addView(TextView(this).apply {
-            text = "商店位置校准"
-            textSize = 22f
-            setTextColor(Color.WHITE)
-            setPadding(0, 0, 0, dp(8))
-        })
-        root.addView(TextView(this).apply {
-            text = "在下方最近的游戏截图中，依次点击五个商店卡牌的弈子名称文字中心，必须从左到右。不要点卡牌头像或价格。"
-            textSize = 13f
-            setTextColor(Color.rgb(190, 203, 222))
-            setPadding(0, 0, 0, dp(10))
-        })
-        progress = TextView(this).apply {
-            text = "已选择 0 / 5"
-            textSize = 14f
-            setTextColor(Color.rgb(116, 215, 166))
-            setPadding(0, 0, 0, dp(8))
-        }
-        root.addView(progress)
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         preview = ShopCalibrationPreviewView(this).apply {
             setImage(bitmap)
             onPointAdded = { point ->
@@ -104,17 +91,47 @@ class ShopCalibrationActivity : Activity() {
                 }
             }
         }
-        root.addView(preview, LinearLayout.LayoutParams(-1, 0, 1f))
-        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        controls.addView(Button(this).apply {
+        root.addView(preview, FrameLayout.LayoutParams(-1, -1))
+
+        val topPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setBackgroundColor(Color.argb(205, 10, 18, 30))
+        }
+        topPanel.addView(TextView(this).apply {
+            text = "商店位置校准 · ${gameBuild}"
+            textSize = 17f
+            setTextColor(Color.WHITE)
+        })
+        topPanel.addView(TextView(this).apply {
+            text = "确认截图中商店已展开，依次点击五张卡牌的弈子名称文字中心，从左到右；不要点头像或价格。"
+            textSize = 12f
+            setTextColor(Color.rgb(210, 220, 235))
+        })
+        root.addView(topPanel, FrameLayout.LayoutParams(-1, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+
+        val bottomPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setBackgroundColor(Color.argb(220, 10, 18, 30))
+        }
+        progress = TextView(this).apply {
+            text = "已选择 0 / 5"
+            textSize = 14f
+            setTextColor(Color.rgb(116, 215, 166))
+            setPadding(0, 0, dp(8), 0)
+        }
+        bottomPanel.addView(progress, LinearLayout.LayoutParams(0, dp(48), 1f))
+        bottomPanel.addView(Button(this).apply {
             text = "重置"
             setOnClickListener {
                 selected.clear()
                 preview.setMarkers(emptyList())
                 progress.text = "已选择 0 / 5"
             }
-        }, LinearLayout.LayoutParams(0, dp(52), 1f))
-        controls.addView(Button(this).apply {
+        }, LinearLayout.LayoutParams(dp(92), dp(48)))
+        bottomPanel.addView(Button(this).apply {
             text = "保存五格位置"
             setOnClickListener {
                 if (selected.size != 5) {
@@ -131,12 +148,12 @@ class ShopCalibrationActivity : Activity() {
                 getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
                     .putString("shop_region_calibration", ShopRegionCalibrationCodec.encode(calibration))
                     .apply()
-                Toast.makeText(this@ShopCalibrationActivity, "商店校准已保存。它只适用于当前游戏版本和屏幕比例。", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@ShopCalibrationActivity, "商店校准已保存，仅适用于当前游戏版本和屏幕比例。", Toast.LENGTH_LONG).show()
                 setResult(RESULT_OK)
                 finish()
             }
-        }, LinearLayout.LayoutParams(0, dp(52), 1f))
-        root.addView(controls)
+        }, LinearLayout.LayoutParams(dp(150), dp(48)))
+        root.addView(bottomPanel, FrameLayout.LayoutParams(-1, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         setContentView(root)
     }
 
@@ -155,7 +172,7 @@ private class ShopCalibrationPreviewView(context: android.content.Context) : Vie
     var onPointAdded: ((NormalizedPoint) -> Unit)? = null
     private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(63, 190, 145)
+        color = Color.rgb(63, 220, 160)
         style = Paint.Style.STROKE
         strokeWidth = 4f
     }
