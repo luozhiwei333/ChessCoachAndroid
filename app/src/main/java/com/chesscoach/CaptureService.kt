@@ -941,7 +941,9 @@ class CaptureService : Service() {
         val validation = if (stable != null && calibration != null) {
             calibration.validate(stable.row, frameId, frameWidth, frameHeight, gameBuild)
         } else null
-        val visualQuality = if (validation?.accepted == true && calibration != null) {
+        val visualQuality = if (calibration != null && frameWidth > 0 && frameHeight > 0 &&
+            kotlin.math.abs(frameWidth.toFloat() / frameHeight - calibration.screenAspectRatio) <= 0.04f
+        ) {
             ShopSlotVisualQuality.inspect(frameWidth, frameHeight, calibration) { x, y ->
                 sourceBitmap.getPixel(x, y)
             }.also { quality ->
@@ -959,11 +961,11 @@ class CaptureService : Service() {
             FrameShopEvidence.fromValidation(frameId, calibration, validation)
         } else null
         val reason = when {
-            stable == null -> "stable_five_card_row_not_found"
             calibration == null -> "device_shop_calibration_missing_or_invalid"
+            visualQuality?.allSlotsRendered == false -> visualQuality.reason
+            stable == null -> "stable_five_card_row_not_found"
             gameBuild.isBlank() -> "game_build_unavailable"
             validation == null -> "shop_validation_not_run"
-            visualQuality?.allSlotsRendered == false -> visualQuality.reason
             else -> validation.reason
         }
         return ShopFrameAnalysis(candidates, allRows, candidateRows, stable, calibration, reason, evidence)
