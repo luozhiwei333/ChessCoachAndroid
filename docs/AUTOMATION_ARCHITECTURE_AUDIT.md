@@ -63,3 +63,5 @@ Do not describe the app as an autonomous player until the complete chain is inte
 ## Acceptance statement
 
 Current state: continuous capture/OCR, conditional calibrated shop evidence, conservative action contracts, a single-step coordinator, an HTTPS gateway prototype and a narrow shop gesture adapter exist. Purchase verification now requires full board+bench coverage, but the live capture adapter does not yet provide it. **The production runtime is not integrated, board evidence is not live, the cloud gateway is not deployed, and automatic gameplay is not demonstrated.**
+
+- 2026-12-29 follow-up: `BoardScanCoverageVerifier` now codifies the 37-cell (28 board + 9 bench) explicit classification requirement and has negative-case tests. It is not connected to the live capture path; no per-cell ROI scanner currently emits EMPTY/OCCUPIED/UNKNOWN/OCCLUDED results. Live board coverage and purchase confirmation therefore remain unavailable.

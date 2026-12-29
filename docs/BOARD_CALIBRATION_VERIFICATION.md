@@ -24,3 +24,8 @@ The current CaptureService does not yet collect these samples or expose a calibr
 ## Live evidence boundary
 
 The current CaptureService invokes board CV for diagnostics but does not load a verified device board-layout profile or pass `FrameBoardEvidence` into the agent frame encoder. Even when a unit identity is successfully mapped in an isolated adapter test, `GameObservation.boardEvidenceComplete` remains false. A partial list of recognized units is not proof that empty cells were scanned or that occluded/missed units are absent. Purchase verification therefore remains INCONCLUSIVE until a real device calibration and frame-level coverage report prove the full 7×4 board and all 9 bench slots were scanned.
+
+
+## 37-cell coverage contract (implementation groundwork)
+
+A new `BoardScanCoverageVerifier` defines the fail-closed acceptance contract for 28 board cells plus 9 bench slots. Every cell must be explicitly classified OCCUPIED or EMPTY for the same fresh frame, calibration ID and game build, with unique indices and confidence at or above threshold. Missing cells, duplicate indices, UNKNOWN/OCCLUDED states, low confidence, stale frame provenance, and build/calibration mismatch are rejected. This verifier is currently unit-tested infrastructure only; CaptureService does not yet produce these per-cell classifications. It must not be interpreted as live board coverage or purchase authorization.

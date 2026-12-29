@@ -1157,3 +1157,10 @@ For each future work session, append:
 - Added a regression assertion that even a valid frame-bound partial board identity observation does not set `GameObservation.boardEvidenceComplete`. This preserves the 0.4.22 purchase-verification gate: partial detections cannot authorize a purchase confirmation.
 - No guessed mobile board coordinates, fake full-coverage flag, or unverified board calibration was introduced.
 - Next prerequisite remains a real device calibration flow and a frame-level scan-coverage report that can distinguish occupied cells, empty cells and missed/occluded regions across the 7×4 board and 9-slot bench.
+
+
+## 37-cell scan coverage contract (2026-12-29)
+
+- Added `BoardScanCoverageVerifier` and regression tests for explicit per-frame classification of all 28 board cells and 9 bench slots.
+- Coverage accepts only exact frame/calibration/game-build provenance, all expected unique indices, and confidence at or above the configured threshold. OCCLUDED, UNKNOWN, missing, duplicate, stale-frame, partial, or low-confidence cells fail closed.
+- This is a validation contract only. It is not wired to CaptureService and does not fabricate scan results or enable purchases. A calibrated per-cell ROI scanner and real on-frame EMPTY/OCCUPIED classifier are still required.
