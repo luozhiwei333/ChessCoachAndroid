@@ -649,3 +649,12 @@ For each future work session, append:
 ### Verification
 - Source and tests are committed. Await CI on the latest branch HEAD; no local Android build or device validation is claimed.
 - This change does not enable automated gestures or establish that the cloud runtime is connected.
+
+
+## Engineering acceleration — 2026-12-29 (reject invalid numeric OCR confidence)
+
+- Parser commit: `151892959730889607278f7c6bb451430604ec73`.
+- Test commit: `3ce779bdaf28f3e9557c9e4a004ed421a830ced7`.
+- Extended the HUD confidence-provenance correction to labelled numeric fields (gold, HP, level, XP). The old check used only `confidence < 0.85`; IEEE NaN comparisons make that condition false, so a NaN confidence could slip through and be attached to a recognized value.
+- Numeric HUD parsing now requires a finite confidence in `0.85..1.0`. Added tests proving NaN and positive infinity are rejected.
+- This is a fail-closed input-validation correction; it does not claim improved OCR accuracy or real-device validation. Await a CI run for the final branch HEAD.
