@@ -34,12 +34,16 @@ internal class AgentFramePublicationGate<T>(
      *
      * Returns null on publication, otherwise a stable rejection reason.
      */
-    fun publish(frame: T?, foregroundStatus: () -> String): String? = synchronized(lock) {
+    fun publish(
+        frame: T?,
+        foregroundStatus: () -> String,
+        nullFrameReason: () -> String
+    ): String? = synchronized(lock) {
         val currentForeground = foregroundStatus()
         val rejectionReason = when {
             !enabled -> "recognition_paused"
             currentForeground != "target_game_foreground" -> currentForeground
-            frame == null -> "agent_frame_encoder_rejected"
+            frame == null -> nullFrameReason()
             else -> null
         }
         if (rejectionReason == null && frame != null) {

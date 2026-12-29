@@ -690,3 +690,13 @@ For each future work session, append:
 - Added JVM tests for late OCR completion after pause, foreground loss, and a latch-controlled concurrent publication-vs-pause ordering. The concurrency test uses latches rather than sleeps and verifies pause returns only after the in-flight publication has been cleared.
 - These tests are authored but await CI execution; no passing result is claimed yet. The Android runtime remains dry-run/unwired for cloud decisions, and no gesture automation is enabled.
 - Next: verify CI for this atomic source/test/worklog commit; then specify the in-flight gesture unknown-outcome contract and wire a decision-only runtime owner without gesture dispatch.
+
+
+## Engineering checkpoint — 2026-12-29 (publication rejection-reason fidelity)
+
+- Verified CI #587 for HEAD `a5c5911205bacbe3534dd38bc5ec537b38107574` completed successfully. Run: https://github.com/luozhiwei333/ChessCoachAndroid/actions/runs/52483736856
+- Verified `ChessCoach-debug` artifact ID `18129556327`, 52,567,387 bytes, SHA-256 `8cfce36fb01e49dd2277ad14a3de4f12c4219409733a412683fde74638f0165a`; artifact is tied to the exact HEAD above.
+- Follow-up source audit found a rejection-reason regression introduced during gate extraction: when the HUD did not resemble a game screen and frame encoding returned null, the gate always returned the generic `agent_frame_encoder_rejected`, masking the more specific `hud_not_likely_game_screen` reason.
+- Updated `AgentFramePublicationGate.publish` to accept a lazy `nullFrameReason` callback evaluated under the publication lock. `CaptureService` now supplies the HUD-sensitive reason there, preserving the original diagnostic distinction while keeping pause and foreground rejection precedence.
+- Added JVM tests for both null-frame reasons. Existing pause, foreground-loss, and concurrent pause/publication tests now use the expanded API.
+- This patch is committed below the prior verified HEAD; CI for the new HEAD must pass before treating it as a verified build. No physical-device validation is claimed. Cloud decision runtime, shop/board recognition, calibration, and live gestures remain unconnected/disabled.

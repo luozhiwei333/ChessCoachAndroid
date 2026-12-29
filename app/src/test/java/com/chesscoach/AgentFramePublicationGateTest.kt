@@ -22,7 +22,7 @@ class AgentFramePublicationGateTest {
 
         gate.setEnabled(true)
         gate.setEnabled(false)
-        val rejection = gate.publish("late-ocr-frame") { "target_game_foreground" }
+        val rejection = gate.publish("late-ocr-frame", { "target_game_foreground" }) { "agent_frame_encoder_rejected" }
 
         assertEquals("recognition_paused", rejection)
         assertTrue(published.isEmpty())
@@ -40,9 +40,47 @@ class AgentFramePublicationGateTest {
         )
         gate.setEnabled(true)
 
-        val rejection = gate.publish("frame") { "other_app_foreground" }
+        val rejection = gate.publish("frame", { "other_app_foreground" }) { "agent_frame_encoder_rejected" }
 
         assertEquals("other_app_foreground", rejection)
+        assertTrue(published.isEmpty())
+    }
+
+    @Test
+    fun nullFrameUsesEncoderRejectionWhenHudLooksLikeGame() {
+        val published = mutableListOf<String>()
+        val gate = AgentFramePublicationGate<String>(
+            onStateChanged = {},
+            onDisableAutomation = {},
+            onClear = { published.clear() },
+            onPublish = { published.add(it) }
+        )
+        gate.setEnabled(true)
+
+        val rejection = gate.publish(null, { "target_game_foreground" }) {
+            "agent_frame_encoder_rejected"
+        }
+
+        assertEquals("agent_frame_encoder_rejected", rejection)
+        assertTrue(published.isEmpty())
+    }
+
+    @Test
+    fun nullFrameUsesHudRejectionWhenScreenDoesNotLookLikeGame() {
+        val published = mutableListOf<String>()
+        val gate = AgentFramePublicationGate<String>(
+            onStateChanged = {},
+            onDisableAutomation = {},
+            onClear = { published.clear() },
+            onPublish = { published.add(it) }
+        )
+        gate.setEnabled(true)
+
+        val rejection = gate.publish(null, { "target_game_foreground" }) {
+            "hud_not_likely_game_screen"
+        }
+
+        assertEquals("hud_not_likely_game_screen", rejection)
         assertTrue(published.isEmpty())
     }
 
@@ -66,7 +104,7 @@ class AgentFramePublicationGateTest {
         gate.setEnabled(true)
 
         val publisher = Thread {
-            gate.publish("in-flight-frame") { "target_game_foreground" }
+            gate.publish("in-flight-frame", { "target_game_foreground" }) { "agent_frame_encoder_rejected" }
         }
         publisher.start()
         assertTrue("publication did not enter callback", publishEntered.await(2, TimeUnit.SECONDS))
@@ -93,6 +131,6 @@ class AgentFramePublicationGateTest {
         assertFalse("pause thread did not finish", pauser.isAlive)
         assertTrue("pause did not complete", pauseFinished.await(1, TimeUnit.SECONDS))
         assertTrue("pause must clear the just-published frame", published.isEmpty())
-        assertEquals("recognition_paused", gate.publish("late-frame") { "target_game_foreground" })
+        assertEquals("recognition_paused", gate.publish("late-frame", { "target_game_foreground" }) { "agent_frame_encoder_rejected" })
     }
 }

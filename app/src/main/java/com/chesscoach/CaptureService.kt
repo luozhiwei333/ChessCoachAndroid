@@ -621,13 +621,15 @@ class CaptureService : Service() {
                 )
                 // The gate reads foreground state while holding the same monitor used by pause.
                 // A late OCR result therefore cannot republish after pause has completed.
-                val gateRejection = agentFramePublicationGate.publish(agentFrame) {
-                    ChessCoachAccessibilityService.foregroundStatusCode()
-                }
-                val publicationResult = gateRejection ?: if (agentFrame == null) {
-                    if (agentHud.isLikelyGameScreen) "agent_frame_encoder_rejected"
-                    else "hud_not_likely_game_screen"
-                } else null
+                val gateRejection = agentFramePublicationGate.publish(
+                    frame = agentFrame,
+                    foregroundStatus = { ChessCoachAccessibilityService.foregroundStatusCode() },
+                    nullFrameReason = {
+                        if (agentHud.isLikelyGameScreen) "agent_frame_encoder_rejected"
+                        else "hud_not_likely_game_screen"
+                    }
+                )
+                val publicationResult = gateRejection
                 if (publicationResult == null && agentFrame != null) {
                     recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.SUCCEEDED, "frame_published")
                     log("AGENT_FRAME_READY frame=${agentFrame.observation.frame.frameId} size=${sourceBitmap.width}x${sourceBitmap.height} shop=0 board=0; image+HUD only")
