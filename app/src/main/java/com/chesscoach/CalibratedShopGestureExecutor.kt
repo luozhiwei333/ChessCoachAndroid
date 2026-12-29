@@ -7,6 +7,7 @@ import com.chesscoach.automation.agent.FrameDescriptor
 import com.chesscoach.automation.agent.GameActionType
 import com.chesscoach.automation.agent.PlannedGameAction
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /**
@@ -57,7 +58,8 @@ class CalibratedShopGestureExecutor(
         if (!calibration.verifiedOnDevice) {
             return report(ActionExecutionStatus.REJECTED, "shop_calibration_not_device_verified")
         }
-        if (currentGameBuild().isBlank() || currentGameBuild() != calibration.gameBuild) {
+        val activeGameBuild = currentGameBuild()
+        if (activeGameBuild.isBlank() || activeGameBuild != calibration.gameBuild) {
             return report(ActionExecutionStatus.REJECTED, "shop_calibration_game_build_mismatch")
         }
         if (frame.frameId != action.basedOnFrameId) {
@@ -83,11 +85,13 @@ class CalibratedShopGestureExecutor(
             return report(ActionExecutionStatus.REJECTED, "stale_frame_at_dispatch")
         }
 
-        val result = suspendCancellableCoroutine { continuation ->
-            ChessCoachAccessibilityService.tap(point.x, point.y) { gesture ->
-                if (continuation.isActive) continuation.resume(gesture)
+        val result = withTimeoutOrNull(2_500L) {
+            suspendCancellableCoroutine { continuation ->
+                ChessCoachAccessibilityService.tap(point.x, point.y) { gesture ->
+                    if (continuation.isActive) continuation.resume(gesture)
+                }
             }
-        }
+        } ?: return report(ActionExecutionStatus.UNKNOWN, "gesture_callback_timeout_effect_unknown_do_not_retry")
         return if (result.acceptedByAndroid && result.completedByAndroid) {
             report(ActionExecutionStatus.EXECUTED, "android_gesture_completed_game_effect_unverified")
         } else {
