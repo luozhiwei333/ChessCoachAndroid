@@ -65,6 +65,7 @@ class CaptureService : Service() {
     private var overlayText: TextView? = null
     private var compactBadge: TextView? = null
     private var shopCalibrationOverlay: ShopCalibrationOverlay? = null
+    @Volatile private var shopCalibrationActive = false
     @Volatile private var overlayCollapsed = false
     @Volatile private var lastOverlayMessage = "教练已启动，等待游戏画面"
     private var overlayParams: WindowManager.LayoutParams? = null
@@ -293,6 +294,7 @@ class CaptureService : Service() {
         try {
             shopCalibrationOverlay?.dismiss()
         shopCalibrationOverlay = null
+        shopCalibrationActive = false
         releaseCapture(true)
 
             val manager = getSystemService(
@@ -519,6 +521,10 @@ class CaptureService : Service() {
                     log("OBSERVATION_SKIPPED reason=$initialForegroundStatus")
                     return@launch
                 }
+                if (shopCalibrationActive) {
+                    log("OBSERVATION_SKIPPED reason=shop_calibration_overlay_active")
+                    return@launch
+                }
                 if (initialForegroundStatus != "target_game_foreground") {
                     log("OCR_FOREGROUND_FALLBACK status=$initialForegroundStatus; manual_capture_consent=true")
                 } else {
@@ -676,6 +682,10 @@ class CaptureService : Service() {
                     selectedLines, selectedWidth, selectedHeight,
                     sourceBitmap.width, sourceBitmap.height, captureFrameId, sourceBitmap
                 )
+                if (shopCalibrationActive) {
+                    log("OBSERVATION_SKIPPED reason=shop_calibration_overlay_opened_during_ocr frame=$captureFrameId")
+                    return@launch
+                }
                 val agentFrame = AgentFrameEncoder.encode(
                     sourceBitmap, agentHud, captureFrameId,
                     capturedAtEpochMs = capturedAtEpochMs,
@@ -1414,12 +1424,14 @@ class CaptureService : Service() {
                 val wm = windowManager ?: (getSystemService(WINDOW_SERVICE) as WindowManager).also { windowManager = it }
                 shopCalibrationOverlay?.dismiss()
                 val calibration = ShopCalibrationOverlay(this, wm) {
+                    shopCalibrationActive = false
                     shopCalibrationOverlay = null
                     log("游戏内商店校准悬浮层已关闭")
                 }
                 if (calibration.show()) {
                     shopCalibrationOverlay = calibration
-                    log("游戏内商店校准悬浮层已打开；游戏Activity保持在底层")
+                    shopCalibrationActive = true
+                    log("游戏内商店校准悬浮层已打开；暂停画面识别发布，游戏Activity保持在底层")
                 }
             } catch (error: Exception) {
                 log("打开游戏内商店校准失败：${error.message}")
@@ -1488,6 +1500,7 @@ class CaptureService : Service() {
     private fun setRecognitionEnabled(enabled: Boolean, source: String) {
         agentFramePublicationGate.setEnabled(enabled)
         if (!enabled) {
+            shopCalibrationActive = false
             shopRowStabilityTracker.reset()
             boardUnitTemporalTracker.reset()
             frameChangeMonitor.reset()
