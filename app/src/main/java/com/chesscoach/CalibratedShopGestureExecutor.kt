@@ -34,6 +34,7 @@ data class VerifiedShopGestureCalibration(
 
 class CalibratedShopGestureExecutor(
     private val calibration: VerifiedShopGestureCalibration,
+    private val currentGameBuild: () -> String,
     private val currentTimeMs: () -> Long = System::currentTimeMillis,
     private val maxFrameAgeMs: Long = 1_500L
 ) : AgentActionExecutor {
@@ -55,6 +56,9 @@ class CalibratedShopGestureExecutor(
         }
         if (!calibration.verifiedOnDevice) {
             return report(ActionExecutionStatus.REJECTED, "shop_calibration_not_device_verified")
+        }
+        if (currentGameBuild().isBlank() || currentGameBuild() != calibration.gameBuild) {
+            return report(ActionExecutionStatus.REJECTED, "shop_calibration_game_build_mismatch")
         }
         if (frame.frameId != action.basedOnFrameId) {
             return report(ActionExecutionStatus.REJECTED, "frame_provenance_mismatch")
