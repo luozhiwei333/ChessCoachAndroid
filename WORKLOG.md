@@ -748,3 +748,41 @@ For each future work session, append:
 - Bumped app version to 0.4.2 / versionCode 6 so it upgrades the installed 0.4.1 build.
 - CI/test/APK status: pending for this exact commit. No physical-device validation is claimed. The user can continue using 0.4.1 until a 0.4.2 artifact is verified.
 - Next: run the complete CI pipeline; fix any failures; then use the metrics to distinguish projection/reader delivery failure from pause/orientation/OCR scheduling problems on the vivo Android 16 device.
+
+
+## Project cycle checkpoint — 2026-12-29 (0.4.1 device probe result and 0.4.2 CI handoff)
+
+### Repository / HEAD audit
+- Audited remote branch `ppocrv6-android-experiment`: HEAD is `c53a1663dd231d2f23a335b93cfae546b0f9f7b3` (`Add MediaProjection capture ingress diagnostics`), parent `4d5d97f31e56381349527f170ffb3429eddf1462`. The branch has no later source commit beyond this HEAD at the time of this checkpoint.
+- The 0.4.2 source changes and version bump were already present in the prior WORKLOG entry; this checkpoint closes the previously pending CI/APK status and records the real-device probe outcome that had not yet been written down.
+
+### Real-device accessibility probe result (user-provided report)
+- Device: vivo V2217A, Android 16; coach app 0.4.1 / versionCode 5; official JCC CN 1.15.36 / versionCode 1198.
+- Probe session lasted 111,842 ms. AccessibilityService was connected. Foreground polling succeeded 139/139 times; accessibility events and event-triggered captures were both 0.
+- Maximum visible node count was 2: a full-screen `android.widget.FrameLayout` containing `android.view.SurfaceView`. The snapshot was not truncated. Export occurred after leaving the game, so `targetGameForegroundAtExport=false` is expected and does not invalidate the in-game session.
+- Conclusion / design decision: Android accessibility exposes only the game surface container on this device and does not expose usable shop, board, champion, gold, or augment content. Do not repeat the same accessibility-tree probe. Continue with user-authorized MediaProjection frames + CV/OCR; keep the accessibility service for foreground/package gating and explicitly exposed controls only.
+- The report contains no evidence of private game data access; no such access is part of the design.
+
+### 0.4.2 CI and artifact verification
+- CI run #595: https://github.com/luozhiwei333/ChessCoachAndroid/actions/runs/52493836891
+- The run completed with conclusion `success` for the exact HEAD above. Work-log freshness guard, Python visual-asset tests, cloud-agent gateway tests, PP-OCRv6 model download/checksum verification, Gradle `testDebugUnitTest assembleDebug`, and APK upload all succeeded.
+- Clarification: the workflow's step is named “Build Debug APK”, but its command explicitly runs both `gradle testDebugUnitTest assembleDebug`; therefore the Android JVM unit-test task, including `CapturePipelineMetricsTest`, was part of this successful run.
+- Uploaded artifact: `ChessCoach-debug`, artifact ID `18134075410`, size 52,579,882 bytes, SHA-256 `6a91dbb6f80e1430141136c9f9f612f2e1858c66ac62ba034fff569b7e6f6f40`. Artifact is unexpired at checkpoint time and expires 2027-03-29T09:44:02Z.
+- Version: 0.4.2 / versionCode 6. It is eligible to upgrade 0.4.1; no uninstall is required. CI success proves build/tests, not physical-device behavior. No vivo MediaProjection run for 0.4.2 has yet been observed.
+
+### Audit findings / known limitations
+- The ingress counters count successfully acquired Image objects, but do not separately count ImageReader callbacks or the case where `acquireLatestImage()` returns null without throwing. A quiet/empty pipeline can therefore still be ambiguous between no callback and null acquisition. Consider adding `callbackCount` and `emptyAcquisitions` if the first 0.4.2 device report needs that distinction.
+- OCR telemetry currently records scheduling/skips and bitmap conversion failures, not OCR completion/success/failure latency. Add those only if the first device metrics show the present counters are insufficient.
+- The 0.4.2 metrics are local log counters only; they do not establish OCR correctness or recognition quality. No game screenshots or OCR text are added to this telemetry.
+- Accessibility result confirms a SurfaceView-only UI tree, but does not prove MediaProjection frame delivery. Real-device projection validation remains the immediate gate.
+- The existing strategy/runtime/gesture boundaries remain unchanged: cloud decision runtime is not demonstrated as connected to the live Android lifecycle; shop/board visual recognition is not yet calibrated on the user's device; no live automatic purchase/drag/gesture flow is enabled or verified. Do not present the APK as an autonomous full-game player.
+
+### Next work, in order
+1. User upgrades to 0.4.2 and runs the previously agreed short real-match test: authorize/start capture, enter a real match, enable recognition from the floating assistant, continue through the first augment selection, pause recognition, then export the diagnostic log from the coach app.
+2. Inspect `CAPTURE_PIPELINE_METRICS` and existing OCR/agent diagnostics to determine whether frames arrive, are landscape-eligible, and reach OCR scheduling; use evidence to isolate projection, ImageReader, orientation, bitmap, or OCR issues.
+3. If the report shows no callbacks or null acquisitions cannot be distinguished, add callback/empty-acquisition counters with tests and update WORKLOG in the same source commit.
+4. After capture is proven on-device, benchmark high-resolution labeled frames from the already-hosted match recording and separately validate HUD, shop five-slot, board-unit, equipment, and augment recognition. Keep uncertain fields unknown.
+5. Only after observation, state freshness, calibration, cloud session, action gates, and post-action verification are connected and tested should any automation capability be considered. No gesture enablement is authorized by this checkpoint.
+
+### Handoff integrity
+- This checkpoint is a WORKLOG-only commit based on the verified 0.4.2 source HEAD. It records the current test/artifact state and the next exact user-device test. It does not modify application behavior.
