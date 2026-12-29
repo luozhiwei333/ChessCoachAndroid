@@ -122,6 +122,15 @@ class CaptureService : Service() {
     private var lastOcrTime = 0L
     private var frameCount = 0
     private val capturePipelineMetrics = CapturePipelineMetrics()
+    private data class ShopFrameAnalysis(
+        val candidates: List<ShopChampionDiagnostics.Candidate>,
+        val allRows: List<ShopChampionDiagnostics.RowHypothesis>,
+        val candidateRows: List<ShopChampionDiagnostics.RowHypothesis>,
+        val stableRow: ShopRowStabilityTracker.StableCandidate?,
+        val calibration: ShopRegionCalibration?,
+        val validationReason: String?,
+        val evidence: FrameShopEvidence?
+    )
     private var lastCaptureMetricsLogAt = 0L
     private var recognizerCreated = false
 
@@ -509,6 +518,8 @@ class CaptureService : Service() {
                 }
                 if (initialForegroundStatus != "target_game_foreground") {
                     log("OCR_FOREGROUND_FALLBACK status=$initialForegroundStatus; manual_capture_consent=true")
+                } else {
+                    LatestCapturePreview.updateIfDue(sourceBitmap, SystemClock.elapsedRealtime())
                 }
 
                 // First Android pipeline hook for the MIT JCC S18 board-unit CV port.
@@ -658,8 +669,16 @@ class CaptureService : Service() {
                 // One identity follows this exact captured bitmap through both cloud-frame
                 // encoding and OCR diagnostics; later shop validation must reuse this ID.
                 val captureFrameId = UUID.randomUUID().toString()
+                val shopAnalysis = analyzeShopFrame(
+                    selectedLines, selectedWidth, selectedHeight,
+                    sourceBitmap.width, sourceBitmap.height, captureFrameId
+                )
                 val agentFrame = AgentFrameEncoder.encode(
-                    sourceBitmap, agentHud, captureFrameId, capturedAtEpochMs = capturedAtEpochMs
+                    sourceBitmap, agentHud, captureFrameId,
+                    capturedAtEpochMs = capturedAtEpochMs,
+                    shopEvidence = shopAnalysis.evidence,
+                    expectedCalibrationId = shopAnalysis.calibration?.calibrationId,
+                    expectedGameBuild = shopAnalysis.calibration?.gameBuild
                 )
                 // The gate reads foreground state while holding the same monitor used by pause.
                 // A late OCR result therefore cannot republish after pause has completed.
@@ -690,7 +709,8 @@ class CaptureService : Service() {
                     imageHeight = selectedHeight,
                     engineName = selectedEngine,
                     frameChangedRegions = frameChangedRegions,
-                    frameId = captureFrameId
+                    frameId = captureFrameId,
+                    shopAnalysis = shopAnalysis
                 )
                 ocrStartedAtElapsedMs?.let { startedAt ->
                     capturePipelineMetrics.recordOcrSucceeded(
@@ -757,7 +777,8 @@ class CaptureService : Service() {
         imageHeight: Int,
         engineName: String,
         frameChangedRegions: Set<String>,
-        frameId: String
+        frameId: String,
+        shopAnalysis: ShopFrameAnalysis
     ) {
         val coachUiMarkers = listOf(
             "CHESS COACH", "对局控制", "悬浮助手外观",
@@ -785,61 +806,55 @@ class CaptureService : Service() {
             }
             patchBalanceCatalogStatusLogged = true
         }
-        // Diagnostic-only S19 champion matching. Coordinates are logged in
-        // normalized screen space; no line is treated as a shop slot until a
-        // reliable mobile shop ROI is calibrated.
-        val championDictionary = championCatalog
-        if (championDictionary == null) {
-            if (!championCatalogWarningLogged) {
-                log("CHAMPION_CATALOG_UNAVAILABLE set=19 patch=19.2d locale=zh_CN")
-                championCatalogWarningLogged = true
-            }
-        } else {
-            val candidates = ShopChampionDiagnostics.findCandidates(
-                lines, imageWidth, imageHeight, championDictionary
+        // Shop candidates are promoted only after the user has marked all five
+        // card-name centers on a recent in-game frame and the same row is stable.
+        if (championCatalog == null && !championCatalogWarningLogged) {
+            log("CHAMPION_CATALOG_UNAVAILABLE set=19 patch=19.2d locale=zh_CN")
+            championCatalogWarningLogged = true
+        }
+        log("CHAMPION_TEXT_CANDIDATES count=${shopAnalysis.candidates.size} bitmap=${imageWidth}x${imageHeight}")
+        shopAnalysis.candidates.take(20).forEach { candidate ->
+            log(
+                "CHAMPION_TEXT_CANDIDATE id=${candidate.championId} name=${candidate.championName} " +
+                    "cost=${candidate.cost} nx=${"%.3f".format(Locale.US, candidate.normalizedCenterX)} " +
+                    "ny=${"%.3f".format(Locale.US, candidate.normalizedCenterY)} " +
+                    "conf=${"%.2f".format(Locale.US, candidate.confidence)} " +
+                    "match=${candidate.matchMethod} identity=${"%.2f".format(Locale.US, candidate.identityScore)} " +
+                    "box=${"%.3f".format(Locale.US, candidate.normalizedBoxWidth)}x${"%.3f".format(Locale.US, candidate.normalizedBoxHeight)} " +
+                    "text=${candidate.text.take(50)}"
             )
-            log("CHAMPION_TEXT_CANDIDATES count=${candidates.size} bitmap=${imageWidth}x${imageHeight}")
-            candidates.take(20).forEach { candidate ->
-                log(
-                    "CHAMPION_TEXT_CANDIDATE id=${candidate.championId} name=${candidate.championName} " +
-                        "cost=${candidate.cost} nx=${"%.3f".format(Locale.US, candidate.normalizedCenterX)} " +
-                        "ny=${"%.3f".format(Locale.US, candidate.normalizedCenterY)} " +
-                        "conf=${"%.2f".format(Locale.US, candidate.confidence)} " +
-                        "match=${candidate.matchMethod} identity=${"%.2f".format(Locale.US, candidate.identityScore)} " +
-                        "box=${"%.3f".format(Locale.US, candidate.normalizedBoxWidth)}x${"%.3f".format(Locale.US, candidate.normalizedBoxHeight)} " +
-                        "text=${candidate.text.take(50)}"
-                )
-            }
-            val allRowHypotheses = ShopChampionDiagnostics.findFiveCardRowHypotheses(candidates)
-            val rowHypotheses = ShopChampionDiagnostics.keepRowsInCandidateBands(allRowHypotheses)
-            log("SHOP_ROW_HYPOTHESES all=${allRowHypotheses.size} inCandidateBands=${rowHypotheses.size} (diagnostic_only=true)")
-            rowHypotheses.take(3).forEachIndexed { index, row ->
-                log(
-                    "SHOP_ROW_HYPOTHESIS rank=${index + 1} band=${row.verticalBand} " +
-                        "y=${"%.3f".format(Locale.US, row.normalizedCenterY)} " +
-                        "gapCv=${"%.3f".format(Locale.US, row.spacingCoefficientOfVariation)} " +
-                        "units=${row.candidates.joinToString(",") { it.championId }}"
-                )
-            }
-            val stableRow = shopRowStabilityTracker.observe(rowHypotheses, SystemClock.elapsedRealtime())
-            if (stableRow != null) {
-                val expectedRegion = shopCandidateRegionForBand(stableRow.row.verticalBand)
-                val bandVisualChange = shopBandHasVisualChange(stableRow.row.verticalBand, frameChangedRegions)
-                log(
-                    "SHOP_ROW_STABLE_CANDIDATE support=${stableRow.supportingFrames}/${stableRow.windowSize} " +
-                        "band=${stableRow.row.verticalBand} y=${"%.3f".format(Locale.US, stableRow.row.normalizedCenterY)} " +
-                        "changedSlots=${stableRow.changedSlotIndices.map { it + 1 }} " +
-                        "sameBandVisualChange=$bandVisualChange region=${expectedRegion ?: "none"} frameRegions=${frameChangedRegions.joinToString(",")} " +
-                        "(dynamic_text_and_region_evidence_only=true; shop_not_confirmed=true)"
-                )
-                val rowParse = ShopChampionParser.parseStableCandidateRow(stableRow.row)
-                log(
-                    "SHOP_ROW_SLOT_PARSE complete=${rowParse.complete} " +
-                        "reason=${rowParse.reason} " +
-                        "slots=${rowParse.slots.joinToString(",") { slot -> slot.unitId ?: "?" }} " +
-                        "(frame=$frameId; diagnostic_only=true; not_sent_to_decision_engine=true)"
-                )
-            }
+        }
+        log("SHOP_ROW_HYPOTHESES all=${shopAnalysis.allRows.size} inCandidateBands=${shopAnalysis.candidateRows.size}")
+        shopAnalysis.candidateRows.take(3).forEachIndexed { index, row ->
+            log(
+                "SHOP_ROW_HYPOTHESIS rank=${index + 1} band=${row.verticalBand} " +
+                    "y=${"%.3f".format(Locale.US, row.normalizedCenterY)} " +
+                    "gapCv=${"%.3f".format(Locale.US, row.spacingCoefficientOfVariation)} " +
+                    "units=${row.candidates.joinToString(",") { it.championId }}"
+            )
+        }
+        val stableRow = shopAnalysis.stableRow
+        if (stableRow != null) {
+            val expectedRegion = shopCandidateRegionForBand(stableRow.row.verticalBand)
+            val bandVisualChange = shopBandHasVisualChange(stableRow.row.verticalBand, frameChangedRegions)
+            log(
+                "SHOP_ROW_STABLE_CANDIDATE support=${stableRow.supportingFrames}/${stableRow.windowSize} " +
+                    "band=${stableRow.row.verticalBand} y=${"%.3f".format(Locale.US, stableRow.row.normalizedCenterY)} " +
+                    "changedSlots=${stableRow.changedSlotIndices.map { it + 1 }} " +
+                    "sameBandVisualChange=$bandVisualChange region=${expectedRegion ?: "none"} frameRegions=${frameChangedRegions.joinToString(",")}"
+            )
+            val rowParse = ShopChampionParser.parseStableCandidateRow(stableRow.row)
+            log(
+                "SHOP_ROW_SLOT_PARSE complete=${rowParse.complete} reason=${rowParse.reason} " +
+                    "slots=${rowParse.slots.joinToString(",") { slot -> slot.unitId ?: "?" }} " +
+                    "(frame=$frameId; diagnostic_only_if_calibration_missing=true)"
+            )
+            log(
+                "SHOP_CALIBRATION_RESULT accepted=${shopAnalysis.evidence != null} " +
+                    "calibration=${shopAnalysis.calibration?.calibrationId ?: "missing"} " +
+                    "gameBuild=${shopAnalysis.calibration?.gameBuild ?: "unknown"} " +
+                    "reason=${shopAnalysis.validationReason ?: "calibration_missing_or_row_not_stable"}"
+            )
         }
         HudNumericDiagnostics.summarize(lines, imageWidth, imageHeight).forEach { candidate ->
             log("HUD_NUMERIC_CANDIDATE $candidate")
@@ -883,6 +898,46 @@ class CaptureService : Service() {
             log("OCR_LINE [${line.left},${line.top},${line.right},${line.bottom}] conf=${line.confidence} ${line.text.take(120)}")
         }
         showOverlay("识别状态")
+    }
+
+    private fun analyzeShopFrame(
+        lines: List<OcrLine>,
+        ocrWidth: Int,
+        ocrHeight: Int,
+        frameWidth: Int,
+        frameHeight: Int,
+        frameId: String
+    ): ShopFrameAnalysis {
+        val catalog = championCatalog ?: return ShopFrameAnalysis(
+            emptyList(), emptyList(), emptyList(), null, null, "champion_catalog_unavailable", null
+        )
+        val candidates = ShopChampionDiagnostics.findCandidates(lines, ocrWidth, ocrHeight, catalog)
+        val allRows = ShopChampionDiagnostics.findFiveCardRowHypotheses(candidates)
+        val candidateRows = ShopChampionDiagnostics.keepRowsInCandidateBands(allRows)
+        val stable = shopRowStabilityTracker.observe(candidateRows, SystemClock.elapsedRealtime())
+        val calibrationJson = getSharedPreferences("coach_settings", MODE_PRIVATE)
+            .getString("shop_region_calibration", null)
+        val calibration = calibrationJson?.let {
+            ShopRegionCalibrationCodec.decode(it, allowVerifiedProfile = true)
+        }
+        val gameBuild = try {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(ChessCoachAccessibilityService.TARGET_GAME_PACKAGE, 0).versionName.orEmpty()
+        } catch (_: Exception) { "" }
+        val validation = if (stable != null && calibration != null) {
+            calibration.validate(stable.row, frameId, frameWidth, frameHeight, gameBuild)
+        } else null
+        val evidence = if (validation?.accepted == true && calibration != null) {
+            FrameShopEvidence.fromValidation(frameId, calibration, validation)
+        } else null
+        val reason = when {
+            stable == null -> "stable_five_card_row_not_found"
+            calibration == null -> "device_shop_calibration_missing_or_invalid"
+            gameBuild.isBlank() -> "game_build_unavailable"
+            validation == null -> "shop_validation_not_run"
+            else -> validation.reason
+        }
+        return ShopFrameAnalysis(candidates, allRows, candidateRows, stable, calibration, reason, evidence)
     }
 
     private data class GameState(
