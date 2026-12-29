@@ -1051,3 +1051,5 @@ For each future work session, append:
 - Removed that speculative false publication and wired the Android-free route tracker into the production monitor. The monitor retains the last known state until `onCapabilitiesChanged` confirms whether the active route is validated; stale callbacks from a previous route remain ignored.
 - Added Android-free `AgentNetworkRouteTracker` transition tests for validated handover, unvalidated replacement, stale old-route callbacks, and duplicate loss/unavailable notifications.
 - Bumped to 0.4.15 / versionCode 19 and updated CI package identity assertion. This is a network-state reliability fix; it does not claim cloud model availability or live automated gameplay.
+
+- Final review follow-up: Android `Network` handles are compared using value equality (not object identity) in the route tracker, matching platform handle semantics. Source checkpoint before this log update: `36a71c32045523d4cd990adf8c86f9728114f1b2`.
