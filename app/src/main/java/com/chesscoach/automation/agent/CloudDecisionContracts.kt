@@ -131,10 +131,36 @@ object ActionResultVerifier {
                     costValue !in 1..7 || oldGoldValue < costValue || newGoldValue < 0
                 ) {
                     ActionVerification(VerificationStatus.INCONCLUSIVE, "purchase_evidence_incomplete")
-                } else if (oldGoldValue - newGoldValue == costValue) {
-                    ActionVerification(VerificationStatus.CONFIRMED, "gold_delta_matches_observed_shop_cost")
-                } else {
+                } else if (oldGoldValue - newGoldValue != costValue) {
                     ActionVerification(VerificationStatus.NOT_CONFIRMED, "purchase_cost_delta_mismatch")
+                } else {
+                    // Gold alone is not proof that the purchased unit entered the
+                    // player's board/bench. Require a second, frame-bound identity
+                    // signal: the purchased champion's observed owned-unit count
+                    // must increase. Empty/partial board evidence stays inconclusive.
+                    fun reliableOwnedChampionCounts(observation: GameObservation): Map<String, Int>? {
+                        if (observation.board.isEmpty()) return null
+                        val ids = observation.board.map { unit ->
+                            val champion = unit.championId ?: return null
+                            val id = champion.value ?: return null
+                            if (id.isBlank() || champion.frameId != observation.frame.frameId ||
+                                champion.confidence < 0.90f
+                            ) return null
+                            id
+                        }
+                        return ids.groupingBy { it }.eachCount()
+                    }
+                    val championId = before.shop.firstOrNull { it.slot == slotIndex }
+                        ?.championId?.value
+                    val oldCounts = reliableOwnedChampionCounts(before)
+                    val newCounts = reliableOwnedChampionCounts(after)
+                    if (championId.isNullOrBlank() || oldCounts == null || newCounts == null) {
+                        ActionVerification(VerificationStatus.INCONCLUSIVE, "purchase_owned_unit_evidence_incomplete")
+                    } else if ((newCounts[championId] ?: 0) > (oldCounts[championId] ?: 0)) {
+                        ActionVerification(VerificationStatus.CONFIRMED, "gold_delta_and_owned_champion_increase")
+                    } else {
+                        ActionVerification(VerificationStatus.INCONCLUSIVE, "purchase_owned_champion_increase_not_observed")
+                    }
                 }
             }
             GameActionType.BUY_XP -> {

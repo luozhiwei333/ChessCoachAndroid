@@ -1124,3 +1124,12 @@ For each future work session, append:
 
 - Refreshed the architecture and shop-vision status documents to reflect current source code: calibrated five-slot shop evidence is conditionally passed into agent observations; board evidence remains diagnostic-only; the cloud coordinator/executor are not yet wired; the gateway has no production deployment.
 - Re-reviewed the official JCC CN 19.2d announcement and third-party probability disclosures. No standard economy rules were admitted because the available probability page explicitly references PC TFT S19 rules.
+
+
+## 0.4.22 — require independent owned-unit evidence to confirm shop purchases (2026-12-29)
+
+- Tightened `BUY_SHOP_SLOT` post-action verification. A matching gold decrease alone is no longer treated as proof that the game accepted the purchase.
+- Confirmation now requires both the exact observed shop cost deduction and a frame-bound, high-confidence increase in the owned count of the purchased champion across board/bench observations.
+- Missing, partial, low-confidence, stale, or mismatched owned-unit evidence returns `INCONCLUSIVE`; the coordinator must stop and resynchronize rather than retry an uncertain gesture.
+- Added regression tests for the positive two-signal case, gold-only inconclusive result, missing owned-unit evidence, low-confidence evidence, mismatched provenance, and unchanged-gold rejection.
+- Bumped app to 0.4.22 / versionCode 26 and updated CI package identity assertion. This is a safety/verification improvement; it does not claim board evidence is already live or enable automatic gameplay.
