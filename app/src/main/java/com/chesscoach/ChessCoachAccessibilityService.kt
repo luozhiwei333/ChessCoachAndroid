@@ -5,6 +5,9 @@ import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.os.Handler
 import android.os.Looper
+import android.content.ComponentName
+import android.content.Context
+import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -32,6 +35,23 @@ class ChessCoachAccessibilityService : AccessibilityService() {
         private val automationEnabled = AtomicBoolean(false)
 
         fun isConnected(): Boolean = instance != null
+
+        /** Distinguishes a disabled system toggle from a service that is enabled but not bound. */
+        fun isEnabledInSystem(context: Context): Boolean {
+            val enabled = Settings.Secure.getInt(
+                context.contentResolver,
+                Settings.Secure.ACCESSIBILITY_ENABLED,
+                0
+            ) == 1
+            if (!enabled) return false
+            val expected = ComponentName(context, ChessCoachAccessibilityService::class.java)
+                .flattenToString()
+            val services = Settings.Secure.getString(
+                context.contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            ).orEmpty()
+            return services.split(':').any { it.equals(expected, ignoreCase = true) }
+        }
 
         fun refreshProbePolling() { instance?.beginProbePolling() }
 
