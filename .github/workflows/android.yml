@@ -86,7 +86,7 @@ jobs:
           test "$ACTUAL_DIGEST" = "$EXPECTED_DIGEST" || { echo "::error::APK signing certificate fingerprint mismatch"; exit 1; }
           BADGING="$("$AAPT" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -Fq "package: name='com.chesscoach' versionCode='26' versionName='0.4.22'"
-          echo "Verified package com.chesscoach, version 0.4.21 (25), persistent signing certificate."
+          echo "Verified package com.chesscoach, version 0.4.22 (26), persistent signing certificate."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
