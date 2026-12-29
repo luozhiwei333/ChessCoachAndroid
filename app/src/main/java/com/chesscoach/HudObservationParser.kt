@@ -75,11 +75,16 @@ object HudObservationParser {
             // The game stage badge is in the top HUD band on the captured 1280x576 frame.
             // Keep this normalized so the same ROI works for the 2x retry bitmap.
             if (centerY !in 0.0f..0.15f || centerX !in 0.12f..0.88f) return@firstNotNullOfOrNull null
-            if (line.confidence < MIN_CONFIDENCE) return@firstNotNullOfOrNull null
+            if (!line.confidence.isFinite() || line.confidence !in MIN_CONFIDENCE..1f) {
+                return@firstNotNullOfOrNull null
+            }
             val match = pattern.find(line.text) ?: return@firstNotNullOfOrNull null
-            match.groupValues[1].replace(" ", "").replace('－', '-').replace('.', '-')
+            val stage = match.groupValues[1].replace(" ", "").replace('－', '-').replace('.', '-')
+            stage to line.confidence
         }
-        return if (candidate != null) observed(candidate, 0.92f, nowMs) else unknown(nowMs)
+        return candidate?.let { (stage, confidence) ->
+            observed(stage, confidence, nowMs)
+        } ?: unknown(nowMs)
     }
 
     private fun parseLabelledInt(
