@@ -693,7 +693,7 @@ class CaptureService : Service() {
                 val publicationResult = gateRejection
                 if (publicationResult == null && agentFrame != null) {
                     recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.SUCCEEDED, "frame_published")
-                    log("AGENT_FRAME_READY frame=${agentFrame.observation.frame.frameId} size=${sourceBitmap.width}x${sourceBitmap.height} shop=0 board=0; image+HUD only")
+                    log("AGENT_FRAME_READY frame=${agentFrame.observation.frame.frameId} size=${sourceBitmap.width}x${sourceBitmap.height} shop=${agentFrame.observation.shop.size} board=${agentFrame.observation.board.size} image+HUD+verified_shop")
                 } else {
                     recordAgentDiagnostic(
                         AgentDiagnosticEvent.Category.OBSERVATION,
