@@ -60,12 +60,14 @@ object ShopChampionDiagnostics {
 
     /**
      * Candidate rows must overlap one of the broad upper/lower shop search bands.
-     * These are still only search bands, not a confirmed shop classification.
+     * The upper band includes the elevated five-card shop layout observed in the
+     * user's S19 recording (champion labels around y=0.38). These are still only
+     * search bands, not a confirmed shop classification.
      */
     fun keepRowsInCandidateBands(
         rows: List<RowHypothesis>,
         upperStart: Float = 0.08f,
-        upperEnd: Float = 0.32f,
+        upperEnd: Float = 0.50f,
         lowerStart: Float = 0.76f,
         lowerEnd: Float = 0.99f
     ): List<RowHypothesis> {
