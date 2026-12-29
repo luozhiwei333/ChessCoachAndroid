@@ -28,8 +28,10 @@ class AgentNetworkMonitor(
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
+            // Wait for this network's capabilities. Android can deliver onAvailable
+            // before onCapabilitiesChanged; publishing false here causes a false
+            // unavailable/available flap during otherwise healthy handovers.
             activeNetwork = network
-            publishAvailability(false)
         }
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
