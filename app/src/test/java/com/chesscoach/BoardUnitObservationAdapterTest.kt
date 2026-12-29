@@ -14,7 +14,7 @@ class BoardUnitObservationAdapterTest {
             val detection = if (index == 0) {
                 NormalizedPoint(0.30f, 0.42f)
             } else {
-                NormalizedPoint(0.10f + column * 0.10f + if (index == 11) 0.03f else 0f, 0.35f + row * 0.07f)
+                NormalizedPoint(0.10f + column * 0.10f + (if (index == 11) 0.03f else 0f), 0.35f + row * 0.07f)
             }
             val target = if (index == 0) {
                 NormalizedPoint(0.30f, 0.62f)
