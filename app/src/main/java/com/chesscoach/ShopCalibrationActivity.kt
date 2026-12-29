@@ -43,15 +43,16 @@ object LatestCapturePreview {
     @Synchronized
     fun hasPreview(maxAgeMs: Long = MAX_AGE_MS): Boolean {
         if (maxAgeMs <= 0L) return false
-        val age = SystemClock.elapsedRealtime() - lastUpdateElapsedMs
-        return latest?.isRecycled == false && age in 0L..minOf(MAX_AGE_MS, maxAgeMs)
+        val now = SystemClock.elapsedRealtime()
+        return latest?.isRecycled == false &&
+            CaptureFrameFreshness.isFresh(lastUpdateElapsedMs, now, minOf(MAX_AGE_MS, maxAgeMs))
     }
 
     @Synchronized
     fun obtainCopy(maxAgeMs: Long = MAX_AGE_MS): Bitmap? {
         if (maxAgeMs <= 0L) return null
-        val age = SystemClock.elapsedRealtime() - lastUpdateElapsedMs
-        if (age !in 0L..minOf(MAX_AGE_MS, maxAgeMs)) return null
+        val now = SystemClock.elapsedRealtime()
+        if (!CaptureFrameFreshness.isFresh(lastUpdateElapsedMs, now, minOf(MAX_AGE_MS, maxAgeMs))) return null
         return latest?.takeIf { !it.isRecycled }?.copy(Bitmap.Config.ARGB_8888, false)
     }
 }
@@ -65,7 +66,7 @@ class ShopCalibrationActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        previewBitmap = LatestCapturePreview.obtainCopy()
+        previewBitmap = LatestCapturePreview.obtainCopy(5_000L)
         val bitmap = previewBitmap
         if (bitmap == null) {
             Toast.makeText(this, "游戏画面样本已过期。回到真实对局，展开商店并开启识别，再返回这里。", Toast.LENGTH_LONG).show()
@@ -106,7 +107,7 @@ class ShopCalibrationActivity : Activity() {
             setTextColor(Color.WHITE)
         })
         topPanel.addView(TextView(this).apply {
-            text = "确认截图中商店已展开，依次点击五张卡牌的弈子名称文字中心，从左到右；不要点头像或价格。"
+            text = "确认截图中商店已展开，依次点击五张卡牌平时购买时会点的中间区域，从左到右；不要刻意对齐英雄名称。"
             textSize = 12f
             setTextColor(Color.rgb(210, 220, 235))
         })
@@ -145,6 +146,13 @@ class ShopCalibrationActivity : Activity() {
                 )
                 if (calibration == null) {
                     Toast.makeText(this@ShopCalibrationActivity, "五个点的间距或水平位置异常，请重置后重新选择。", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                val quality = ShopSlotVisualQuality.inspect(bitmap.width, bitmap.height, calibration) { x, y ->
+                    bitmap.getPixel(x, y)
+                }
+                if (!quality.allSlotsRendered) {
+                    Toast.makeText(this@ShopCalibrationActivity, "截图中部分商店格仍是黑屏，请等待商店完整显示后重新校准。", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
                 getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
