@@ -144,7 +144,6 @@ class ShopRegionCalibrationTest {
         assertTrue(result.slotHalfHeight >= 0.10f)
     }
 
-}
 
     @Test fun calibratedUpperMobileShopRowMatchesItsFiveMeasuredSlots() {
         val upperCalibration = ShopRegionCalibration(

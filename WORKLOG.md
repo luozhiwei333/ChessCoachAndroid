@@ -1096,3 +1096,10 @@ For each future work session, append:
 - Bumped app to 0.4.19 / versionCode 23 and updated CI package identity verification. 0.4.18 remains installable as the previous verified build; do not distribute 0.4.19 until exact-head CI passes.
 
 - 0.4.19 source checkpoint commit: `515c255ad6625e80ba020ab1707ee4e2d4e7baf5`. This follow-up work-log commit triggers exact-head CI for the complete calibrated mobile-shop filter change.
+
+
+## 0.4.20 — repair mobile shop geometry regression test scope (2026-12-29)
+
+- The 0.4.19 CI run compiled the production Android sources and APK assembly, but failed while compiling JVM tests: three new calibrated upper-shop tests had been placed after the test class closing brace, so their fixture helper `row()` was out of scope.
+- Moved the three regression tests back inside `ShopRegionCalibrationTest`; no production filtering behavior was changed in this repair.
+- Bumped app to 0.4.20 / versionCode 24 and updated CI package identity verification. The exact-head CI must pass unit tests, APK build, persistent signing verification and artifact upload before distribution.
