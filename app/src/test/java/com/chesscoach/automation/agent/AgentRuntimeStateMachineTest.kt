@@ -10,6 +10,7 @@ class AgentRuntimeStateMachineTest {
     private fun readyEnvironment() = AgentRuntimeEnvironment(
         recognitionEnabled = true,
         projectionGranted = true,
+        accessibilityConnected = true,
         targetGameForeground = true,
         networkAvailable = true,
         freshFrameAvailable = true
@@ -31,6 +32,8 @@ class AgentRuntimeStateMachineTest {
         assertEquals(AgentRuntimeState.WAITING_FOR_GAME, machine.snapshot().state)
 
         machine.updateEnvironment(freshFrameAvailable = true)
+        assertEquals(AgentRuntimeState.WAITING_FOR_GAME, machine.snapshot().state)
+        machine.updateEnvironment(accessibilityConnected = true)
         assertEquals(AgentRuntimeState.CAPTURING, machine.snapshot().state)
     }
 
@@ -65,6 +68,21 @@ class AgentRuntimeStateMachineTest {
         machine.updateEnvironment(networkAvailable = true)
         assertEquals(AgentRuntimeState.STOPPED, machine.snapshot().state)
 
+        assertEquals(AgentRuntimeState.CAPTURING, machine.reset().state)
+    }
+
+    @Test
+    fun accessibilityDisconnectDuringDecisionLatchesStopUntilExplicitReset() {
+        val machine = AgentRuntimeStateMachine(readyEnvironment())
+        assertTrue(machine.requestDecision())
+
+        val stopped = machine.updateEnvironment(accessibilityConnected = false)
+        assertEquals(AgentRuntimeState.STOPPED, stopped.state)
+        assertEquals("accessibility_disconnected", stopped.stopReasonCode)
+        assertFalse(machine.beginExecution())
+
+        machine.updateEnvironment(accessibilityConnected = true)
+        assertEquals(AgentRuntimeState.STOPPED, machine.snapshot().state)
         assertEquals(AgentRuntimeState.CAPTURING, machine.reset().state)
     }
 

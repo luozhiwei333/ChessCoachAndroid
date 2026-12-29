@@ -1103,3 +1103,11 @@ For each future work session, append:
 - The first 0.4.20 CI run compiled production Android Kotlin sources, then failed JVM test compilation because the `ShopRegionCalibrationTest` class closing brace was missing after the three new upper-shop regression tests.
 - Restored the final class brace. No production filtering behavior was changed in this syntax-only repair.
 - Bumped app to 0.4.20 / versionCode 24 and updated CI package identity verification. The exact-head CI must pass unit tests, APK build, persistent signing verification and artifact upload before distribution.
+
+
+## 0.4.21 — include live AccessibilityService connection in runtime readiness (2026-12-29)
+
+- Added an explicit `accessibilityConnected` runtime prerequisite. A system-level enabled toggle is not proof that the AccessibilityService is currently bound; gesture execution must remain unavailable until the live connection is confirmed.
+- Losing the accessibility connection during a decision/execution/verification cycle now latches the runtime STOPPED with `accessibility_disconnected`; reconnecting alone does not resume actions. The owner must explicitly re-check prerequisites and reset.
+- Extended deterministic state-machine tests for initial readiness and mid-cycle disconnect/reconnect behavior.
+- Bumped app to 0.4.21 / versionCode 25 and updated CI package identity verification. This hardens the runtime gate only; it does not connect or enable automatic gameplay.

@@ -21,6 +21,7 @@ enum class AgentRuntimeState {
 data class AgentRuntimeEnvironment(
     val recognitionEnabled: Boolean = false,
     val projectionGranted: Boolean = false,
+    val accessibilityConnected: Boolean = false,
     val targetGameForeground: Boolean = false,
     val networkAvailable: Boolean = false,
     val freshFrameAvailable: Boolean = false
@@ -28,6 +29,7 @@ data class AgentRuntimeEnvironment(
     fun isReady(): Boolean =
         recognitionEnabled &&
             projectionGranted &&
+            accessibilityConnected &&
             targetGameForeground &&
             networkAvailable &&
             freshFrameAvailable
@@ -61,6 +63,7 @@ class AgentRuntimeStateMachine(
     fun updateEnvironment(
         recognitionEnabled: Boolean? = null,
         projectionGranted: Boolean? = null,
+        accessibilityConnected: Boolean? = null,
         targetGameForeground: Boolean? = null,
         networkAvailable: Boolean? = null,
         freshFrameAvailable: Boolean? = null
@@ -70,6 +73,7 @@ class AgentRuntimeStateMachine(
         environment = AgentRuntimeEnvironment(
             recognitionEnabled = recognitionEnabled ?: previous.recognitionEnabled,
             projectionGranted = projectionGranted ?: previous.projectionGranted,
+            accessibilityConnected = accessibilityConnected ?: previous.accessibilityConnected,
             targetGameForeground = targetGameForeground ?: previous.targetGameForeground,
             networkAvailable = networkAvailable ?: previous.networkAvailable,
             freshFrameAvailable = freshFrameAvailable ?: previous.freshFrameAvailable
@@ -157,6 +161,7 @@ class AgentRuntimeStateMachine(
     private fun reasonForMissingPrerequisite(value: AgentRuntimeEnvironment): String = when {
         !value.recognitionEnabled -> "recognition_disabled"
         !value.projectionGranted -> "projection_unavailable"
+        !value.accessibilityConnected -> "accessibility_disconnected"
         !value.targetGameForeground -> "game_not_foreground"
         !value.networkAvailable -> "network_unavailable"
         !value.freshFrameAvailable -> "fresh_frame_unavailable"
