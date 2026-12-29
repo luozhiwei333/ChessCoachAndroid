@@ -1018,3 +1018,6 @@ For each future work session, append:
 - The in-game entry additionally requires the official game to be positively foregrounded and the preview to be no older than 5 seconds. The overlay itself rechecks that freshness when obtaining its screenshot.
 - Added pure regression coverage for the shared aspect-fit touch transform, letterbox rejection, 5-second monotonic freshness boundaries, per-slot black-frame detection, normal dark artwork, and natural card-center tap variation.
 - Batch manual smoke tests still required on the user's vivo device because Android WindowManager, MediaProjection, game rendering, and app-switch lifecycle cannot be proven by JVM tests alone. No claim of device verification is made.
+
+
+- Final source audit caught a helper-file placement mismatch before distribution: the freshness policy is now colocated with the preview owner in ShopCalibrationActivity.kt, and its boundary test remains in the test source set. The accidental standalone helper addition on the repository's default main branch was reverted; the project work remains isolated to ppocrv6-android-experiment.
