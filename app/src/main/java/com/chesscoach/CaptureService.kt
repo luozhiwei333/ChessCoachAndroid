@@ -1557,6 +1557,8 @@ class CaptureService : Service() {
         log("服务销毁")
         recordAgentDiagnostic(AgentDiagnosticEvent.Category.LIFECYCLE, AgentDiagnosticEvent.Outcome.STOPPED, "capture_service_destroyed")
 
+        shopCalibrationOverlay?.dismiss()
+        shopCalibrationOverlay = null
         releaseCapture(true)
 
         if (recognizerCreated) {
