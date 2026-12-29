@@ -476,11 +476,15 @@ class CaptureService : Service() {
             var ocrStartedAtElapsedMs: Long? = null
             var ocrMetricsRecorded = false
             try {
-                // Fail closed before allocating BoardCV pixel buffers or running OCR when
-                // the target game is not the foreground app. Keep the final foreground
-                // check before publication as a second gate in case focus changes mid-pass.
+                // Recognition is explicitly started by the user while in a match. Do not
+                // make OCR depend on AccessibilityService: some devices disconnect it or
+                // the user intentionally leaves it disabled. If the service is connected
+                // and positively reports another foreground app, fail closed. When its
+                // state is unavailable, allow local OCR under the user's active capture
+                // consent; AgentFramePublicationGate still independently rejects cloud
+                // publication unless foreground can be verified as the target game.
                 val initialForegroundStatus = ChessCoachAccessibilityService.foregroundStatusCode()
-                if (initialForegroundStatus != "target_game_foreground") {
+                if (!RecognitionForegroundPolicy.shouldRunLocalOcr(initialForegroundStatus)) {
                     LatestAgentFrameStore.clear()
                     recordAgentDiagnostic(
                         AgentDiagnosticEvent.Category.OBSERVATION,
@@ -489,6 +493,9 @@ class CaptureService : Service() {
                     )
                     log("OBSERVATION_SKIPPED reason=$initialForegroundStatus")
                     return@launch
+                }
+                if (initialForegroundStatus != "target_game_foreground") {
+                    log("OCR_FOREGROUND_FALLBACK status=$initialForegroundStatus; manual_capture_consent=true")
                 }
 
                 // First Android pipeline hook for the MIT JCC S18 board-unit CV port.

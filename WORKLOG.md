@@ -825,3 +825,14 @@ For each future work session, append:
 - This was caught before presenting a new APK for installation. Do not use any artifact built from the intermediate HEADs `41a3fa3` or `18616d5` as the device-test candidate.
 - Corrective source commit restores `CaptureService.kt` from verified 0.4.3 source commit `1cdb2a6`, layers OCR completion/failure/duration counters on top, retains the combined callback/empty-acquisition + OCR metrics model and tests, and sets the app version to 0.4.4 / versionCode 8.
 - Corrective commit is based on current remote HEAD and its full file tree; CI must verify this exact commit before any install instruction. This note supersedes any claim that the 0.4.4 candidate was already build-ready.
+
+
+## 0.4.5 — remove AccessibilityService as a local OCR prerequisite (2026-12-29)
+
+- User's vivo V2217A 0.4.4 device log proves MediaProjection is healthy: 19,025 frames received, 0 acquire failures, 6,949 landscape-eligible frames, and PP-OCRv6 initialized successfully (412 ms).
+- The same run scheduled OCR 51 times but started it 0 times. Source inspection located the blocker: `CaptureService.processImage()` returned before OCR whenever `ChessCoachAccessibilityService.foregroundStatusCode()` was not `target_game_foreground`; this incorrectly made optional AccessibilityService connection a hard prerequisite.
+- Added `RecognitionForegroundPolicy`: user-started local OCR is allowed when foreground status is unknown/disconnected, while a positively identified different foreground app still blocks OCR.
+- Kept the separate `AgentFramePublicationGate` fail-closed: cloud frame publication still requires verified target-game foreground. Thus allowing local OCR does not silently authorize cloud publication from an unknown app.
+- Added JVM policy tests for target game, known other app, disconnected service, and unavailable foreground window.
+- Bumped candidate to 0.4.5 / versionCode 9. CI and physical-device validation are pending. Do not ask the user to install until the exact HEAD passes CI.
+- Known limitation: with AccessibilityService disconnected, local OCR may inspect landscape content while the user has left the game but has not paused recognition. The explicit manual recognition switch is the consent boundary; the UI should continue to tell users to pause when leaving the match. Cloud publication remains blocked without foreground verification.
