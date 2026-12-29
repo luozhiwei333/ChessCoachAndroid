@@ -14,7 +14,7 @@ permissions:
 jobs:
   extract:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Download the already uploaded recording
         shell: bash
@@ -23,7 +23,7 @@ jobs:
           URL='https://github.com/luozhiwei333/ChessCoachAndroid/releases/download/video-test-2026-12-29/Screenrecording_20261229_140022_com.tencent.jkchess.mp4'
           curl -fL --retry 3 --retry-delay 5 --connect-timeout 30 "$URL" -o match.mp4
           echo 'a8b1bbccc009645feb87d8008ad8e34e2e36fd4c72cf3b48a28a71bb48b3479b  match.mp4' | sha256sum -c -
-      - name: Extract one frame every six seconds and build contact sheets
+      - name: Extract one timestamped frame per second and build dense contact sheets
         shell: bash
         run: |
           set -euo pipefail
@@ -31,34 +31,43 @@ jobs:
           sudo apt-get install -y ffmpeg
           python -m pip install --user pillow
           mkdir -p frames sheets
-          ffmpeg -hide_banner -loglevel error -i match.mp4 -vf "fps=1/6,scale=480:-2" -q:v 4 frames/frame-%05d.jpg
+          ffmpeg -hide_banner -loglevel error -i match.mp4 -vf "fps=1,scale=640:-2" -q:v 3 frames/frame-%05d.jpg
           python - <<'PY'
           from PIL import Image, ImageDraw, ImageFont
           from pathlib import Path
+          import csv
           files = sorted(Path("frames").glob("frame-*.jpg"))
           font = ImageFont.load_default()
+          with open("frame-index.csv", "w", newline="", encoding="utf-8") as f:
+              w = csv.writer(f)
+              w.writerow(["frame_file", "timestamp_seconds", "timestamp_mm_ss"])
+              for idx, path in enumerate(files):
+                  sec = idx
+                  w.writerow([path.name, sec, f"{sec//60:02d}:{sec%60:02d}"])
           for start in range(0, len(files), 16):
               batch = files[start:start+16]
-              sheet = Image.new("RGB", (1920, 1120), "black")
+              sheet = Image.new("RGB", (2560, 1520), "black")
               draw = ImageDraw.Draw(sheet)
               for j, path in enumerate(batch):
                   idx = start + j
                   im = Image.open(path).convert("RGB")
-                  x = (j % 4) * 480
-                  y = (j // 4) * 280
+                  x = (j % 4) * 640
+                  y = (j // 4) * 380
                   sheet.paste(im, (x, y))
-                  seconds = idx * 6
-                  label = f"{seconds//60:02d}:{seconds%60:02d}"
-                  draw.rectangle((x, y+252, x+110, y+280), fill="black")
-                  draw.text((x+8, y+258), label, fill="white", font=font)
-              sheet.save(f"sheets/contact-{start//16+1:03d}.jpg", quality=88, optimize=True)
-          print(f"Extracted {len(files)} frames into {(len(files)+15)//16} contact sheets")
+                  sec = idx
+                  label = f"{sec//60:02d}:{sec%60:02d}"
+                  draw.rectangle((x, y+360, x+130, y+380), fill="black")
+                  draw.text((x+8, y+363), label, fill="white", font=font)
+              sheet.save(f"sheets/dense-{start//16+1:03d}.jpg", quality=84, optimize=True)
+          print(f"Extracted {len(files)} timestamped frames into {(len(files)+15)//16} dense sheets")
           PY
           rm -rf frames match.mp4
-      - name: Upload contact sheets for analysis
+      - name: Upload dense visual timeline and timestamp index
         uses: actions/upload-artifact@v4
         with:
-          name: jcc-match-contact-sheets
-          path: sheets/*.jpg
+          name: jcc-dense-1fps-timeline
+          path: |
+            sheets/*.jpg
+            frame-index.csv
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
