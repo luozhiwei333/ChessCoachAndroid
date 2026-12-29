@@ -63,14 +63,14 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
         })
         hero.addView(TextView(this).apply {
-            text = "金铲铲 AI 教练"
+            text = "金铲铲 AI 实战指挥官"
             textSize = 27f
             setTextColor(ink)
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setPadding(0, dp(8), 0, dp(5))
         })
         hero.addView(TextView(this).apply {
-            text = "实时读局 · 运营决策 · 对局复盘"
+            text = "局势识别与自动化决策研发中"
             textSize = 13f
             setTextColor(muted)
         })
@@ -111,7 +111,7 @@ class MainActivity : Activity() {
         }
         workflow.addView(captureButton, itemParams())
         val note = TextView(this).apply {
-            text = "进入游戏后，可在悬浮助手上手动「开始识别 / 暂停识别」；点击「最小化」会收成可拖动的圆形悬浮球，点击圆球可重新展开。最小化不会暂停识别。"
+            text = "进入真实对局后，可在悬浮控制面板手动开始或暂停识别。最小化只收起面板，不会暂停采集。"
             textSize = 12f
             setTextColor(muted)
             setPadding(dp(4), dp(10), dp(4), dp(4))
@@ -120,13 +120,9 @@ class MainActivity : Activity() {
         root.addView(workflow, sectionParams())
 
         val appearance = card()
-        addHeading(appearance, "悬浮助手外观", "调节遮挡程度与文字大小，按游戏画面自行调整。")
+        addHeading(appearance, "悬浮助手外观", "调节悬浮控制面板的透明度。")
         addSlider(appearance, "透明度", 80, prefs.getInt("overlay_alpha", 86) - 20, 20) { value ->
             prefs.edit().putInt("overlay_alpha", value).apply()
-            updateOverlay()
-        }
-        addSlider(appearance, "字体大小", 12, prefs.getInt("overlay_size", 13) - 10, 0) { value ->
-            prefs.edit().putInt("overlay_size", value + 10).apply()
             updateOverlay()
         }
         lockButton = actionButton(
@@ -142,12 +138,10 @@ class MainActivity : Activity() {
         root.addView(appearance, sectionParams())
 
         val strategy = card()
-        addHeading(strategy, "教练工作原则", "只读屏幕，不代替你点击游戏。")
-        addBullet(strategy, "每回合给出明确买牌、留牌、卖牌与上场建议。")
-        addBullet(strategy, "结合金币、血量、等级、经验判断升级与 D 牌时机。")
-        addBullet(strategy, "规划装备合成、分配、阵容转型与具体站位。")
-        addBullet(strategy, "默认只分析自己的棋盘；必要时才请你侦察指定对手。")
-        addBullet(strategy, "数据不足或置信度不够时，明确说明缺失信息，不编造指令。")
+        addHeading(strategy, "自动化研发状态", "目标是整局自动决策与操作，不再输出教练式文字建议。")
+        addBullet(strategy, "当前版本用于验证屏幕采集、前台识别与视觉数据链路。")
+        addBullet(strategy, "云端决策、操作执行和动作后状态复核仍在研发中。")
+        addBullet(strategy, "自动操作尚未开放；不会把识别结果伪装成已执行的游戏操作。")
         root.addView(strategy, sectionParams())
 
         val gameProbe = card()
