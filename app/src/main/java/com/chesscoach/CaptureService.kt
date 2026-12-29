@@ -80,6 +80,29 @@ class CaptureService : Service() {
     private var captureThread: HandlerThread? = null
     private var captureHandler: Handler? = null
     private val mainHandler = Handler(android.os.Looper.getMainLooper())
+    @Volatile private var lastAccessibilityConnected: Boolean? = null
+    private val accessibilityHealthPoll = object : Runnable {
+        override fun run() {
+            if (serviceDestroyed) return
+            val connected = ChessCoachAccessibilityService.isConnected()
+            if (lastAccessibilityConnected != connected) {
+                lastAccessibilityConnected = connected
+                recordAgentDiagnostic(
+                    AgentDiagnosticEvent.Category.LIFECYCLE,
+                    if (connected) AgentDiagnosticEvent.Outcome.SUCCEEDED else AgentDiagnosticEvent.Outcome.STOPPED,
+                    if (connected) "accessibility_service_connected" else "accessibility_service_disconnected"
+                )
+                if (!connected) {
+                    // Never leave a stale opt-in armed after the system drops the bridge.
+                    ChessCoachAccessibilityService.setAutomationEnabled(false)
+                    if (projection != null) updateNotification("无障碍服务已断开 · 自动操作已暂停")
+                } else if (projection != null) {
+                    updateNotification(if (recognitionEnabled) "识别运行中 · 无障碍已连接" else "识别已暂停 · 无障碍已连接")
+                }
+            }
+            mainHandler.postDelayed(this, 2_500L)
+        }
+    }
 
     private val recognizer by lazy {
         TextRecognition.getClient(
@@ -149,6 +172,8 @@ class CaptureService : Service() {
             .putBoolean("recognition_enabled", false).apply()
         log("服务创建；对局识别默认关闭，等待用户手动开启")
         recordAgentDiagnostic(AgentDiagnosticEvent.Category.LIFECYCLE, AgentDiagnosticEvent.Outcome.STARTED, "capture_service_created")
+        lastAccessibilityConnected = null
+        mainHandler.post(accessibilityHealthPoll)
 
         try {
             agentNetworkMonitor = AgentNetworkMonitor(applicationContext) { available ->
@@ -1616,6 +1641,7 @@ class CaptureService : Service() {
 
     override fun onDestroy() {
         serviceDestroyed = true
+        mainHandler.removeCallbacks(accessibilityHealthPoll)
         overlayEnabled = false
         log("服务销毁")
         recordAgentDiagnostic(AgentDiagnosticEvent.Category.LIFECYCLE, AgentDiagnosticEvent.Outcome.STOPPED, "capture_service_destroyed")
