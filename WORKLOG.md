@@ -1021,3 +1021,6 @@ For each future work session, append:
 
 
 - Final source audit caught a helper-file placement mismatch before distribution: the freshness policy is now colocated with the preview owner in ShopCalibrationActivity.kt, and its boundary test remains in the test source set. The accidental standalone helper addition on the repository's default main branch was reverted; the project work remains isolated to ppocrv6-android-experiment.
+
+
+- Diagnostic refinement: per-slot pixel quality is now measured whenever a matching calibration profile and aspect ratio are available, even if OCR fails to assemble a stable five-name row. This lets one JSONL report distinguish a genuinely black final-two-card region from an OCR row-stability failure. It remains a diagnostic/rendering gate only; no dark slot is inferred to be an empty shop slot.
