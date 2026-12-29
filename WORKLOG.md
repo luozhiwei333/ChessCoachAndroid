@@ -786,3 +786,15 @@ For each future work session, append:
 
 ### Handoff integrity
 - This checkpoint is a WORKLOG-only commit based on the verified 0.4.2 source HEAD. It records the current test/artifact state and the next exact user-device test. It does not modify application behavior.
+
+## Engineering continuation — 2026-12-29 (ImageReader callback/empty-acquisition observability, build 0.4.3)
+
+- CI #596 completed successfully for documentation checkpoint HEAD `c446544c9918557601bd696074adbd6265d25716`: WORKLOG freshness, Python visual-asset tests, cloud-agent gateway tests, PP-OCRv6 model verification, Gradle `testDebugUnitTest assembleDebug`, and artifact upload all passed.
+- CI #596 artifact: `ChessCoach-debug`, artifact ID `18132723354`, 52,579,882 bytes, digest `sha256:828c5f7a08d9ad9a12006394d8c436388dfae29955f0f64b95dc5ea04bb0bc0a`; expires 2027-03-29.
+- Follow-up source audit confirmed a diagnostic blind spot: the listener did not count callback invocations, and a null return from `acquireLatestImage()` was indistinguishable from a callback that threw only by inference. This matters when diagnosing projection delivery on the vivo device.
+- Added `imageCallbacks` and `emptyAcquisitions` counters. Exceptions remain counted separately as `acquireFailures`. Metrics logging now runs after every ImageReader callback, including callbacks with no Image, so a no-frame pipeline can still emit periodic counters and be distinguished from zero callbacks.
+- Expanded `CapturePipelineMetricsTest` to verify callbacks, empty acquisitions, and thrown acquisition failures remain distinct, while retaining ingress/drop/freshness tests.
+- Bumped app version to 0.4.3 / versionCode 7. This can upgrade 0.4.1 or 0.4.2 without uninstalling.
+- Verification for this source commit: pending CI. No physical-device validation is claimed. The 0.4.2 CI artifact remains a verified build, but 0.4.3 is the next device-test candidate after its CI passes.
+- Next: verify CI for this source/test/log commit. Then install 0.4.3, run the short authorized real-match capture test, pause, export diagnostics, and inspect `callbacks`, `emptyAcquisitions`, `received`, `landscapeEligible`, `ocrScheduled`, and OCR/agent journal events. Do not repeat the accessibility-tree probe.
+- Known limitations remain: no OCR completion/quality counters yet; no real-device frame delivery proof; shop/board/equipment/augment recognition is not device-calibrated; cloud decision runtime is not connected to the live capture lifecycle; automatic gesture execution remains disabled/unverified.
