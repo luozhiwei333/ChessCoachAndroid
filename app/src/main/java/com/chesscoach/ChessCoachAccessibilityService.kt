@@ -35,7 +35,10 @@ class ChessCoachAccessibilityService : AccessibilityService() {
 
         fun refreshProbePolling() { instance?.beginProbePolling() }
 
-        fun stopProbePolling() { instance?.mainHandler?.removeCallbacks(instance?.probePoll ?: return) }
+        fun stopProbePolling() {
+            val service = instance ?: return
+            service.mainHandler.removeCallbacks(service.probePoll)
+        }
 
         /** True only when the official JCC CN package is the active application window. */
         fun isTargetGameForeground(): Boolean =
