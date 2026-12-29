@@ -1074,3 +1074,5 @@ For each future work session, append:
 - Added pure strategy tests for API-level selection and fallback behavior. Bumped to 0.4.17 / versionCode 21 and updated CI package identity verification.
 
 - Final implementation review: the API-level/window-selection helper is used by the runtime capture method itself (not only by tests), and the default-display constant uses the framework `Display.DEFAULT_DISPLAY`. The screenshot API remains an opt-in experimental entry point and is not called by the production capture loop.
+
+- Added a user-triggered one-shot screenshot test button that arms a flag in app settings; the accessibility service takes exactly one target-game screenshot on the next game accessibility event, without MediaProjection. It stores only dimensions and coarse dark-pixel metrics (not the screenshot or OCR text), then clears the armed flag. This provides a practical phone-side validation path without altering the active capture pipeline.
