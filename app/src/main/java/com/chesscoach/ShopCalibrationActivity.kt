@@ -1,0 +1,201 @@
+package com.chesscoach
+
+import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.os.Bundle
+import android.view.MotionEvent
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import com.chesscoach.automation.agent.NormalizedPoint
+import java.util.UUID
+import kotlin.math.min
+
+/** Holds only a small, recent frame captured while the official game was foreground. */
+object LatestCapturePreview {
+    private const val MAX_WIDTH = 640
+    private var latest: Bitmap? = null
+    private var lastUpdateElapsedMs = 0L
+
+    @Synchronized
+    fun updateIfDue(source: Bitmap, nowElapsedMs: Long) {
+        if (nowElapsedMs - lastUpdateElapsedMs < 1_200L) return
+        val scale = min(1f, MAX_WIDTH.toFloat() / source.width)
+        val width = (source.width * scale).toInt().coerceAtLeast(1)
+        val height = (source.height * scale).toInt().coerceAtLeast(1)
+        val next = Bitmap.createScaledBitmap(source, width, height, true)
+        latest?.takeIf { it !== next }?.recycle()
+        latest = next
+        lastUpdateElapsedMs = nowElapsedMs
+    }
+
+    @Synchronized
+    fun obtainCopy(): Bitmap? = latest?.copy(Bitmap.Config.ARGB_8888, false)
+}
+
+class ShopCalibrationActivity : Activity() {
+    private val selected = mutableListOf<NormalizedPoint>()
+    private lateinit var preview: ShopCalibrationPreviewView
+    private lateinit var progress: TextView
+    private var previewBitmap: Bitmap? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        previewBitmap = LatestCapturePreview.obtainCopy()
+        val bitmap = previewBitmap
+        if (bitmap == null) {
+            Toast.makeText(this, "还没有游戏画面样本。先进入真实对局、展开商店并开启识别，再返回这里。", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+        val gameBuild = try {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(ChessCoachAccessibilityService.TARGET_GAME_PACKAGE, 0).versionName.orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+        if (gameBuild.isBlank()) {
+            Toast.makeText(this, "无法读取金铲铲客户端版本，暂不能保存校准。", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(13, 20, 31))
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+        root.addView(TextView(this).apply {
+            text = "商店位置校准"
+            textSize = 22f
+            setTextColor(Color.WHITE)
+            setPadding(0, 0, 0, dp(8))
+        })
+        root.addView(TextView(this).apply {
+            text = "在下方最近的游戏截图中，依次点击五个商店卡牌的弈子名称文字中心，必须从左到右。不要点卡牌头像或价格。"
+            textSize = 13f
+            setTextColor(Color.rgb(190, 203, 222))
+            setPadding(0, 0, 0, dp(10))
+        })
+        progress = TextView(this).apply {
+            text = "已选择 0 / 5"
+            textSize = 14f
+            setTextColor(Color.rgb(116, 215, 166))
+            setPadding(0, 0, 0, dp(8))
+        }
+        root.addView(progress)
+        preview = ShopCalibrationPreviewView(this).apply {
+            setImage(bitmap)
+            onPointAdded = { point ->
+                if (selected.size < 5) {
+                    selected.add(point)
+                    setMarkers(selected.toList())
+                    progress.text = "已选择 ${selected.size} / 5"
+                }
+            }
+        }
+        root.addView(preview, LinearLayout.LayoutParams(-1, 0, 1f))
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        controls.addView(Button(this).apply {
+            text = "重置"
+            setOnClickListener {
+                selected.clear()
+                preview.setMarkers(emptyList())
+                progress.text = "已选择 0 / 5"
+            }
+        }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        controls.addView(Button(this).apply {
+            text = "保存五格位置"
+            setOnClickListener {
+                if (selected.size != 5) {
+                    Toast.makeText(this@ShopCalibrationActivity, "请先准确点选五个名称位置。", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                val calibration = ShopRegionCalibrationFactory.fromTapPoints(
+                    selected, gameBuild, bitmap.width, bitmap.height, "shop-${UUID.randomUUID()}"
+                )
+                if (calibration == null) {
+                    Toast.makeText(this@ShopCalibrationActivity, "五个点的间距或水平位置异常，请重置后重新选择。", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
+                    .putString("shop_region_calibration", ShopRegionCalibrationCodec.encode(calibration))
+                    .apply()
+                Toast.makeText(this@ShopCalibrationActivity, "商店校准已保存。它只适用于当前游戏版本和屏幕比例。", Toast.LENGTH_LONG).show()
+                setResult(RESULT_OK)
+                finish()
+            }
+        }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        root.addView(controls)
+        setContentView(root)
+    }
+
+    override fun onDestroy() {
+        previewBitmap?.recycle()
+        previewBitmap = null
+        super.onDestroy()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+}
+
+private class ShopCalibrationPreviewView(context: android.content.Context) : View(context) {
+    private var bitmap: Bitmap? = null
+    private var markers: List<NormalizedPoint> = emptyList()
+    var onPointAdded: ((NormalizedPoint) -> Unit)? = null
+    private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(63, 190, 145)
+        style = Paint.Style.STROKE
+        strokeWidth = 4f
+    }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textSize = 24f
+        textAlign = Paint.Align.CENTER
+        style = Paint.Style.FILL
+    }
+
+    fun setImage(value: Bitmap) { bitmap = value; invalidate() }
+    fun setMarkers(value: List<NormalizedPoint>) { markers = value; invalidate() }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val image = bitmap ?: return
+        val scale = min(width.toFloat() / image.width, height.toFloat() / image.height)
+        if (!scale.isFinite() || scale <= 0f) return
+        val drawWidth = image.width * scale
+        val drawHeight = image.height * scale
+        val left = (width - drawWidth) / 2f
+        val top = (height - drawHeight) / 2f
+        canvas.drawBitmap(image, null, RectF(left, top, left + drawWidth, top + drawHeight), imagePaint)
+        markers.forEachIndexed { index, point ->
+            val x = left + point.x * drawWidth
+            val y = top + point.y * drawHeight
+            canvas.drawCircle(x, y, 18f, markerPaint)
+            canvas.drawText((index + 1).toString(), x, y - 24f, labelPaint)
+        }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.action != MotionEvent.ACTION_UP) return true
+        val image = bitmap ?: return true
+        if (markers.size >= 5) return true
+        val scale = min(width.toFloat() / image.width, height.toFloat() / image.height)
+        if (!scale.isFinite() || scale <= 0f) return true
+        val drawWidth = image.width * scale
+        val drawHeight = image.height * scale
+        val left = (width - drawWidth) / 2f
+        val top = (height - drawHeight) / 2f
+        val x = (event.x - left) / drawWidth
+        val y = (event.y - top) / drawHeight
+        if (x in 0f..1f && y in 0f..1f) onPointAdded?.invoke(NormalizedPoint(x, y))
+        return true
+    }
+}
