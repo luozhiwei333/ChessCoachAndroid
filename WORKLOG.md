@@ -1094,3 +1094,5 @@ For each future work session, append:
 - This prevents a stable lower-board OCR row from outranking the actual upper mobile shop row. Champion identity/confidence and game-build validation remain separate fail-closed checks.
 - Added unit tests for a correctly positioned upper mobile shop row, a competing lower-board row, and horizontally displaced slot geometry.
 - Bumped app to 0.4.19 / versionCode 23 and updated CI package identity verification. 0.4.18 remains installable as the previous verified build; do not distribute 0.4.19 until exact-head CI passes.
+
+- 0.4.19 source checkpoint commit: `515c255ad6625e80ba020ab1707ee4e2d4e7baf5`. This follow-up work-log commit triggers exact-head CI for the complete calibrated mobile-shop filter change.
