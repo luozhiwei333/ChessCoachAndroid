@@ -56,7 +56,7 @@ class MainActivity : Activity() {
         val hero = card()
         hero.setPadding(dp(20), dp(22), dp(20), dp(20))
         hero.addView(TextView(this).apply {
-            text = "CHESS COACH  /  TACTICAL ASSISTANT"
+            text = "AUTONOMOUS GAMEPLAY ASSISTANT"
             textSize = 11f
             letterSpacing = 0.12f
             setTextColor(accent)
@@ -104,7 +104,7 @@ class MainActivity : Activity() {
             setPadding(dp(4), dp(8), dp(4), dp(2))
         }, itemParams())
 
-        val captureButton = actionButton("授权屏幕采集并启动教练", true)
+        val captureButton = actionButton("授权屏幕采集并启动助手", true)
         captureButton.setOnClickListener {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
