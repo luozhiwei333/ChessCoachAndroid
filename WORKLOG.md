@@ -327,3 +327,41 @@ For each future work session, append:
 1. Read this entire WORKLOG and verify branch HEAD equals the new closeout commit.
 2. Poll the workflow run triggered by that closeout commit; inspect freshness, all tests, `assembleDebug`, and `ChessCoach-debug` artifact. If it is still queued/running, do not start more commits that would cancel it; wait and poll. If it fails, retrieve logs and fix.
 3. Only after final CI is settled, resume runtime-state-machine design from the actual current source and tests.
+
+
+## Session update — 2026-12-29 (runtime state-machine foundation)
+
+### Startup verification
+- Read the complete current `WORKLOG.md` from branch `ppocrv6-android-experiment`.
+- The final closeout commit `19e890f2f73441f0a521271b1e19bc78e13c046b` was verified as the head SHA of workflow run `52352108310`.
+- Workflow `52352108310` completed with conclusion `success`. Its freshness check, visual asset fetcher tests, cloud gateway tests, PP-OCRv6 model verification, Debug APK build, and artifact upload all succeeded.
+- Confirmed non-expired artifact `ChessCoach-debug`, ID `18073204135`, size 52,555,160 bytes, SHA-256 `b0e8e8e190dcf11700e8d06b5152fdf5ac2bf13945b3932c35a9fced8d4a54d1`. Artifact metadata identifies head SHA `19e890f2f73441f0a521271b1e19bc78e13c046b`.
+- Older run `52351933807` was cancelled during APK build and has no artifact; it is not the final verification.
+
+### Source audit
+- Inspected the actual `CaptureService`, `AgentNetworkMonitor`, `AgentNetworkStatusPublisher`, `SingleStepAgentCoordinator`, agent contracts, and `ChessCoachAccessibilityService` at the verified closeout SHA.
+- Confirmed `CaptureService` already clears `LatestAgentFrameStore` on recognition pause and capture release, and only publishes encoded frames while the target game is foreground.
+- Confirmed the network monitor callback is still not instantiated/wired by the application service.
+- Confirmed the coordinator still has no concrete observation-source/action-executor wiring in the Android service pipeline. Accessibility gestures are explicitly user-gated and Android gesture completion is not game-action verification.
+
+### Implemented — pure runtime state-machine foundation
+- Added `app/src/main/java/com/chesscoach/automation/agent/AgentRuntimeStateMachine.kt` (commit `8bb2c8cc173539ecfe902a68ba09bc509da8cb3a`).
+- Added `app/src/test/java/com/chesscoach/automation/agent/AgentRuntimeStateMachineTest.kt` (commit `3ad065d1251df27db99ada259a76e5200f7f1378`).
+- States: DISABLED, WAITING_FOR_GAME, CAPTURING, DECISION_PENDING, EXECUTING, VERIFYING, STOPPED.
+- Readiness requires recognition enabled, projection permission, target game foreground, validated network, and a fresh frame.
+- Prerequisite loss during an active decision/action/verification cycle latches STOPPED. Reconnection alone does not resume; explicit reset is required after the owner rechecks gates.
+- Unconfirmed action verification latches STOPPED. State machine is synchronized and Android-free.
+- Tests cover readiness, the single-step lifecycle, network loss, stale-frame rejection at the execution boundary, unconfirmed action, recognition pause, invalid transition ordering, and reason-code normalization.
+
+### Current verification status
+- The two source/test commits are pushed to the active branch.
+- The final WORKLOG checkpoint commit below is expected to trigger the authoritative Android workflow. Until that run completes, the new state-machine tests and Android build are **not CI-verified**.
+- The state machine is a deterministic foundation only; it is not yet instantiated or connected to CaptureService, AgentNetworkMonitor, Coordinator, or AccessibilityService.
+- No new APK artifact for the state-machine commits is confirmed yet. The previously confirmed artifact belongs to the preceding closeout SHA and must not be represented as containing these new commits.
+- No real-device verification was performed.
+
+### Next actions
+1. Poll the workflow for this WORKLOG checkpoint and inspect every step plus the new `ChessCoach-debug` artifact.
+2. If CI fails, retrieve exact logs, fix the issue, and checkpoint again before proceeding.
+3. After CI settles, integrate the network status callback into the app-owned diagnostic journal with lifecycle-safe close and tests.
+4. Then design the Android runtime owner around the state machine. Keep decision and action execution disabled until projection, foreground, network, fresh-frame, user-enable, and post-action verification gates are connected and tested.
