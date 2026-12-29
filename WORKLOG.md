@@ -926,3 +926,18 @@ For each future work session, append:
 - Important limits: the shop evidence remains contingent on OCR correctly recognizing all five champion names and the row remaining stable. This change does not yet identify board/bench units, does not provide a cloud endpoint, does not instantiate `SingleStepAgentCoordinator`, and does not enable Accessibility gestures. No purchase or other game action is authorized by this milestone.
 - Build status: pending final exact-HEAD CI. Do not distribute or install until all JVM tests, Android build, persistent signing verification, package identity check, and artifact upload pass.
 - Next: verify the 0.4.8 exact-head build; then, on device, calibrate the open shop from a fresh screenshot and inspect logs for `SHOP_CALIBRATION_RESULT accepted=true` and `AGENT_FRAME_READY ... shop=5`. Only after this is confirmed should the cloud coordinator integration be enabled.
+
+
+## 0.4.9 calibration usability and shop-only game-state evidence — 2026-12-29
+
+- 0.4.8 exact-head CI run #636 / run ID `52506060742` completed successfully. All Python tests, cloud gateway tests, PP-OCRv6 model checks, JVM/Android unit tests, APK assembly, fixed signing certificate verification, package identity verification, and artifact upload passed.
+- 0.4.8 artifact: `ChessCoach-debug`, artifact ID `18138276747`, size 52,596,990 bytes, archive digest `92c11e1bc5a5a69c2290b27e2720b42afb93f2b585d93be3b261f39b207aa99f`. Downloaded and confirmed ZIP contains `app-debug.apk` (85,791,362 bytes); extracted APK SHA-256 `52c10dcae9e4cb1f93943ac728b23204d3e700d2e047f9970ed97fcce6cdbf53`.
+- Follow-up 0.4.9 improvements:
+  - Calibration preview now expires after 15 seconds, preventing stale screenshots from being treated as current.
+  - Calibration activity is landscape and full-screen, keeping the screenshot large enough for accurate touch marking; top/bottom instruction controls overlay the image without shrinking it into a portrait card.
+  - A verified, frame-bound five-slot shop observation can independently establish `IN_GAME` for the cloud frame even if stage/HUD OCR text is missing. The shop evidence still requires a user-marked device calibration, stable five-name OCR row, matching game build/aspect ratio, and the independent target-game foreground publication gate.
+  - Added a regression test proving calibrated shop evidence creates exactly five structured shop slots and can confirm the game screen without HUD stage text.
+- Bumped version to 0.4.9 / versionCode 13; updated APK identity gate.
+- 0.4.9 build status: pending exact-head CI. Do not distribute 0.4.8 or 0.4.9 as an auto-play build. 0.4.8 is only the verified calibration milestone; 0.4.9 adds the usability and screen-state evidence correction.
+- Still not implemented: live cloud endpoint/session-token configuration, live `SingleStepAgentCoordinator` wiring, explicit separate automation-consent control, and action execution/verification loop. The accessibility gesture flag intentionally remains disabled until those pieces are wired and gated.
+- Next: validate 0.4.9 CI. Once available, ask the user to install it over 0.4.5 (persistent certificate is the same), capture a real shop-open frame, mark the five shop name centers, then inspect whether the service logs `SHOP_CALIBRATION_RESULT accepted=true` and `AGENT_FRAME_READY ... shop=5`. Only then proceed to cloud coordinator integration.
