@@ -658,3 +658,15 @@ For each future work session, append:
 - Extended the HUD confidence-provenance correction to labelled numeric fields (gold, HP, level, XP). The old check used only `confidence < 0.85`; IEEE NaN comparisons make that condition false, so a NaN confidence could slip through and be attached to a recognized value.
 - Numeric HUD parsing now requires a finite confidence in `0.85..1.0`. Added tests proving NaN and positive infinity are rejected.
 - This is a fail-closed input-validation correction; it does not claim improved OCR accuracy or real-device validation. Await a CI run for the final branch HEAD.
+
+
+## Engineering continuation — 2026-12-29 (atomic pause/publication safety)
+
+- Commit: `f5a9298e3667b9b363193a811feaa81effe50f0f`.
+- Audit found a race in `CaptureService.processImage`: an OCR coroutine could start while recognition was enabled, the user could pause recognition (clearing `LatestAgentFrameStore`), and the already-running coroutine could then publish its completed frame after the pause. That could leave a fresh-looking observation available even though the user had explicitly paused capture.
+- Added one publication lock shared by the final frame publication gate, `setRecognitionEnabled(false)`, and `releaseCapture`. Publication now rechecks recognition intent and official-game foreground status inside the lock. A frame from an OCR pass that overlaps pause/revocation/teardown cannot be published after the pause operation completes.
+- Pausing recognition and releasing capture now also close the AccessibilityService automation gate. This is defense in depth; gesture automation remains opt-in and is not wired to the agent coordinator.
+- The memory-pressure/OOM path now uses the same pause routine, ensuring it clears the latest frame and closes the gesture gate rather than only changing the boolean/preference.
+- Scope is deliberately limited to lifecycle safety. No cloud decision, calibration, shop purchase, or automated gesture path was enabled.
+- Verification: source change committed; CI for this exact commit is pending. No emulator or physical-device validation is claimed.
+- Next: verify CI; add/execute a deterministic test for the pause/publication race if the publication gate is extracted into a pure testable component; then proceed with an explicit runtime owner only after cloud endpoint/session configuration and verified device calibration are available.
