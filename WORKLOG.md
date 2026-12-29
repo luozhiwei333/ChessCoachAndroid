@@ -816,5 +816,12 @@ For each future work session, append:
 - Added local counters `ocrStarted`, `ocrSucceeded`, `ocrFailed`, `ocrLastMs`, and average successful OCR duration `ocrAvgMs`. They contain no OCR text, screenshots, or user/account data.
 - OCR duration covers the selected OCR + parsing/observation publication handling from OCR start until `handleOcrResult` returns. Exceptions, OOM, and cancellation before successful completion are counted as failed/aborted processing by the finalizer; a pre-OCR foreground rejection is not counted as an OCR attempt.
 - Added JVM tests for separate success/failure counters and duration aggregation.
-- This follow-up is a new source commit based on the verified 0.4.3 code; version remains 0.4.3 because the APK is not yet offered as a new user-facing build until CI verifies this telemetry update. CI status pending at commit time.
-- Immediate next: CI verification. If successful, produce the next patch build (0.4.4 / versionCode 8) or, if kept under 0.4.3 during internal validation, make the version decision explicit before release. The preferred release path is to bump to 0.4.4 in the same source commit before the APK is presented for device testing.
+- The OCR telemetry is packaged as 0.4.4 / versionCode 8 so it can upgrade an installed 0.4.3 without uninstalling. The ImageReader callback/empty-acquisition counters from the verified 0.4.3 source are retained in the combined candidate. CI status pending at commit time.
+
+
+## Source-tree integrity correction — 2026-12-29
+
+- A follow-up audit of the WORKLOG-only checkpoint commit detected that its tree had been assembled from an older base tree. Although the 0.4.3 CI run passed for commit `1cdb2a6e86c14df2356eb338edc4c252110a930c`, the later documentation commit inadvertently restored the old `app/build.gradle.kts` version values (0.4.2 / versionCode 6) and removed the ImageReader callback/empty-acquisition instrumentation from `CaptureService.kt`.
+- This was caught before presenting a new APK for installation. Do not use any artifact built from the intermediate HEADs `41a3fa3` or `18616d5` as the device-test candidate.
+- Corrective source commit restores `CaptureService.kt` from verified 0.4.3 source commit `1cdb2a6`, layers OCR completion/failure/duration counters on top, retains the combined callback/empty-acquisition + OCR metrics model and tests, and sets the app version to 0.4.4 / versionCode 8.
+- Corrective commit is based on current remote HEAD and its full file tree; CI must verify this exact commit before any install instruction. This note supersedes any claim that the 0.4.4 candidate was already build-ready.
