@@ -1215,3 +1215,13 @@ For each future work session, append:
 ### Audit outcome
 - Checked active branch HEAD/tree/history, WORKLOG, exact-HEAD CI and artifact, all branch heads, uploaded video Release asset, extraction workflow and contact-sheet artifact.
 - Previously unrecorded outcome: the 1.95 GB user video was already in a GitHub Release and a separate successful workflow produced the 322-frame/21-contact-sheet artifact. This checkpoint records provenance, hashes, limitations and next steps so a new conversation can resume without asking for another upload.
+
+## Dense use of the uploaded gameplay video — 2026-12-29
+
+- Follow-up action taken rather than stopping at the original 6-second contact sheets: upgraded the separate video extraction workflow to decode 1 frame/second at 640 px width and emit a timestamp CSV.
+- Dense run `52556527926` succeeded: 1,933 frames spanning 00:00–32:12, 121 contact sheets, plus `frame-index.csv`. Artifact `18160810197` (`jcc-dense-1fps-timeline`), 99,563,215 bytes, SHA-256 `a36bba64ba0172ea3f7df6162a4aa6170f64515044d26996aa306d898893afc2`, expires 2027-01-12 15:53:30Z.
+- Inspected dense sheets and native 640x360 crops. Confirmed top shop / central board / bottom bench layout, multiple board themes, scene transitions, and readable placement-grid overlays. Candidate grid timestamps: 11:09–11:10, 11:27, 18:26–18:27, 29:40. These are candidate calibration samples only; production cell centers are not yet measured or verified.
+- Corrected coarse visual notes: the 18:00 frame is an opponent purple arena without the placement grid; the actual clear grid examples in that region are around 18:26–18:27. The clear late-game grid sample is around 29:40 (not 29:36).
+- Important code implication confirmed against current source: `BoardUnitVision.detect` explicitly returns `Area.UNKNOWN` for the wide mobile aspect-ratio family; only the calibrated PC-like ratio gets BOARD/BENCH. This is a deliberate fail-safe, not a bug to bypass. The user's video can now support a mobile-specific calibration and validation set.
+- Full analysis record: `docs/USER_GAMEPLAY_VIDEO_ANALYSIS.md`. It documents source hashes, run/artifact provenance, observed UI states, timestamped candidate frames, implications for calibration and remaining annotation requirements.
+- Next: extract native-resolution short windows around candidate grid frames; measure all 28 board cell centers and 9 bench anchors across multiple frames; classify own-board vs opponent-board and preparation vs combat; build hard-negative samples for shop/augment/trait/player-list overlays. Do not treat one-second samples as exact touch/action labels.
