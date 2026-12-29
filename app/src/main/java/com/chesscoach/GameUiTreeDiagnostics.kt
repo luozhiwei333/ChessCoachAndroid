@@ -40,6 +40,7 @@ object GameUiTreeDiagnostics {
         lastFailureReason = "waiting_for_target_game_window"
         lastSuccessSource = "none"
         enabled = true
+        ChessCoachAccessibilityService.refreshProbePolling()
     }
 
     fun stop() = synchronized(lock) {
@@ -48,6 +49,7 @@ object GameUiTreeDiagnostics {
         if (startedAtEpochMs > 0L && stoppedAtEpochMs == 0L) {
             stoppedAtEpochMs = System.currentTimeMillis()
         }
+        ChessCoachAccessibilityService.stopProbePolling()
     }
 
     fun isEnabled(): Boolean = enabled

@@ -33,6 +33,10 @@ class ChessCoachAccessibilityService : AccessibilityService() {
 
         fun isConnected(): Boolean = instance != null
 
+        fun refreshProbePolling() { instance?.beginProbePolling() }
+
+        fun stopProbePolling() { instance?.mainHandler?.removeCallbacks(instance?.probePoll ?: return) }
+
         /** True only when the official JCC CN package is the active application window. */
         fun isTargetGameForeground(): Boolean =
             instance?.getForegroundPackage() == TARGET_GAME_PACKAGE
@@ -95,7 +99,12 @@ class ChessCoachAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        mainHandler.postDelayed(probePoll, 800L)
+        if (GameUiTreeDiagnostics.isEnabled()) beginProbePolling()
+    }
+
+    private fun beginProbePolling() {
+        mainHandler.removeCallbacks(probePoll)
+        mainHandler.postDelayed(probePoll, 100L)
     }
 
     private val probePoll = object : Runnable {
