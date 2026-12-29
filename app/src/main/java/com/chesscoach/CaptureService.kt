@@ -521,7 +521,8 @@ class CaptureService : Service() {
                         if (parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
                             enlargedBitmap = createUpscaledBitmapIfMemorySafe(sourceBitmap)
                             if (enlargedBitmap != null) {
-                            val retry = paddle.recognize(enlargedBitmap)
+                            val retryBitmap = enlargedBitmap ?: sourceBitmap
+                            val retry = paddle.recognize(retryBitmap)
                             val retryLines = retry.results.map { item ->
                                 val points = item.box.points
                                 OcrLine(
