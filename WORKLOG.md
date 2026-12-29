@@ -418,3 +418,13 @@ For each future work session, append:
 - Exact Kotlin compiler errors in `CalibratedShopGestureExecutor.kt`: coroutine callback inferred `Nothing?` instead of `GestureDispatchResult`, followed by unresolved result properties. Root cause: generic result type was not explicit at the nested timeout/cancellable-continuation boundary.
 - Repair pushed as `e08f86f512de371230447629a44657304d38e0c7`: explicitly typed both `withTimeoutOrNull<GestureDispatchResult>` and `suspendCancellableCoroutine<GestureDispatchResult>`. This preserves timeout -> UNKNOWN/no-retry behavior.
 - Validation for repair SHA is pending. Poll its workflow and inspect the complete Gradle result and APK artifact before further code changes. Do not describe any previous APK as containing this repair.
+
+
+## Successful Android build after coroutine typing repair — 2026-12-29
+
+- Verified branch HEAD `20f77292474327f9cf05bc13ca4e27a1c544efe9`.
+- Workflow run `52454113217` completed with conclusion `success` for that exact HEAD.
+- All listed workflow steps succeeded: work-log freshness, JDK/Gradle setup, visual asset fetcher tests, cloud agent gateway tests, PP-OCRv6 model download/integrity verification, `Build Debug APK`, and `Upload APK`.
+- Confirmed non-expired artifact `ChessCoach-debug`, artifact ID `18116626848`, size `52,563,908` bytes, SHA-256 `2ea7e1c9e0428d50875b788106df50bbd74ad15d593cdf9aecd105b7fd61b8f6`. Artifact is attached to exact HEAD above and expires 2027-03-29.
+- This establishes CI build success and artifact availability only. It does not establish successful installation, real-device capture, cloud-provider reachability, verified device calibration, or full-match automation. Confirm whether the Gradle command ran `testDebugUnitTest` by inspecting its log before making unit-test claims.
+- Next priority: define the smallest safe user-visible MVP. Wire current fresh-frame source and single-step coordinator behind explicit recognition/automation gates only where real runtime dependencies are available; keep purchase gestures disabled without real device calibration/build probe. Prefer an observable read-only recognition/diagnostic path first, then one tightly scoped verified action.
