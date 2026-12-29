@@ -66,6 +66,7 @@ class CaptureService : Service() {
     private var compactBadge: TextView? = null
     private var shopCalibrationOverlay: ShopCalibrationOverlay? = null
     @Volatile private var shopCalibrationActive = false
+    @Volatile private var lastShopQualityDiagnosticReason: String? = null
     @Volatile private var overlayCollapsed = false
     @Volatile private var lastOverlayMessage = "教练已启动，等待游戏画面"
     private var overlayParams: WindowManager.LayoutParams? = null
@@ -947,6 +948,18 @@ class CaptureService : Service() {
             ShopSlotVisualQuality.inspect(frameWidth, frameHeight, calibration) { x, y ->
                 sourceBitmap.getPixel(x, y)
             }.also { quality ->
+                val missingSlots = quality.slots.filter { it.appearsUnrendered }.map { it.index + 1 }
+                val diagnosticReason = if (missingSlots.isEmpty()) "shop_slots_rendered"
+                    else "shop_slots_${missingSlots.joinToString("_")}_unrendered"
+                if (lastShopQualityDiagnosticReason != diagnosticReason) {
+                    lastShopQualityDiagnosticReason = diagnosticReason
+                    recordAgentDiagnostic(
+                        AgentDiagnosticEvent.Category.OBSERVATION,
+                        if (missingSlots.isEmpty()) AgentDiagnosticEvent.Outcome.SUCCEEDED
+                        else AgentDiagnosticEvent.Outcome.REJECTED,
+                        diagnosticReason
+                    )
+                }
                 val details = quality.slots.joinToString(";") { slot ->
                     "${slot.index + 1}:mean=${"%.1f".format(Locale.US, slot.meanLuminance)}," +
                         "black=${"%.3f".format(Locale.US, slot.nearBlackRatio)}," +
@@ -1425,14 +1438,27 @@ class CaptureService : Service() {
             try {
                 val wm = windowManager ?: (getSystemService(WINDOW_SERVICE) as WindowManager).also { windowManager = it }
                 shopCalibrationOverlay?.dismiss()
-                val calibration = ShopCalibrationOverlay(this, wm) {
-                    shopCalibrationActive = false
-                    shopCalibrationOverlay = null
-                    log("游戏内商店校准悬浮层已关闭")
-                }
+                val calibration = ShopCalibrationOverlay(
+                    context = this,
+                    windowManager = wm,
+                    onDismissed = {
+                        shopCalibrationActive = false
+                        shopCalibrationOverlay = null
+                        log("游戏内商店校准悬浮层已关闭")
+                    },
+                    onCalibrationSaved = {
+                        lastShopQualityDiagnosticReason = null
+                        recordAgentDiagnostic(
+                            AgentDiagnosticEvent.Category.CAPTURE,
+                            AgentDiagnosticEvent.Outcome.SUCCEEDED,
+                            "shop_calibration_saved"
+                        )
+                    }
+                )
                 shopCalibrationActive = true
                 if (calibration.show()) {
                     shopCalibrationOverlay = calibration
+                    recordAgentDiagnostic(AgentDiagnosticEvent.Category.CAPTURE, AgentDiagnosticEvent.Outcome.STARTED, "shop_calibration_opened")
                     log("游戏内商店校准悬浮层已打开；暂停画面识别发布，游戏Activity保持在底层")
                 } else {
                     shopCalibrationActive = false
