@@ -110,6 +110,19 @@ class MainActivity : Activity() {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
         }
+        workflow.addView(actionButton("测试无共享屏幕截图（一次）", false).apply {
+            setOnClickListener {
+                if (!ChessCoachAccessibilityService.isConnected()) {
+                    Toast.makeText(this@MainActivity, "请先在系统设置中启用并连接无障碍服务", Toast.LENGTH_LONG).show()
+                } else {
+                    prefs.edit()
+                        .putBoolean("accessibility_screenshot_test_armed", true)
+                        .putString("accessibility_screenshot_test_result", "等待进入金铲铲")
+                        .apply()
+                    Toast.makeText(this@MainActivity, "已准备一次截图测试。现在切换到金铲铲，进入游戏画面；不需要开启屏幕共享。", Toast.LENGTH_LONG).show()
+                }
+            }
+        }, itemParams())
         workflow.addView(captureButton, itemParams())
         val note = TextView(this).apply {
             text = "进入真实对局后，可在悬浮控制面板手动开始或暂停识别。最小化只收起面板，不会暂停采集。"
@@ -326,7 +339,16 @@ class MainActivity : Activity() {
             "enabled_but_disconnected" -> "系统授权已开启 · 服务暂未连接"
             else -> "系统开关未开启"
         }
-        statusText.text = "悬浮窗：${if (overlayGranted) "已授权" else "待授权"} · 无障碍：${accessibilityStatus}\\n" + if (recognitionEnabled) "识别开关：已开启（可在游戏悬浮窗暂停）" else "识别开关：已暂停（进入游戏后在悬浮窗开启）"
+        val screenshotResult = prefs.getString("accessibility_screenshot_test_result", "未测试").orEmpty()
+        val screenshotDetail = if (screenshotResult == "成功") {
+            val width = prefs.getInt("accessibility_screenshot_test_width", 0)
+            val height = prefs.getInt("accessibility_screenshot_test_height", 0)
+            val dark = prefs.getInt("accessibility_screenshot_test_dark_percent", 0)
+            "截图实验：成功 ${width}×${height} · 暗像素 ${dark}%"
+        } else "截图实验：$screenshotResult"
+        statusText.text = "悬浮窗：${if (overlayGranted) "已授权" else "待授权"} · 无障碍：${accessibilityStatus}\\n" +
+            (if (recognitionEnabled) "识别开关：已开启（可在游戏悬浮窗暂停）" else "识别开关：已暂停（进入游戏后在悬浮窗开启）") +
+            "\\n$screenshotDetail"
         statusText.setTextColor(if (recognitionEnabled) Color.rgb(116, 215, 166) else muted)
     }
 
