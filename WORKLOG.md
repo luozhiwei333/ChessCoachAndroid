@@ -1139,3 +1139,12 @@ For each future work session, append:
 
 
 - Verification hardening follow-up: added an explicit `boardEvidenceComplete` bit to the observation contract. It defaults to false and is serialized to the gateway. A list of detected portraits alone cannot prove that an absent unit was not simply missed; purchase confirmation now requires full calibrated board+bench coverage for both frames. The current capture adapter deliberately does not set this flag because complete mobile board/bench coverage is not implemented yet. Tests cover incomplete-coverage rejection and the first-purchase empty-to-owned transition when coverage is explicitly complete.
+
+
+## 0.4.22 — complete-board purchase verification follow-up (2026-12-29)
+
+- Exact-head commit: `e226bac0b602816706fc4c63e62e1e94767a5685`; CI run `52552364407` completed successfully (job `build` succeeded).
+- Artifact: `ChessCoach-debug`, SHA-256 `35acb694baed2649d1173f169fae4f09078b2362cb73b307614f0018e8a6867a`.
+- Purchase verification now requires explicit full board+bench coverage on both before/after observations, in addition to exact gold deduction and a frame-bound owned-champion count increase. A plausible portrait list without the coverage flag is insufficient.
+- The current CaptureService path still runs board CV as diagnostic-only and does not create calibrated `FrameBoardEvidence` or set `boardEvidenceComplete`. Therefore live purchase confirmation is intentionally unavailable; no automatic purchase should be enabled until mobile board/bench coverage is implemented and validated.
+- Updated architecture and shop-vision audit documents to remove the obsolete statement that gold-delta-only verification is still in use.

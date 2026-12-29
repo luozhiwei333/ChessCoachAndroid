@@ -20,6 +20,7 @@ Do not describe the app as an autonomous player until the complete chain is inte
 - `CalibratedShopObservationAdapter` then requires exact frame ID, calibration ID, game-build identity, five unique slot indices, valid champion IDs and costs before adding shop entries to `GameObservation.shop`. Missing/mismatched calibration or uncertain OCR yields an empty shop list. The saved profile on a particular phone still needs real-device log confirmation against the installed game build; source code alone does not prove its live validity.
 - This is a calibrated OCR row, not a complete independent card detector. The shop panel boundary and per-card image/name crop pipeline are not independently localized. Popup, refresh, animation and partial occlusion acceptance remain real-device work.
 - `BoardVisionAnalyzer` remains diagnostic in the capture path. The capture loop does not currently create and pass verified `FrameBoardEvidence` into agent frames. Board/bench classification and identity for the user's wide mobile layout remain incomplete; portrait/equipment templates are not packaged as a verified JCC CN S19 set.
+- Purchase verification was tightened in 0.4.22: it now requires exact gold deduction plus a frame-bound increase in the purchased champion's owned count, and explicit `boardEvidenceComplete=true` on both before/after observations. Missing, partial, low-confidence, stale or incomplete-coverage evidence is INCONCLUSIVE and stops the cycle. **The live capture adapter does not set `boardEvidenceComplete`**, so live purchase confirmation remains intentionally unavailable until calibrated full board+bench coverage is implemented.
 - Augment OCR/catalog parsing remains diagnostic unless a patch-pinned CN catalog is admitted.
 
 ### Agent contracts and runtime
@@ -61,4 +62,4 @@ Do not describe the app as an autonomous player until the complete chain is inte
 
 ## Acceptance statement
 
-Current state: continuous capture/OCR, conditional calibrated shop evidence, conservative action contracts, a single-step coordinator, an HTTPS gateway prototype and a narrow shop gesture adapter exist. **The production runtime is not integrated, board evidence is not live, the cloud gateway is not deployed, and automatic gameplay is not demonstrated.**
+Current state: continuous capture/OCR, conditional calibrated shop evidence, conservative action contracts, a single-step coordinator, an HTTPS gateway prototype and a narrow shop gesture adapter exist. Purchase verification now requires full board+bench coverage, but the live capture adapter does not yet provide it. **The production runtime is not integrated, board evidence is not live, the cloud gateway is not deployed, and automatic gameplay is not demonstrated.**

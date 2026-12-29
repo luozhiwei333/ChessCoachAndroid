@@ -17,14 +17,14 @@
 - Per-card image/name crops are not independently recognized; the current path still depends on calibrated geometry plus OCR row hypotheses.
 - A stable row can still be another changing UI region if the calibration/profile is wrong or the screen is atypical; visual quality checks do not establish semantic card identity by themselves.
 - Popup, refresh, purchase animation, partial occlusion, low brightness and transitions need real-device acceptance.
-- Purchase result verification currently checks exact gold delta against observed slot cost. It does not yet independently confirm that the selected champion moved to the bench or that the corresponding shop slot changed.
+- Purchase result verification (0.4.22) requires exact gold delta against observed slot cost plus a frame-bound increase in the purchased champion's owned count. It additionally requires explicit complete board+bench coverage on both frames. The current live capture adapter does not set that coverage flag, so the verifier correctly returns INCONCLUSIVE and automatic purchase remains blocked.
 - The action coordinator and shop gesture executor are not yet wired into the production runtime. Shop observations do not currently cause automatic purchases.
 
 ## Next acceptance steps
 
 1. Use fresh 0.4.20+ device diagnostics to confirm the saved calibration ID, current game build, five rendered slots and repeated `shop_analysis_accepted` events.
 2. Validate identity and cost stability over several fresh frames, including a shop refresh and a popup/transition case.
-3. Improve purchase verification with independent game-state evidence where the live observation pipeline can reliably provide it; otherwise return INCONCLUSIVE and stop.
+3. Implement and validate complete calibrated board+bench coverage in the live observation pipeline. Until that evidence is available on both frames, purchase verification must return INCONCLUSIVE and stop.
 4. Wire the purchase executor only after the runtime, consent, accessibility connection, network, foreground and frame-freshness gates are lifecycle-integrated.
 5. Add other shop actions only after each has independent preconditions and a visual-specific verifier.
 
