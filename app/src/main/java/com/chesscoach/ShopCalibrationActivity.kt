@@ -29,14 +29,18 @@ object LatestCapturePreview {
         val scale = min(1f, MAX_WIDTH.toFloat() / source.width)
         val width = (source.width * scale).toInt().coerceAtLeast(1)
         val height = (source.height * scale).toInt().coerceAtLeast(1)
-        val next = Bitmap.createScaledBitmap(source, width, height, true)
+        val scaled = Bitmap.createScaledBitmap(source, width, height, true)
+        val next = if (scaled === source) source.copy(Bitmap.Config.ARGB_8888, false) else scaled
         latest?.takeIf { it !== next }?.recycle()
         latest = next
         lastUpdateElapsedMs = nowElapsedMs
     }
 
     @Synchronized
-    fun obtainCopy(): Bitmap? = latest?.copy(Bitmap.Config.ARGB_8888, false)
+    fun hasPreview(): Boolean = latest != null && !latest!!.isRecycled
+
+    @Synchronized
+    fun obtainCopy(): Bitmap? = latest?.takeIf { !it.isRecycled }?.copy(Bitmap.Config.ARGB_8888, false)
 }
 
 class ShopCalibrationActivity : Activity() {
