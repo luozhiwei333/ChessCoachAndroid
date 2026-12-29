@@ -81,7 +81,7 @@ jobs:
           test -n "$APKSIGNER" && test -n "$AAPT"
           CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK")"
           printf '%s\n' "$CERT_OUTPUT"
-          ACTUAL_DIGEST="$(printf '%s\n' "$CERT_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          ACTUAL_DIGEST="$(printf '%s\n' "$CERT_OUTPUT" | awk '/certificate SHA-256 digest:/ {sub(/^.*certificate SHA-256 digest: /, ""); print; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           EXPECTED_DIGEST="0937ce0288d28f5eafa810390b2548c6f78d796851ba8a12c79b7d26985df1a5"
           test "$ACTUAL_DIGEST" = "$EXPECTED_DIGEST" || { echo "::error::APK signing certificate fingerprint mismatch"; exit 1; }
           BADGING="$("$AAPT" dump badging "$APK")"
