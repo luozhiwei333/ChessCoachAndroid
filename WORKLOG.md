@@ -1072,3 +1072,5 @@ For each future work session, append:
 - Screenshot callbacks are serialized (one in flight), gated to the target game being foreground, converted from the hardware buffer to an ARGB_8888 software bitmap, and the hardware buffer is always closed. Unsupported OS, disconnected service, busy state, foreground mismatch, and platform error codes fail closed.
 - This is an isolated experiment only: it is NOT wired into the live OCR/capture pipeline and does NOT remove or replace MediaProjection. Real-device tests must compare frame content, orientation, black-frame rate, latency and OCR compatibility before any source switch.
 - Added pure strategy tests for API-level selection and fallback behavior. Bumped to 0.4.17 / versionCode 21 and updated CI package identity verification.
+
+- Final implementation review: the API-level/window-selection helper is used by the runtime capture method itself (not only by tests), and the default-display constant uses the framework `Display.DEFAULT_DISPLAY`. The screenshot API remains an opt-in experimental entry point and is not called by the production capture loop.
