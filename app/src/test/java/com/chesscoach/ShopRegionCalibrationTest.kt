@@ -102,4 +102,31 @@ class ShopRegionCalibrationTest {
         assertTrue(result.reason.contains("候选置信度"))
     }
 
+
+    @Test fun calibrationAcceptsNaturalVerticalVariationAcrossChampionNames() {
+        val points = listOf(0.30f, 0.40f, 0.50f, 0.60f, 0.70f).mapIndexed { index, x ->
+            com.chesscoach.automation.agent.NormalizedPoint(
+                x, listOf(0.48f, 0.50f, 0.51f, 0.54f, 0.55f)[index]
+            )
+        }
+        val result = ShopRegionCalibrationFactory.fromTapPoints(
+            points, "test-build", 2000, 1000, "variation-fixture"
+        )
+        assertNotNull("small per-card name baseline differences should be accepted", result)
+        assertTrue(result!!.slotCenterY in 0.50f..0.54f)
+        assertTrue(result.slotHalfHeight >= 0.06f)
+    }
+
+    @Test fun calibrationRejectsMarksFromDifferentVerticalRows() {
+        val points = listOf(0.30f, 0.40f, 0.50f, 0.60f, 0.70f).mapIndexed { index, x ->
+            com.chesscoach.automation.agent.NormalizedPoint(
+                x, listOf(0.40f, 0.43f, 0.50f, 0.54f, 0.53f)[index]
+            )
+        }
+        val result = ShopRegionCalibrationFactory.fromTapPoints(
+            points, "test-build", 2000, 1000, "different-row-fixture"
+        )
+        assertNull("marks spanning unrelated rows must remain rejected", result)
+    }
+
 }
