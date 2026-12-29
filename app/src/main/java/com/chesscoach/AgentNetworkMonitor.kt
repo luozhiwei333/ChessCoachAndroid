@@ -33,6 +33,7 @@ class AgentNetworkMonitor(
             // before onCapabilitiesChanged; publishing false here causes a false
             // unavailable/available flap during otherwise healthy handovers.
             activeNetwork = network
+            routeTracker.onAvailable(network)
         }
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
@@ -58,17 +59,13 @@ class AgentNetworkMonitor(
 
     init {
         val current = connectivity.activeNetwork
-        if (current != null) {
-            val caps = connectivity.getNetworkCapabilities(current)
-            if (caps != null &&
-                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        val currentCapabilities = current?.let(connectivity::getNetworkCapabilities)
+        val initiallyValidated = currentCapabilities?.let { caps ->
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-            ) {
-                activeNetwork = current
-                available.set(routeTracker.seed(current, true))
-            }
-        }
-        if (current == null) routeTracker.seed(null, false)
+        } ?: false
+        activeNetwork = current
+        available.set(routeTracker.seed(current, initiallyValidated))
         try {
             connectivity.registerDefaultNetworkCallback(callback)
         } catch (e: Exception) {
