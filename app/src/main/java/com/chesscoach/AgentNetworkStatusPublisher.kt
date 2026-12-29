@@ -55,7 +55,7 @@ internal class AgentNetworkRouteTracker(
 
     @Synchronized
     fun onLost(network: Any): Boolean? {
-        if (network !== activeNetwork || !available) {
+        if (network != activeNetwork || !available) {
             if (network == activeNetwork) activeNetwork = null
             return null
         }
