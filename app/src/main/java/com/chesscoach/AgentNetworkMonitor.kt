@@ -22,6 +22,7 @@ class AgentNetworkMonitor(
     private val connectivity = context.applicationContext
         .getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val available = AtomicBoolean(false)
+    private val routeTracker = AgentNetworkRouteTracker()
     private val statusPublisher = AgentNetworkStatusPublisher(onAvailabilityChanged)
     @Volatile private var activeNetwork: Network? = null
     @Volatile private var closed = false
@@ -36,23 +37,22 @@ class AgentNetworkMonitor(
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
             if (network == activeNetwork) {
-                publishAvailability(
-                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-                )
+                val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                routeTracker.onCapabilitiesChanged(network, validated)?.let(::publishAvailability)
             }
         }
 
         override fun onLost(network: Network) {
             if (network == activeNetwork) {
                 activeNetwork = null
-                publishAvailability(false)
+                routeTracker.onLost(network)?.let(::publishAvailability)
             }
         }
 
         override fun onUnavailable() {
             activeNetwork = null
-            publishAvailability(false)
+            routeTracker.onUnavailable()?.let(::publishAvailability)
         }
     }
 
@@ -65,9 +65,10 @@ class AgentNetworkMonitor(
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
             ) {
                 activeNetwork = current
-                available.set(true)
+                available.set(routeTracker.seed(current, true))
             }
         }
+        if (current == null) routeTracker.seed(null, false)
         try {
             connectivity.registerDefaultNetworkCallback(callback)
         } catch (e: Exception) {
@@ -89,6 +90,7 @@ class AgentNetworkMonitor(
         closed = true
         available.set(false)
         activeNetwork = null
+        routeTracker.onUnavailable()
         statusPublisher.publish(false)
         try {
             connectivity.unregisterNetworkCallback(callback)
