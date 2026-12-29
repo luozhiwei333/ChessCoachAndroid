@@ -119,6 +119,27 @@ class MainActivity : Activity() {
         workflow.addView(note, itemParams())
         root.addView(workflow, sectionParams())
 
+        val calibration = card()
+        addHeading(calibration, "商店识别校准", "进入真实对局并展开商店，开启识别后返回本页；按截图从左到右点选五个弈子名称。")
+        calibration.addView(actionButton("校准五格商店位置", true).apply {
+            setOnClickListener {
+                if (!LatestCapturePreview.hasPreview()) {
+                    Toast.makeText(this@MainActivity, "还没有游戏画面样本。请先在真实对局展开商店并开启识别。", Toast.LENGTH_LONG).show()
+                } else {
+                    startActivity(Intent(this@MainActivity, ShopCalibrationActivity::class.java))
+                }
+            }
+        }, itemParams())
+        val savedCalibration = prefs.getString("shop_region_calibration", null)
+            ?.let { ShopRegionCalibrationCodec.decode(it, allowVerifiedProfile = true) }
+        calibration.addView(TextView(this).apply {
+            text = if (savedCalibration == null) "商店位置：尚未校准" else "商店位置：已校准 · 游戏版本 ${savedCalibration.gameBuild}"
+            textSize = 12f
+            setTextColor(if (savedCalibration == null) muted else Color.rgb(116, 215, 166))
+            setPadding(dp(4), dp(8), dp(4), 0)
+        })
+        root.addView(calibration, sectionParams())
+
         val appearance = card()
         addHeading(appearance, "悬浮助手外观", "调节悬浮控制面板的透明度。")
         addSlider(appearance, "透明度", 80, prefs.getInt("overlay_alpha", 86) - 20, 20) { value ->
