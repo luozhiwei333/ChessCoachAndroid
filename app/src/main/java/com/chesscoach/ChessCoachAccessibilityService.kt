@@ -98,8 +98,10 @@ class ChessCoachAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // No game data is read from accessibility nodes. The screen is a game canvas;
-        // the service only uses the active-window package as a foreground safety gate.
+        if (!GameUiTreeDiagnostics.isEnabled()) return
+        val root = try { rootInActiveWindow } catch (_: Exception) { null } ?: return
+        if (root.packageName?.toString() != TARGET_GAME_PACKAGE) return
+        GameUiTreeDiagnostics.capture(root)
     }
 
     override fun onInterrupt() {

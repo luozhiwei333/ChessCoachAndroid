@@ -700,3 +700,13 @@ For each future work session, append:
 - Updated `AgentFramePublicationGate.publish` to accept a lazy `nullFrameReason` callback evaluated under the publication lock. `CaptureService` now supplies the HUD-sensitive reason there, preserving the original diagnostic distinction while keeping pause and foreground rejection precedence.
 - Added JVM tests for both null-frame reasons. Existing pause, foreground-loss, and concurrent pause/publication tests now use the expanded API.
 - This patch is committed below the prior verified HEAD; CI for the new HEAD must pass before treating it as a verified build. No physical-device validation is claimed. Cloud decision runtime, shop/board recognition, calibration, and live gestures remain unconnected/disabled.
+
+
+## 2026-12-29 — Android 游戏数据读取实验探针
+
+- CI #588 succeeded for HEAD `d52ed7b828aa6c0513dc1f1e54bf89c7cc12c382`; artifact `ChessCoach-debug` exists (52,567,793 bytes; SHA-256 `d8b5b355ea55130977b103618813aa8a05e4dc3bb94a8481efcefa0ef3d696e1`).
+- Added local-only accessibility probing: metadata-only by default, explicit opt-in for visible text, bounded to 240 nodes, basic privacy filtering, no screenshots/private files/process memory/network upload.
+- Wired the existing accessibility service to capture only after user start and only when the active root is the target game package.
+- Added start/stop controls and a JSON report share action with device/app/game versions, service/foreground status, and latest accessibility snapshot.
+- This tests only what Android exposes; canvas-based game content may not appear. Real-device validation remains required. Avoid text mode on chat/friends/profile screens.
+- Status: implementation committed; CI pending; no real-device result yet.

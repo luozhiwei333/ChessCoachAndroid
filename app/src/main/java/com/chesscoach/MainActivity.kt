@@ -135,6 +135,28 @@ class MainActivity : Activity() {
         addBullet(strategy, "数据不足或置信度不够时，明确说明缺失信息，不编造指令。")
         root.addView(strategy, sectionParams())
 
+        val gameProbe = card()
+        addHeading(gameProbe, "游戏数据读取实验", "仅在你主动开启后读取游戏无障碍节点；默认只记录结构，不记录文字。")
+        gameProbe.addView(actionButton("开始结构采集（不读取文字）", true).apply {
+            setOnClickListener {
+                GameUiTreeDiagnostics.start(false)
+                Toast.makeText(this@MainActivity, "结构采集已开启，请切到金铲铲对局界面", Toast.LENGTH_LONG).show()
+            }
+        }, itemParams())
+        gameProbe.addView(actionButton("开始文字采集（可能包含昵称）", false).apply {
+            setOnClickListener {
+                GameUiTreeDiagnostics.start(true)
+                Toast.makeText(this@MainActivity, "文字采集已开启，请避开聊天、好友和个人资料界面", Toast.LENGTH_LONG).show()
+            }
+        }, itemParams())
+        gameProbe.addView(actionButton("停止游戏数据采集", false).apply {
+            setOnClickListener { GameUiTreeDiagnostics.stop() }
+        }, itemParams())
+        gameProbe.addView(actionButton("生成并分享设备诊断报告", true).apply {
+            setOnClickListener { shareGameProbeReport() }
+        }, itemParams())
+        root.addView(gameProbe, sectionParams())
+
         val diagnostics = card()
         addHeading(diagnostics, "诊断与反馈", "优先分享脱敏事件日志；完整日志可能包含屏幕 OCR 文字。")
         val safeCopyButton = actionButton("复制脱敏诊断报告（推荐）", true)
@@ -262,6 +284,20 @@ class MainActivity : Activity() {
 
     private fun updateOverlay() {
         startService(Intent(this, CaptureService::class.java).setAction("com.chesscoach.UPDATE_OVERLAY"))
+    }
+
+    private fun shareGameProbeReport() {
+        try {
+            val report = GameUiTreeDiagnostics.buildReport(this)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(Intent.EXTRA_SUBJECT, "金铲铲游戏数据读取诊断报告")
+                putExtra(Intent.EXTRA_TEXT, report)
+            }
+            startActivity(Intent.createChooser(send, "分享诊断报告"))
+        } catch (e: Exception) {
+            Toast.makeText(this, "生成报告失败：" + e.message, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun copySafeDiagnostics() {
