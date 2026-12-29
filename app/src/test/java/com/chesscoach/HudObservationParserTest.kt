@@ -159,6 +159,22 @@ class HudObservationParserTest {
     }
 
     @Test
+    fun nonFiniteEconomyConfidenceIsRejected() {
+        val observation = HudObservationParser.parse(
+            listOf(
+                OcrLine("金币 42", 100, 400, 190, 430, Float.NaN),
+                OcrLine("血量 78", 200, 400, 290, 430, Float.POSITIVE_INFINITY),
+                OcrLine("1-3", 600, 1, 640, 24, 0.97f)
+            ),
+            imageWidth = 1280,
+            imageHeight = 576,
+            nowMs = 100L
+        )
+        assertEquals(null, observation.gold.value)
+        assertEquals(null, observation.health.value)
+    }
+
+    @Test
     fun lowConfidenceLabelledEconomyValueIsRejected() {
         val observation = HudObservationParser.parse(
             listOf(
