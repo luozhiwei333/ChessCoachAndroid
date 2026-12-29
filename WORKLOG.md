@@ -1148,3 +1148,12 @@ For each future work session, append:
 - Purchase verification now requires explicit full board+bench coverage on both before/after observations, in addition to exact gold deduction and a frame-bound owned-champion count increase. A plausible portrait list without the coverage flag is insufficient.
 - The current CaptureService path still runs board CV as diagnostic-only and does not create calibrated `FrameBoardEvidence` or set `boardEvidenceComplete`. Therefore live purchase confirmation is intentionally unavailable; no automatic purchase should be enabled until mobile board/bench coverage is implemented and validated.
 - Updated architecture and shop-vision audit documents to remove the obsolete statement that gold-delta-only verification is still in use.
+
+
+## Board evidence safety invariant follow-up (2026-12-29)
+
+- Audited `BoardVisionAnalyzer`, `BoardUnitObservationAdapter`, `FrameBoardEvidence` and the live `CaptureService` path.
+- Confirmed the capture loop currently emits board CV diagnostics only; it does not load a verified board layout profile or pass `FrameBoardEvidence` to `AgentFrameEncoder`.
+- Added a regression assertion that even a valid frame-bound partial board identity observation does not set `GameObservation.boardEvidenceComplete`. This preserves the 0.4.22 purchase-verification gate: partial detections cannot authorize a purchase confirmation.
+- No guessed mobile board coordinates, fake full-coverage flag, or unverified board calibration was introduced.
+- Next prerequisite remains a real device calibration flow and a frame-level scan-coverage report that can distinguish occupied cells, empty cells and missed/occluded regions across the 7×4 board and 9-slot bench.

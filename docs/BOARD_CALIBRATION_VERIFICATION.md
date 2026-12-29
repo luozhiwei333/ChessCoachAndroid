@@ -19,3 +19,8 @@ Only a successful verification returns a copy with `verifiedOnDevice=true`. Fail
 ## Remaining integration
 
 The current CaptureService does not yet collect these samples or expose a calibration UI. The verifier is deliberately a pure, deterministic boundary so the future UI can gather selections without bypassing the runtime trust gate. No calibration is bundled or enabled by default.
+
+
+## Live evidence boundary
+
+The current CaptureService invokes board CV for diagnostics but does not load a verified device board-layout profile or pass `FrameBoardEvidence` into the agent frame encoder. Even when a unit identity is successfully mapped in an isolated adapter test, `GameObservation.boardEvidenceComplete` remains false. A partial list of recognized units is not proof that empty cells were scanned or that occluded/missed units are absent. Purchase verification therefore remains INCONCLUSIVE until a real device calibration and frame-level coverage report prove the full 7×4 board and all 9 bench slots were scanned.

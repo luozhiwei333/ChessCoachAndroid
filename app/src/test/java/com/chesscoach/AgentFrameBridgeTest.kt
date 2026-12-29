@@ -1,6 +1,7 @@
 package com.chesscoach
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -120,6 +121,8 @@ class AgentFrameBridgeTest {
         assertEquals(1, observation.board.size)
         assertEquals("unit-a", observation.board.single().championId?.value)
         assertEquals("board-frame", observation.board.single().championId?.frameId)
+        // Partial unit detections are useful context, never proof of full board+bench coverage.
+        assertFalse(observation.boardEvidenceComplete)
 
         val staleFrame = HudAgentObservationAdapter.convert(
             hud, 1280, 576, "different-frame", 1_700_000_000_000L,
