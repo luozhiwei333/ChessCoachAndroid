@@ -941,3 +941,13 @@ For each future work session, append:
 - 0.4.9 build status: pending exact-head CI. Do not distribute 0.4.8 or 0.4.9 as an auto-play build. 0.4.8 is only the verified calibration milestone; 0.4.9 adds the usability and screen-state evidence correction.
 - Still not implemented: live cloud endpoint/session-token configuration, live `SingleStepAgentCoordinator` wiring, explicit separate automation-consent control, and action execution/verification loop. The accessibility gesture flag intentionally remains disabled until those pieces are wired and gated.
 - Next: validate 0.4.9 CI. Once available, ask the user to install it over 0.4.5 (persistent certificate is the same), capture a real shop-open frame, mark the five shop name centers, then inspect whether the service logs `SHOP_CALIBRATION_RESULT accepted=true` and `AGENT_FRAME_READY ... shop=5`. Only then proceed to cloud coordinator integration.
+
+
+### 0.4.9 exact-head CI and APK verification
+
+- Exact branch HEAD `004892c65c8df20410a046c736f5b116c54e6387` passed CI run #643 / ID `52506853272`.
+- All steps passed: work-log freshness, Python asset tests, cloud gateway tests, PP-OCRv6 model verification, persistent signing setup, `testDebugUnitTest assembleDebug`, APK certificate fingerprint check, package identity check, and artifact upload.
+- Verified identity: package `com.chesscoach`, version `0.4.9`, versionCode `13`; persistent signing certificate matches the pinned SHA-256 fingerprint.
+- Artifact: `ChessCoach-debug`, ID `18137578241`, archive size 52,596,945 bytes, archive digest `5f9164e951bb04996eb8f4df0cb45d7786fbbb66f936de14ec0e4c83a7ff2ac8`. Downloaded archive and confirmed it contains `app-debug.apk` (85,791,362 bytes); extracted APK SHA-256 `e802c75b62ec718429c42c595678d03f2adfaf0ad42111da0740d5feb91a5a34`.
+- CI validates the APK build/signature/identity; the new landscape calibration flow and shop OCR promotion still require real-device validation. The app is not yet an end-to-end auto-play product.
+- User installation guidance: 0.4.9 uses the same persistent signing certificate as 0.4.5, so it can be installed as an in-place update; do not uninstall the current app.
