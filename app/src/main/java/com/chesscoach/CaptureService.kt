@@ -69,6 +69,7 @@ class CaptureService : Service() {
     private var overlayParams: WindowManager.LayoutParams? = null
     @Volatile private var overlayEnabled = false
     @Volatile private var recognitionEnabled = false
+    @Volatile private var serviceDestroyed = false
     private var windowManager: WindowManager? = null
     private val overlayRenderQueued = AtomicBoolean(false)
 
@@ -295,6 +296,7 @@ class CaptureService : Service() {
             newProjection.registerCallback(
                 object : MediaProjection.Callback() {
                     override fun onStop() {
+                        if (serviceDestroyed) return
                         setRecognitionEnabled(false, "系统结束屏幕共享")
                         recordAgentDiagnostic(AgentDiagnosticEvent.Category.LIFECYCLE, AgentDiagnosticEvent.Outcome.STOPPED, "projection_revoked")
                         projection = null
@@ -1101,7 +1103,7 @@ class CaptureService : Service() {
     }
 
     private fun renderOverlay(message: String) {
-        if (!overlayEnabled || !Settings.canDrawOverlays(this)) return
+        if (serviceDestroyed || !overlayEnabled || !Settings.canDrawOverlays(this)) return
         if (!overlayRenderQueued.compareAndSet(false, true)) return
         mainHandler.post {
             try {
@@ -1314,6 +1316,7 @@ class CaptureService : Service() {
     }
 
     private fun showOverlay(message: String) {
+        if (serviceDestroyed) return
         // The in-game surface is a control/status surface, not a text-advice coach.
         val status = if (recognitionEnabled) "识别运行中" else "识别已暂停"
         lastOverlayMessage = status
@@ -1432,6 +1435,8 @@ class CaptureService : Service() {
     }
 
     override fun onDestroy() {
+        serviceDestroyed = true
+        overlayEnabled = false
         log("服务销毁")
         recordAgentDiagnostic(AgentDiagnosticEvent.Category.LIFECYCLE, AgentDiagnosticEvent.Outcome.STOPPED, "capture_service_destroyed")
 
