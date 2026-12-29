@@ -3,7 +3,6 @@ package com.chesscoach
 import com.chesscoach.automation.agent.NormalizedPoint
 import org.json.JSONArray
 import org.json.JSONObject
-import kotlin.math.abs
 
 /** Builds a shop calibration only from five user-marked name-label centers on a captured frame. */
 object ShopRegionCalibrationFactory {
