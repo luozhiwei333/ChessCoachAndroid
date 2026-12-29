@@ -197,8 +197,7 @@ For each future work session, append:
 
 ### Changes made after the verified baseline
 - Added `AgentDiagnosticJournal.kt` (commit `d05b131901ae3a8e1b44ef30854cc4e85f68638b`).
-  - App-private local JSONL persistence.
-  - Per-file byte cap, two rotating backups by default, explicit export and clear.
+  - App-private local JSONL persistence.  - Per-file byte cap, two rotating backups by default, explicit export and clear.
   - Export includes schema header and retained events oldest-first.
   - No network upload.
 - Added `AgentDiagnosticJournalTest.kt` (commit `c22bb609e04b8b3e24e82f196a4a7cb29719677b`).
@@ -397,8 +396,7 @@ For each future work session, append:
 - Next, add focused lifecycle/transition tests where feasible and address the state-machine freshness weakness: the Boolean `freshFrameAvailable` must be driven by current `LatestAgentFrameStore` freshness/consumption checks, never treated as a persistent truth.
 - Keep the agent coordinator and action execution disconnected until a real runtime owner can prove recognition, projection, foreground, validated network, fresh frame, user-enable, and post-action verification gates.
 
-### Calibrated shop gesture adapter — 2026-12-29
-- Added `app/src/main/java/com/chesscoach/CalibratedShopGestureExecutor.kt`.
+### Calibrated shop gesture adapter — 2026-12-29- Added `app/src/main/java/com/chesscoach/CalibratedShopGestureExecutor.kt`.
 - Commits:
   - `9e90dc8bc143a48cbb55d12ac79373fa1bdb6289` — initial narrow shop-slot gesture adapter.
   - `dccd7ef8dd8ef637d12aa4642869ecc96808c4c4` — require the active game build to match the device-verified calibration.
@@ -597,8 +595,7 @@ For each future work session, append:
 
 ### Verification state
 - The source change has been committed remotely. CI for this new source commit is pending at the time of this log entry.
-- No emulator or physical-device test was run in this session. Do not claim foreground detection is fixed until the next device log shows `frame_published` while `com.tencent.jkchess` is foreground, and rejection reasons are no longer dominated by unavailable/incorrect foreground status.
-- Existing HUD and frame-bridge unit tests remain the baseline; no new test currently exercises Android AccessibilityService window enumeration because it requires platform/service integration.
+- No emulator or physical-device test was run in this session. Do not claim foreground detection is fixed until the next device log shows `frame_published` while `com.tencent.jkchess` is foreground, and rejection reasons are no longer dominated by unavailable/incorrect foreground status.- Existing HUD and frame-bridge unit tests remain the baseline; no new test currently exercises Android AccessibilityService window enumeration because it requires platform/service integration.
 
 ### Next engineering actions
 1. Check CI for `bf7b0b4a95e0af8e49c97223852fa95f2dc35aa5`; fix any failures before treating the change as buildable.
@@ -797,8 +794,7 @@ For each future work session, append:
 - Bumped app version to 0.4.3 / versionCode 7. This can upgrade 0.4.1 or 0.4.2 without uninstalling.
 - Verification: CI #597 completed successfully for source HEAD `1cdb2a6e86c14df2356eb338edc4c252110a930c`. All workflow steps passed, including Python visual-asset tests, cloud-agent gateway tests, PP-OCRv6 model download/checksum validation, and Gradle `testDebugUnitTest assembleDebug` (therefore the new `CapturePipelineMetricsTest` ran as part of the Android JVM test task). APK upload also passed.
 - CI #597: https://github.com/luozhiwei333/ChessCoachAndroid/actions/runs/52494730754
-- Verified artifact: `ChessCoach-debug`, artifact ID `18133546849`, 52,580,030 bytes, SHA-256 `d9490c59251f42200769158ab965b15a9f4c68b84c90f329ffb9015d5ccb0c07`, expires 2027-03-29T09:49:34Z.
-- No physical-device validation is claimed. 0.4.3 is now the device-test candidate; 0.4.2 remains an older verified build.
+- Verified artifact: `ChessCoach-debug`, artifact ID `18133546849`, 52,580,030 bytes, SHA-256 `d9490c59251f42200769158ab965b15a9f4c68b84c90f329ffb9015d5ccb0c07`, expires 2027-03-29T09:49:34Z.- No physical-device validation is claimed. 0.4.3 is now the device-test candidate; 0.4.2 remains an older verified build.
 - Next: user installs 0.4.3 as an in-place upgrade, performs the short authorized real-match capture test, pauses, exports diagnostics, and shares the report. Inspect `callbacks`, `emptyAcquisitions`, `received`, `landscapeEligible`, `ocrScheduled`, and OCR/agent journal events. Do not repeat the accessibility-tree probe.
 - Known limitations remain: no OCR completion/quality counters yet; no real-device frame delivery proof; shop/board/equipment/augment recognition is not device-calibrated; cloud decision runtime is not connected to the live capture lifecycle; automatic gesture execution remains disabled/unverified.
 
@@ -836,3 +832,15 @@ For each future work session, append:
 - Added JVM policy tests for target game, known other app, disconnected service, and unavailable foreground window.
 - Bumped candidate to 0.4.5 / versionCode 9. CI and physical-device validation are pending. Do not ask the user to install until the exact HEAD passes CI.
 - Known limitation: with AccessibilityService disconnected, local OCR may inspect landscape content while the user has left the game but has not paused recognition. The explicit manual recognition switch is the consent boundary; the UI should continue to tell users to pause when leaving the match. Cloud publication remains blocked without foreground verification.
+
+## Engineering checkpoint — 2026-12-29 (persistent CI signing for 0.4.5)
+
+- Starting source HEAD: `dd7ccc622bd8943b1c658efad5b56c9d7ea3b4de`.
+- Updated `app/build.gradle.kts` to use a persistent CI debug signing configuration sourced only from environment variables. CI builds now fail configuration if the keystore path, store password, alias, or key password is missing; local non-CI debug builds retain the normal Android debug signing behavior.
+- Updated `.github/workflows/android.yml` to require the three repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, and `ANDROID_KEY_ALIAS`; decode the keystore into the runner's temporary directory with restrictive file permissions; and pass signing values to Gradle through the runner environment. Secret values are not echoed.
+- Added a post-build gate that verifies the APK certificate SHA-256 fingerprint against the expected dedicated test certificate and checks package `com.chesscoach`, versionName `0.4.5`, and versionCode `9` before artifact upload.
+- Fixed test certificate fingerprint recorded for verification: `09:37:CE:02:88:D2:8F:5E:AF:A8:10:39:0B:25:48:C6:F7:8D:79:68:51:BA:8A:12:C7:9B:7D:26:98:5D:F1:A5`. No keystore bytes or passwords are stored in the repository.
+- User confirmed that all three GitHub repository secrets have been added. The GitHub read connection cannot inspect secret values; the CI validation step is the authoritative check and will fail closed if a secret is absent or malformed.
+- Source/config commits: Gradle `6650c3919f4db87dae42eb9dfcab734b6317663b`; workflow `91646eba566fe40256e19c28e7f594711507693c`.
+- CI and APK status: pending. Do not ask the user to uninstall 0.4.4 or install a new APK until the build, artifact, certificate fingerprint, and app identity checks all pass.
+- Next: confirm the final WORKLOG checkpoint commit and branch HEAD, then inspect the resulting Android workflow through completion. If secrets or signing verification fail, correct the configuration without exposing secret values.
