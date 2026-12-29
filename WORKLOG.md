@@ -877,3 +877,11 @@ For each future work session, append:
 - Real-device status: the 0.4.5 user report is recorded as observed evidence. The 0.4.6 lifecycle and overlay changes are not yet device-verified. Switching away to another app is a normal Android lifecycle scenario; a crash stack trace or Android crash log will still be needed if the issue persists.
 - Remaining blockers: cloud decision provider and action executor are not yet wired into a verified live loop; no automatic game actions are enabled. The current diagnostic JSONL report records publication-gate rejection events but does not contain OCR counters; the earlier raw runtime log is still needed to prove local OCR outcome.
 - Next: verify source diff and final CI run; inspect all build/test/signing steps and confirm the APK artifact. Then guide the user through a short lifecycle/overlay smoke test before any longer game session.
+
+
+### 0.4.6 CI identity gate correction
+
+- The first source commits triggered intermediate CI runs that correctly failed the work-log freshness guard before the final checkpoint was committed. These are not build/test failures; the guard intentionally requires the latest WORKLOG checkpoint to follow code changes.
+- Source version was bumped to 0.4.6 / versionCode 10, so the APK identity assertion in `.github/workflows/android.yml` was updated from 0.4.5 (9) to 0.4.6 (10). Without this correction, a correctly built 0.4.6 APK would fail the old identity gate.
+- Workflow correction commit: `b898d57d03bf0f30a92823665d63ae999a8ca6e5`.
+- This WORKLOG commit is the final source/config checkpoint for the 0.4.6 build. The exact-head workflow run must still complete successfully before any artifact is distributed.
