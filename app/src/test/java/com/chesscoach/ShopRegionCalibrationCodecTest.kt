@@ -22,6 +22,27 @@ class ShopRegionCalibrationCodecTest {
         assertEquals(calibration.slotCentersX, decoded.slotCentersX)
     }
 
+    @Test fun userMarkedShopCentersValidateAgainstTheSameDeviceFrame() {
+        val calibration = ShopRegionCalibrationFactory.fromTapPoints(
+            points(), "1.15.36", 1280, 576, "test-calibration"
+        )!!
+        val candidates = points().mapIndexed { index, point ->
+            ShopChampionDiagnostics.Candidate(
+                championId = "shop_unit_$index",
+                championName = "测试弈子",
+                cost = 2,
+                normalizedCenterX = point.x,
+                normalizedCenterY = point.y,
+                confidence = 0.94f,
+                text = "测试弈子"
+            )
+        }
+        val row = ShopChampionDiagnostics.RowHypothesis(candidates, 0.38f, "top", 0f)
+        val validation = calibration.validate(row, "frame-1", 1280, 576, "1.15.36")
+        assertTrue(validation.reason, validation.accepted)
+        assertEquals((0..4).toList(), validation.slots.map { it.slotIndex })
+    }
+
     @Test fun decodedProfileIsNotTrustedWithoutExplicitLocalApproval() {
         val calibration = ShopRegionCalibrationFactory.fromTapPoints(
             points(), "1.15.36", 1280, 576, "test-calibration"
