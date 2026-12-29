@@ -480,15 +480,15 @@ For each future work session, append:
 
 ### Verification required
 - Source commits: `b43b27a495a96fa7ead60ff5b8b4ecea346715d0`, `4691078ddf0f6b4c8e27bf10182cdd796dd21301`, `7a64ad6dba8669a1cfdb106e704b6191b6c56c3e`.
-- Run the full Gradle unit-test and debug APK CI against the final WORKLOG HEAD before distributing a new APK.
+- This verification was completed by workflow run `52459719728` against source HEAD `fbdd55481fc44726d4c26e269b6851c9d7cbefa4`; see the project-cycle checkpoint below. The later checkpoint commits change WORKLOG.md only and do not change the tested Android source.
 - On-device follow-up should collect Android crash stacktrace/logcat if the process still exits. The app's event journal alone cannot capture fatal native crashes or LMK kills.
 
 ## Project-cycle checkpoint — 2026-12-29 (HEAD / CI / user acceptance audit)
 
 ### Repository state
 - Active branch verified from GitHub branch API: `ppocrv6-android-experiment`.
-- HEAD verified: `fbdd55481fc44726d4c26e269b6851c9d7cbefa4`.
-- HEAD commit message: `Document runtime crash investigation and memory guard`; its only changed file is `WORKLOG.md`.
+- Source HEAD audited before this WORKLOG update: `fbdd55481fc44726d4c26e269b6851c9d7cbefa4`.
+- That source HEAD's commit message is `Document runtime crash investigation and memory guard`; its only changed file is `WORKLOG.md`.
 - The immediately preceding source commits are all represented above: foreground/frame rejection diagnostics (`b514bcd...`, `b4c2525...`), OCR memory guard (`b43b27a...`), OOM pause handling (`4691078...`), and nullable retry bitmap correction (`7a64ad6...`). No additional unlogged source commit was found in the branch history inspected.
 - No uncommitted local working tree can be inspected through the GitHub connector; this checkpoint verifies the remote branch only.
 
@@ -530,3 +530,7 @@ For each future work session, append:
 - Start with source-level audit of the exact foreground/frame publication path and the real-time observation data flow; map each stage to an existing test or add a narrow test before changing behavior.
 - Treat the user's latest acceptance feedback as the release gate: no claim of usable MVP until real JCC CN recognition is observed and at least one safe action is confirmed by a fresh post-action frame.
 
+
+### Handoff note after checkpoint commit
+- The project-cycle checkpoint itself was committed to the same branch as a WORKLOG-only change. Re-read the branch ref on the next session before editing; the source code remains the exact CI-tested tree described above.
+- The confirmed CI run and APK artifact refer to source HEAD `fbdd55481fc44726d4c26e269b6851c9d7cbefa4`, not to a different source build. No source changes were made by the checkpoint update.
