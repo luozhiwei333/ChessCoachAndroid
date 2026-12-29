@@ -80,7 +80,7 @@ class ShopCalibrationOverlay(
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
         top.addView(TextView(context).apply {
-            text = "依次点击五张商店卡牌的弈子名称中心，从左到右。可有少量高低差，不必强行点成一条直线。"
+            text = "依次点击五张商店卡牌各自的中间区域，从左到右。按平时购买棋子的点击位置即可，不必专门对齐英雄名称。"
             textSize = 12f
             setTextColor(Color.rgb(215, 225, 240))
             setPadding(0, dp(5), 0, 0)
@@ -106,7 +106,7 @@ class ShopCalibrationOverlay(
         }, LinearLayout.LayoutParams(dp(82), dp(46)))
         bottom.addView(actionButton("保存五格位置", true) {
             if (points.size != 5) {
-                Toast.makeText(context, "请先从左到右点选五个名称中心。", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "请先从左到右点选五张卡牌的中间区域。", Toast.LENGTH_SHORT).show()
                 return@actionButton
             }
             val profile = ShopRegionCalibrationFactory.fromTapPoints(
