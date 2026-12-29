@@ -25,6 +25,7 @@ import java.io.File
 
 class MainActivity : Activity() {
     private val captureRequest = 1001
+    private val folderRequest = 1002
     private var recognitionEnabled = false
     private lateinit var lockButton: Button
     private lateinit var statusText: TextView
@@ -89,6 +90,20 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName)))
         }
         workflow.addView(permissionButton, itemParams())
+
+        workflow.addView(actionButton("启用无障碍服务（系统确认）", false).apply {
+            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }, itemParams())
+        workflow.addView(actionButton("授权游戏资源文件夹（可选）", false).apply {
+            setOnClickListener { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), folderRequest) }
+        }, itemParams())
+        workflow.addView(TextView(this).apply {
+            text = "返回软件后会刷新权限状态。无障碍、悬浮窗和屏幕采集仍须由 Android 系统确认。文件夹授权仅限你主动选择的目录。"
+            textSize = 12f
+            setTextColor(muted)
+            setPadding(dp(4), dp(8), dp(4), dp(2))
+        }, itemParams())
+
         val captureButton = actionButton("授权屏幕采集并启动教练", true)
         captureButton.setOnClickListener {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -275,10 +290,17 @@ class MainActivity : Activity() {
         })
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::statusText.isInitialized) refreshControlLabels()
+    }
+
     private fun refreshControlLabels() {
         if (!::statusText.isInitialized) return
         recognitionEnabled = prefs.getBoolean("recognition_enabled", false)
-        statusText.text = if (recognitionEnabled) "识别开关：已开启（可在游戏悬浮窗暂停）" else "识别开关：已暂停（进入游戏后在悬浮窗开启）"
+        val overlayGranted = Settings.canDrawOverlays(this)
+        val accessibilityGranted = ChessCoachAccessibilityService.isConnected()
+        statusText.text = "悬浮窗：${if (overlayGranted) "已授权" else "待授权"} · 无障碍：${if (accessibilityGranted) "已连接" else "待启用"}\\n" + if (recognitionEnabled) "识别开关：已开启（可在游戏悬浮窗暂停）" else "识别开关：已暂停（进入游戏后在悬浮窗开启）"
         statusText.setTextColor(if (recognitionEnabled) Color.rgb(116, 215, 166) else muted)
     }
 
@@ -351,6 +373,16 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == folderRequest && resultCode == RESULT_OK && data?.data != null) {
+            val uri = data.data!!
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                prefs.edit().putString("game_resource_tree_uri", uri.toString()).apply()
+                Toast.makeText(this, "已授权所选文件夹；仅能访问系统允许的内容", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(this, "文件夹授权未能保存：" + e.message, Toast.LENGTH_LONG).show()
+            }
+        }
         if (requestCode == captureRequest && resultCode == RESULT_OK && data != null) {
             startForegroundService(Intent(this, CaptureService::class.java)
                 .putExtra("resultCode", resultCode)

@@ -1118,6 +1118,22 @@ class CaptureService : Service() {
                     controls.addView(recognition, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) })
                     controls.addView(collapse, LinearLayout.LayoutParams(0, dp(38), 1f))
                     panel.addView(controls)
+                    val probeControls = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                    val probeButton = overlayButton("开始结构采集", false) {
+                        if (GameUiTreeDiagnostics.isEnabled()) {
+                            GameUiTreeDiagnostics.stop()
+                            lastOverlayMessage = "游戏结构采集已暂停"
+                        } else {
+                            GameUiTreeDiagnostics.start(false)
+                            lastOverlayMessage = "游戏结构采集已开启\\n请保持金铲铲在前台"
+                        }
+                        showOverlay(lastOverlayMessage)
+                    }
+                    probeControls.addView(probeButton, LinearLayout.LayoutParams(-1, dp(36)))
+                    panel.addView(probeControls)
                     overlay = panel
 
                     val params = WindowManager.LayoutParams(
@@ -1144,6 +1160,9 @@ class CaptureService : Service() {
                 val controls = if (panel.childCount >= 3) panel.getChildAt(2) as? LinearLayout else null
                 val recognition = controls?.getChildAt(0) as? Button
                 recognition?.text = if (recognitionEnabled) "暂停识别" else "开始识别"
+                val probeControls = if (panel.childCount >= 4) panel.getChildAt(3) as? LinearLayout else null
+                val probeButton = probeControls?.getChildAt(0) as? Button
+                probeButton?.text = if (GameUiTreeDiagnostics.isEnabled()) "暂停结构采集" else "开始结构采集"
 
                 val params = overlayParams ?: WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT,

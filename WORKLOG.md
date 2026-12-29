@@ -710,3 +710,12 @@ For each future work session, append:
 - Added start/stop controls and a JSON report share action with device/app/game versions, service/foreground status, and latest accessibility snapshot.
 - This tests only what Android exposes; canvas-based game content may not appear. Real-device validation remains required. Avoid text mode on chat/friends/profile screens.
 - Status: implementation committed; CI pending; no real-device result yet.
+
+
+## 2026-12-29 — In-app permissions and floating probe controls
+- Added Android package-visibility declaration for the official JCC CN package so PackageManager game-install/version checks can work on Android 11+.
+- Added in-app entry points for overlay authorization, Accessibility Settings, optional user-selected SAF folder access, and the existing MediaProjection consent flow. Returning to the activity refreshes the displayed overlay/accessibility connection state.
+- Added a separate metadata-only game accessibility probe toggle to the existing in-game floating assistant. The user can now start/pause structure capture without leaving the game; it remains independent of screen-recognition toggle.
+- SAF authorization is limited to the folder explicitly selected by the user. No broad storage permission or private game-process memory access is claimed.
+- Android still requires system confirmation for overlay, accessibility, and MediaProjection; the app cannot replace those OS consent surfaces with an in-app switch.
+- Verification pending: CI build and unit tests for this exact commit; no device validation yet.
