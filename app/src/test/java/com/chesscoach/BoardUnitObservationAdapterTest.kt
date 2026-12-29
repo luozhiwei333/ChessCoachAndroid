@@ -14,7 +14,7 @@ class BoardUnitObservationAdapterTest {
             val detection = if (index == 0) {
                 NormalizedPoint(0.30f, 0.42f)
             } else {
-                NormalizedPoint(0.10f + column * 0.10f, 0.35f + row * 0.07f)
+                NormalizedPoint(0.10f + column * 0.10f + if (index == 11) 0.03f else 0f, 0.35f + row * 0.07f)
             }
             val target = if (index == 0) {
                 NormalizedPoint(0.30f, 0.62f)
@@ -24,7 +24,7 @@ class BoardUnitObservationAdapterTest {
             BoardLayoutCalibration.BoardAnchor(detection, target)
         }
         val bench = (0 until 9).map { index ->
-            val x = 0.54f + (index - 2) * 0.08f
+            val x = 0.70f + (index - 2) * 0.04f
             BoardLayoutCalibration.BenchAnchor(
                 if (index == 2) NormalizedPoint(0.70f, 0.82f) else NormalizedPoint(x, 0.82f),
                 index
