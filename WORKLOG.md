@@ -1111,3 +1111,16 @@ For each future work session, append:
 - Losing the accessibility connection during a decision/execution/verification cycle now latches the runtime STOPPED with `accessibility_disconnected`; reconnecting alone does not resume actions. The owner must explicitly re-check prerequisites and reset.
 - Extended deterministic state-machine tests for initial readiness and mid-cycle disconnect/reconnect behavior.
 - Bumped app to 0.4.21 / versionCode 25 and updated CI package identity verification. This hardens the runtime gate only; it does not connect or enable automatic gameplay.
+
+
+## 0.4.21 — runtime accessibility prerequisite (2026-12-29)
+
+- CI passed for exact HEAD `252451940116ad1852a4806280f037c09727e029`: unit tests, cloud gateway tests, PP-OCR model verification, Android APK build, persistent signing-certificate and package-identity checks, and artifact upload.
+- Artifact: `ChessCoach-debug`, SHA-256 `54af2891c1491fe4f50f943533b13f241adb9cc887c9ef1d9fe3c8fe0960039b`.
+- Added a live AccessibilityService connection prerequisite to the pure runtime state machine. Active-cycle disconnect now latches STOPPED until explicit reset; unit tests cover readiness and disconnect/reconnect behavior.
+- This change does not wire the state machine to CaptureService and does not enable automatic gameplay.
+
+## 0.4.21 architecture and data-source audit refresh (2026-12-29)
+
+- Refreshed the architecture and shop-vision status documents to reflect current source code: calibrated five-slot shop evidence is conditionally passed into agent observations; board evidence remains diagnostic-only; the cloud coordinator/executor are not yet wired; the gateway has no production deployment.
+- Re-reviewed the official JCC CN 19.2d announcement and third-party probability disclosures. No standard economy rules were admitted because the available probability page explicitly references PC TFT S19 rules.

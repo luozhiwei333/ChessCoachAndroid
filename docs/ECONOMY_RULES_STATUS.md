@@ -36,3 +36,10 @@ No production S19 CN economy rule pack is currently admitted. Therefore the live
 - The official JCC CN 19.2d patch announcement is valid evidence for the listed champion/trait/item balance changes, but it does not publish the standard economy schedule or level-up thresholds: https://weibo.com/ttarticle/p/show?id=2309405379363272523837
 - The AITFT JCC probability page explicitly says its base rules and shop probabilities reference PC TFT S19 19.2, and its champion pool counts are sourced separately from JCC; that page is therefore not admissible as proof of JCC CN economy or shop odds: https://www.aitft.com/jcc/rate
 - Until an official JCC CN source or reproducible in-client evidence establishes the economy rules, the S18-derived defaults remain blocked from the live coach.
+
+
+## 2026-12-29 latest official patch review
+
+- The official JCC CN 19.2d announcement states that the update took effect on 2026-12-24 and lists champion, trait, item and mode adjustments. It does not publish a complete standard-match income, interest, experience or shop-odds table: https://weibo.com/ttarticle/p/show?id=2309405379363272523837
+- A third-party JCC probability page explicitly labels its base rules and shop probabilities as references to PC TFT S19 19.2, with some JCC pool quantities separately estimated. Those figures remain inadmissible for JCC CN production rules: https://jcc.aitft.com/jcc/rate
+- Therefore 19.2d patch identity can be recorded, but no new standard economy rule pack is admitted by this source review. Continue to require repeatable in-client validation or an authoritative JCC CN source for each economy field.
