@@ -409,6 +409,27 @@ class CaptureService : Service() {
         manager.registerDisplayListener(listener, captureHandler)
     }
 
+    /**
+     * A 2x bitmap needs roughly four times the pixel memory. Avoid allocating it
+     * when the managed heap has little headroom; OCR can still run on the source frame.
+     */
+    private fun createUpscaledBitmapIfMemorySafe(source: Bitmap): Bitmap? {
+        val runtime = Runtime.getRuntime()
+        val used = runtime.totalMemory() - runtime.freeMemory()
+        val available = (runtime.maxMemory() - used).coerceAtLeast(0L)
+        val requiredHeadroom = 64L * 1024L * 1024L
+        if (available < requiredHeadroom) {
+            log("MEMORY_GUARD skip_upscale availableMb=${available / (1024L * 1024L)}")
+            return null
+        }
+        return try {
+            Bitmap.createScaledBitmap(source, source.width * 2, source.height * 2, true)
+        } catch (error: OutOfMemoryError) {
+            log("MEMORY_GUARD upscale_oom")
+            null
+        }
+    }
+
     private fun processImage(image: Image, frameChangedRegions: Set<String>, capturedAtEpochMs: Long) {
         val sourceBitmap = try {
             imageToSmallBitmap(image)
@@ -498,13 +519,9 @@ class CaptureService : Service() {
 
                         // Retry at 2x only when the native-resolution pass misses the stage badge.
                         if (parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
-                            enlargedBitmap = Bitmap.createScaledBitmap(
-                                sourceBitmap,
-                                sourceBitmap.width * 2,
-                                sourceBitmap.height * 2,
-                                true
-                            )
-                            val retry = paddle.recognize(enlargedBitmap!!)
+                            enlargedBitmap = createUpscaledBitmapIfMemorySafe(sourceBitmap)
+                            if (enlargedBitmap != null) {
+                            val retry = paddle.recognize(enlargedBitmap)
                             val retryLines = retry.results.map { item ->
                                 val points = item.box.points
                                 OcrLine(
@@ -523,58 +540,47 @@ class CaptureService : Service() {
                                 selectedHeight = enlargedBitmap!!.height
                                 log("PADDLE_RETRY_META lines=${retry.lineCount} total=${retry.totalTimeMs}ms")
                             }
+                            }
                         }
 
                         // ML Kit is a secondary engine when PP-OCRv6 still cannot find the stage.
                         if (parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
                             if (enlargedBitmap == null) {
-                                enlargedBitmap = Bitmap.createScaledBitmap(
-                                    sourceBitmap,
-                                    sourceBitmap.width * 2,
-                                    sourceBitmap.height * 2,
-                                    true
-                                )
+                                enlargedBitmap = createUpscaledBitmapIfMemorySafe(sourceBitmap)
                             }
-                            val fallbackLines = recognizeWithMlKit(enlargedBitmap!!)
+                            val fallbackBitmap = enlargedBitmap ?: sourceBitmap
+                            val fallbackLines = recognizeWithMlKit(fallbackBitmap)
                             val fallbackState = parseGameState(
                                 fallbackLines,
-                                enlargedBitmap!!.width,
-                                enlargedBitmap!!.height
+                                fallbackBitmap.width,
+                                fallbackBitmap.height
                             )
                             if (fallbackState.stage != null || fallbackLines.size > selectedLines.size) {
                                 selectedLines = fallbackLines
-                                selectedWidth = enlargedBitmap!!.width
-                                selectedHeight = enlargedBitmap!!.height
-                                selectedEngine = "MLKit-fallback"
+                                selectedWidth = fallbackBitmap.width
+                                selectedHeight = fallbackBitmap.height
+                                selectedEngine = if (enlargedBitmap != null) "MLKit-fallback" else "MLKit-fallback-source"
                             }
                         }
                     } catch (paddleError: Exception) {
                         log("PP-OCRv6 推理失败，回退 ML Kit：${paddleError.message}")
                         if (enlargedBitmap == null) {
-                            enlargedBitmap = Bitmap.createScaledBitmap(
-                                sourceBitmap,
-                                sourceBitmap.width * 2,
-                                sourceBitmap.height * 2,
-                                true
-                            )
+                            enlargedBitmap = createUpscaledBitmapIfMemorySafe(sourceBitmap)
                         }
-                        selectedLines = recognizeWithMlKit(enlargedBitmap!!)
-                        selectedWidth = enlargedBitmap!!.width
-                        selectedHeight = enlargedBitmap!!.height
+                        val fallbackBitmap = enlargedBitmap ?: sourceBitmap
+                        selectedLines = recognizeWithMlKit(fallbackBitmap)
+                        selectedWidth = fallbackBitmap.width
+                        selectedHeight = fallbackBitmap.height
                         selectedEngine = "MLKit-fallback"
                     }
                 } else {
                     if (enlargedBitmap == null) {
-                        enlargedBitmap = Bitmap.createScaledBitmap(
-                            sourceBitmap,
-                            sourceBitmap.width * 2,
-                            sourceBitmap.height * 2,
-                            true
-                        )
+                        enlargedBitmap = createUpscaledBitmapIfMemorySafe(sourceBitmap)
                     }
-                    selectedLines = recognizeWithMlKit(enlargedBitmap!!)
-                    selectedWidth = enlargedBitmap!!.width
-                    selectedHeight = enlargedBitmap!!.height
+                    val fallbackBitmap = enlargedBitmap ?: sourceBitmap
+                    selectedLines = recognizeWithMlKit(fallbackBitmap)
+                    selectedWidth = fallbackBitmap.width
+                    selectedHeight = fallbackBitmap.height
                 }
 
                 val agentHud = HudObservationParser.parse(
