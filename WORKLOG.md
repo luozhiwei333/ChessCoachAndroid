@@ -1258,3 +1258,6 @@ For each future work session, append:
 - Updated BoardUnitObservationAdapterTest fixtures after tightening the production profile contract. The adapter success test now supplies 28 board anchors and all 9 bench anchors; the overlapping-window test creates an overlap between two existing anchors instead of appending an invalid 29th board anchor.
 - Test fixture commit: 611a3b8bc75a87cb09102d43028f0040eb2d7cae.
 - The exact-HEAD Android CI for the preceding WORKLOG checkpoint (run 52563553569, SHA 7b34b67090e2d6e704648b14ac38e51e87424008) had reached Gradle testDebugUnitTest/assembleDebug when last inspected; it is an intermediate run and may be cancelled by this final checkpoint push. Final CI must cover the adapter fixture update too.
+
+- Follow-up review of the stricter adapter fixture found two synthetic-anchor collisions/out-of-range values in the new test-only geometry. Corrected the 9 bench fixture centers to remain within normalized [0,1] bounds and moved one generated board detection center off a duplicate. These are test fixtures only, not device/video-derived coordinates.
+- Fixture correction commits: 98c29bd289d07a8366915f9688253af37d601c96 and 7a77bc70ac804203163d1f064569cd98b37b318a. The final CI checkpoint must include both.
