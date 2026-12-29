@@ -1009,3 +1009,12 @@ For each future work session, append:
 - Version bumped to 0.4.12 / versionCode 16; CI APK identity assertion updated. Final exact-HEAD CI must pass the complete Python, cloud, PP-OCRv6 asset, JVM test, Android assemble, persistent signing fingerprint, package identity, and artifact upload steps.
 - Device-only validation to batch into one session after CI: app launch/permission state; one floating window and minimize/restore; in-game calibration overlay opens without switching apps; tap normal card centers and save; black last-two-slot frame blocks save/evidence; wait for a fully rendered frame and retry; pause/hide/reopen cleanup; switch to another app and return without crash/duplicate overlay; export one diagnostic report.
 - This remains a capture/calibration and diagnostic hardening build. It does not claim a working cloud strategy loop or full automatic gameplay actions.
+
+
+### 0.4.12 batch-test follow-up — isolate calibration UI from live OCR and harden teardown
+
+- While the full-screen calibration overlay is visible, capture processing now suppresses local OCR, board/shop analysis, cloud-frame publication, and preview replacement. This prevents calibration instructions or the frozen preview from being mistaken for live game content, and prevents the overlay screenshot from contaminating the next calibration preview.
+- The suppression flag is set before the overlay is attached (closing the open-time race), cleared on dismissal, and reset on pause/service teardown. The service destruction path now explicitly dismisses the calibration overlay before releasing capture resources.
+- The in-game entry additionally requires the official game to be positively foregrounded and the preview to be no older than 5 seconds. The overlay itself rechecks that freshness when obtaining its screenshot.
+- Added pure regression coverage for the shared aspect-fit touch transform, letterbox rejection, 5-second monotonic freshness boundaries, per-slot black-frame detection, normal dark artwork, and natural card-center tap variation.
+- Batch manual smoke tests still required on the user's vivo device because Android WindowManager, MediaProjection, game rendering, and app-switch lifecycle cannot be proven by JVM tests alone. No claim of device verification is made.
