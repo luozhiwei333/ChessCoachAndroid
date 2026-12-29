@@ -1,0 +1,1 @@
+Run the one-frame-per-second full-recording extraction defined in .github/workflows/video-frame-extract.yml. Source is the already uploaded user recording in Release video-test-2026-12-29.
