@@ -674,7 +674,7 @@ class CaptureService : Service() {
                 val captureFrameId = UUID.randomUUID().toString()
                 val shopAnalysis = analyzeShopFrame(
                     selectedLines, selectedWidth, selectedHeight,
-                    sourceBitmap.width, sourceBitmap.height, captureFrameId
+                    sourceBitmap.width, sourceBitmap.height, captureFrameId, sourceBitmap
                 )
                 val agentFrame = AgentFrameEncoder.encode(
                     sourceBitmap, agentHud, captureFrameId,
@@ -909,7 +909,8 @@ class CaptureService : Service() {
         ocrHeight: Int,
         frameWidth: Int,
         frameHeight: Int,
-        frameId: String
+        frameId: String,
+        sourceBitmap: Bitmap
     ): ShopFrameAnalysis {
         val catalog = championCatalog ?: return ShopFrameAnalysis(
             emptyList(), emptyList(), emptyList(), null, null, "champion_catalog_unavailable", null
@@ -930,7 +931,21 @@ class CaptureService : Service() {
         val validation = if (stable != null && calibration != null) {
             calibration.validate(stable.row, frameId, frameWidth, frameHeight, gameBuild)
         } else null
-        val evidence = if (validation?.accepted == true && calibration != null) {
+        val visualQuality = if (validation?.accepted == true && calibration != null) {
+            ShopSlotVisualQuality.inspect(frameWidth, frameHeight, calibration) { x, y ->
+                sourceBitmap.getPixel(x, y)
+            }.also { quality ->
+                val details = quality.slots.joinToString(";") { slot ->
+                    "${slot.index + 1}:mean=${"%.1f".format(Locale.US, slot.meanLuminance)}," +
+                        "black=${"%.3f".format(Locale.US, slot.nearBlackRatio)}," +
+                        "samples=${slot.sampleCount},missing=${slot.appearsUnrendered}"
+                }
+                log("SHOP_SLOT_FRAME_QUALITY frame=$frameId allRendered=${quality.allSlotsRendered} reason=${quality.reason} slots=$details")
+            }
+        } else null
+        val evidence = if (validation?.accepted == true && calibration != null &&
+            visualQuality?.allSlotsRendered == true
+        ) {
             FrameShopEvidence.fromValidation(frameId, calibration, validation)
         } else null
         val reason = when {
@@ -938,6 +953,7 @@ class CaptureService : Service() {
             calibration == null -> "device_shop_calibration_missing_or_invalid"
             gameBuild.isBlank() -> "game_build_unavailable"
             validation == null -> "shop_validation_not_run"
+            visualQuality?.allSlotsRendered == false -> visualQuality.reason
             else -> validation.reason
         }
         return ShopFrameAnalysis(candidates, allRows, candidateRows, stable, calibration, reason, evidence)
