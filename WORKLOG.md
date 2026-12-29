@@ -1048,6 +1048,6 @@ For each future work session, append:
 ## 0.4.15 — suppress false network-unavailable transitions during route handover (2026-12-29)
 
 - Field JSONL showed repeated `validated_route_available → validated_route_unavailable → validated_route_available` transitions. Source audit traced the false transition to `AgentNetworkMonitor.onAvailable`, which published `false` before Android delivered the new route's capabilities.
-- Removed that speculative false publication. The monitor now retains the last known state until `onCapabilitiesChanged` confirms whether the active route is validated; stale callbacks from a previous route remain ignored.
+- Removed that speculative false publication and wired the Android-free route tracker into the production monitor. The monitor retains the last known state until `onCapabilitiesChanged` confirms whether the active route is validated; stale callbacks from a previous route remain ignored.
 - Added Android-free `AgentNetworkRouteTracker` transition tests for validated handover, unvalidated replacement, stale old-route callbacks, and duplicate loss/unavailable notifications.
 - Bumped to 0.4.15 / versionCode 19 and updated CI package identity assertion. This is a network-state reliability fix; it does not claim cloud model availability or live automated gameplay.
