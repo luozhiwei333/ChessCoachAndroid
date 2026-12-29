@@ -577,3 +577,32 @@ For each future work session, append:
 - First engineering priority remains the P0 foreground/frame publication path and trusted real-time observation pipeline in the previous checkpoint. In parallel, create a small high-quality annotated subset from the recording to reproduce and measure recognition errors.
 - Keep match-mode context in strategy evaluation: casual matchmaking and ranked games must be treated as separate evaluation contexts; early surrenders and player attrition are part of this sample's observed environment, not proof of an optimal ranked strategy.
 - No additional unrecorded Android implementation or real-device test result was verified in this audit.
+
+
+## Engineering continuation — 2026-12-29 (foreground window retrieval)
+
+### Source audit finding
+- Audited `CaptureService.kt`, `ChessCoachAccessibilityService.kt`, `chesscoach_accessibility_service.xml`, `AgentFrameBridge.kt`, `HudObservationParser.kt`, `MainActivity.kt`, `AgentRuntimeStateMachine.kt`, and `SingleStepAgentCoordinator.kt`.
+- The capture publisher deliberately requires both a HUD-positive frame and `foregroundStatusCode() == target_game_foreground`. The accessibility foreground resolver first checks `rootInActiveWindow`, then falls back to `AccessibilityService.windows` application windows.
+- The accessibility service XML declared `canRetrieveWindowContent=true` but did not request `flagRetrieveInteractiveWindows`. The fallback to `windows` therefore lacked the explicit service flag required for reliable interactive-window enumeration. This is a concrete configuration gap relevant to foreground-window-unavailable / false-negative foreground detection; it is not yet proven to be the sole cause of the user's earlier device failures.
+- `SingleStepAgentCoordinator`, `CaptureServiceAgentObservationSource`, and `AgentRuntimeStateMachine` exist as isolated abstractions. The inspected `MainActivity` and `CaptureService` do not construct or invoke the coordinator/runtime state machine. Consequently, there is still no demonstrated production end-to-end cloud-decision-to-gesture runtime. Treat this as a major integration gap, not as a working automation feature.
+- `CaptureService` currently publishes only image + HUD fields; logs explicitly show `shop=0 board=0`. Board CV output is diagnostic-only; shop/board evidence adapters require calibration/evidence that is not yet produced by the live capture path.
+- The user-facing MainActivity copy still says the coach only reads the screen and does not click the game. This is stale relative to the user's current full-automation goal and should be corrected only as part of a verified product capability change, not as a claim that automation already works.
+
+### Implemented source change
+- Commit `bf7b0b4a95e0af8e49c97223852fa95f2dc35aa5` adds `android:accessibilityFlags="flagRetrieveInteractiveWindows"` to `app/src/main/res/xml/chesscoach_accessibility_service.xml`.
+- Purpose: explicitly enable the interactive application-window list used as the fallback when `rootInActiveWindow` is null. This preserves the strict package allowlist and fail-closed foreground gate; it does not weaken action safety.
+- This is a targeted platform-configuration fix, not a verified device fix. Android service reconnection / re-enabling may be needed for the updated XML metadata to take effect after installing the next build.
+- No other Android source behavior was changed in this continuation.
+
+### Verification state
+- The source change has been committed remotely. CI for this new source commit is pending at the time of this log entry.
+- No emulator or physical-device test was run in this session. Do not claim foreground detection is fixed until the next device log shows `frame_published` while `com.tencent.jkchess` is foreground, and rejection reasons are no longer dominated by unavailable/incorrect foreground status.
+- Existing HUD and frame-bridge unit tests remain the baseline; no new test currently exercises Android AccessibilityService window enumeration because it requires platform/service integration.
+
+### Next engineering actions
+1. Check CI for `bf7b0b4a95e0af8e49c97223852fa95f2dc35aa5`; fix any failures before treating the change as buildable.
+2. Inspect exact Android accessibility service flags and lifecycle behavior; verify on-device foreground status after install/re-enable, using only allowlisted reason codes.
+3. Wire a single owner for the agent runtime and coordinator into the capture lifecycle, with explicit cancellation/reset on pause, projection loss, app backgrounding, network loss, and service destruction. Do not enable any gesture until all state, calibration, and post-action verification gates are connected.
+4. Build a small high-resolution labeled frame set from the hosted match recording and benchmark HUD/board/shop recognition separately; keep uncertain fields unknown.
+5. Update the stale MainActivity capability copy only when the corresponding behavior exists and is verified.
