@@ -409,3 +409,12 @@ For each future work session, append:
 - Validation status: source added; CI result pending. No real-device verification.
 - Next: add focused adapter tests where feasible, then wire a runtime owner only after a trustworthy device/build calibration source and the user-controlled automation lifecycle are available. Verify the workflow and artifact before calling this build deliverable.
 - Follow-up hardening commit: `0521098e9895c7d7de78c62ee939d8a17ea8489b`. The executor now snapshots the active game-build probe once and bounds the Android gesture callback wait to 2.5 seconds. A callback timeout is reported as `UNKNOWN` with an explicit no-retry reason because the gesture may have reached the game; it is not mislabeled as a definite rejection.
+
+
+## CI failure and repair — 2026-12-29
+
+- Verified branch HEAD before repair: `277c00ff7775d1a36adc6b6fef0171b60832a922`.
+- Android workflow run `52453585071` for that exact SHA failed at `Build Debug APK`; earlier workflow steps (freshness, visual asset tests, cloud gateway tests, PP-OCRv6 model verification) succeeded. APK upload was skipped; no artifact exists for this SHA.
+- Exact Kotlin compiler errors in `CalibratedShopGestureExecutor.kt`: coroutine callback inferred `Nothing?` instead of `GestureDispatchResult`, followed by unresolved result properties. Root cause: generic result type was not explicit at the nested timeout/cancellable-continuation boundary.
+- Repair pushed as `e08f86f512de371230447629a44657304d38e0c7`: explicitly typed both `withTimeoutOrNull<GestureDispatchResult>` and `suspendCancellableCoroutine<GestureDispatchResult>`. This preserves timeout -> UNKNOWN/no-retry behavior.
+- Validation for repair SHA is pending. Poll its workflow and inspect the complete Gradle result and APK artifact before further code changes. Do not describe any previous APK as containing this repair.
