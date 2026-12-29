@@ -64,6 +64,7 @@ class CaptureService : Service() {
     private var overlay: LinearLayout? = null
     private var overlayText: TextView? = null
     private var compactBadge: TextView? = null
+    private var shopCalibrationOverlay: ShopCalibrationOverlay? = null
     @Volatile private var overlayCollapsed = false
     @Volatile private var lastOverlayMessage = "教练已启动，等待游戏画面"
     private var overlayParams: WindowManager.LayoutParams? = null
@@ -290,7 +291,9 @@ class CaptureService : Service() {
         }
 
         try {
-            releaseCapture(true)
+            shopCalibrationOverlay?.dismiss()
+        shopCalibrationOverlay = null
+        releaseCapture(true)
 
             val manager = getSystemService(
                 MEDIA_PROJECTION_SERVICE
@@ -1121,6 +1124,8 @@ class CaptureService : Service() {
         // Unlike the panel's minimize button, it must remove both the panel
         // and the compact circular entry without changing recognition state.
         mainHandler.post {
+            shopCalibrationOverlay?.dismiss()
+            shopCalibrationOverlay = null
             try {
                 overlay?.let { if (it.isAttachedToWindow) windowManager?.removeView(it) }
                 compactBadge?.let { if (it.isAttachedToWindow) windowManager?.removeView(it) }
@@ -1229,12 +1234,16 @@ class CaptureService : Service() {
                         lastOverlayMessage = if (recognitionEnabled) "识别运行中" else "识别已暂停"
                         renderOverlay(lastOverlayMessage)
                     }
+                    val calibration = overlayButton("商店校准") {
+                        openShopCalibrationOverlay()
+                    }
                     val collapse = overlayButton("最小化") {
                         overlayCollapsed = true
                         renderOverlay(lastOverlayMessage)
                         log("用户通过悬浮窗收起助手")
                     }
-                    controls.addView(recognition, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) })
+                    controls.addView(recognition, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(5) })
+                    controls.addView(calibration, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(5) })
                     controls.addView(collapse, LinearLayout.LayoutParams(0, dp(38), 1f))
                     panel.addView(controls)
                     overlay = panel
@@ -1366,6 +1375,35 @@ class CaptureService : Service() {
                 if (compactBadge?.isAttachedToWindow != true) compactBadge = null
             } finally {
                 overlayRenderQueued.set(false)
+            }
+        }
+    }
+
+    private fun openShopCalibrationOverlay() {
+        if (!recognitionEnabled) {
+            android.widget.Toast.makeText(this, "请先在悬浮窗开启识别，再进行商店校准。", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!LatestCapturePreview.hasPreview()) {
+            android.widget.Toast.makeText(this, "没有新鲜的游戏画面。请回到对局、展开商店后再试。", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        mainHandler.post {
+            if (serviceDestroyed || !overlayEnabled) return@post
+            try {
+                val wm = windowManager ?: (getSystemService(WINDOW_SERVICE) as WindowManager).also { windowManager = it }
+                shopCalibrationOverlay?.dismiss()
+                val calibration = ShopCalibrationOverlay(this, wm) {
+                    shopCalibrationOverlay = null
+                    log("游戏内商店校准悬浮层已关闭")
+                }
+                if (calibration.show()) {
+                    shopCalibrationOverlay = calibration
+                    log("游戏内商店校准悬浮层已打开；游戏Activity保持在底层")
+                }
+            } catch (error: Exception) {
+                log("打开游戏内商店校准失败：${error.message}")
+                android.widget.Toast.makeText(this, "打开商店校准失败。", android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }
