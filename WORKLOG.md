@@ -844,3 +844,12 @@ For each future work session, append:
 - Source/config commits: Gradle `6650c3919f4db87dae42eb9dfcab734b6317663b`; workflow `91646eba566fe40256e19c28e7f594711507693c`.
 - CI and APK status: pending. Do not ask the user to uninstall 0.4.4 or install a new APK until the build, artifact, certificate fingerprint, and app identity checks all pass.
 - Next: confirm the final WORKLOG checkpoint commit and branch HEAD, then inspect the resulting Android workflow through completion. If secrets or signing verification fail, correct the configuration without exposing secret values.
+
+
+## CI correction — 2026-12-29 (0.4.5 signing verification parser)
+
+- Checked workflow run #604 (run ID 52501060269) for HEAD `95ad8427680469bd5ae07a0f5754367c6b5fb72a`: work-log freshness, Python tests, cloud gateway tests, PP-OCRv6 model checks, persistent keystore setup, Gradle unit tests, and APK assembly all passed.
+- The final verification step failed because the awk parser split apksigner's output at the first colon. Actual output prefixes the digest with `V2 Signer: certificate SHA-256 digest:`, so the parser captured the label rather than the hexadecimal digest. The printed APK digest itself exactly matched the expected fixed certificate fingerprint `0937ce0288d28f5eafa810390b2548c6f78d796851ba8a12c79b7d26985df1a5`.
+- Corrected the parser to strip the full prefix and retain the digest. This is a CI verification-script correction; app source and signing secrets are unchanged.
+- Workflow correction commit: `f60b39ef2e8ae71593cbdc78f54b1bb2a0b5d782`.
+- Follow-up WORKLOG checkpoint and CI run are required. No artifact was uploaded by run #604 because the verification gate failed. Do not install or uninstall anything until the next run passes and the artifact is independently checked.
