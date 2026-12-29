@@ -25,8 +25,8 @@ android {
         applicationId = "com.chesscoach"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.4.8"
+        versionCode = 13
+        versionName = "0.4.9"
         // Target the arm64 Android phones used for on-device game capture;
         // avoid packaging unused x86/32-bit OCR native runtimes.
         ndk { abiFilters += listOf("arm64-v8a") }
