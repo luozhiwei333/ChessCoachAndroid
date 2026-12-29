@@ -317,6 +317,7 @@ class ChessCoachAccessibilityService : AccessibilityService() {
                         .apply()
                 }
             )
+            screenshotTestTriggered.set(false)
         }
     }
 
