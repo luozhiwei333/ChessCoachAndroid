@@ -41,15 +41,17 @@ object LatestCapturePreview {
     }
 
     @Synchronized
-    fun hasPreview(): Boolean {
+    fun hasPreview(maxAgeMs: Long = MAX_AGE_MS): Boolean {
+        if (maxAgeMs <= 0L) return false
         val age = SystemClock.elapsedRealtime() - lastUpdateElapsedMs
-        return latest?.isRecycled == false && age in 0L..MAX_AGE_MS
+        return latest?.isRecycled == false && age in 0L..minOf(MAX_AGE_MS, maxAgeMs)
     }
 
     @Synchronized
-    fun obtainCopy(): Bitmap? {
+    fun obtainCopy(maxAgeMs: Long = MAX_AGE_MS): Bitmap? {
+        if (maxAgeMs <= 0L) return null
         val age = SystemClock.elapsedRealtime() - lastUpdateElapsedMs
-        if (age !in 0L..MAX_AGE_MS) return null
+        if (age !in 0L..minOf(MAX_AGE_MS, maxAgeMs)) return null
         return latest?.takeIf { !it.isRecycled }?.copy(Bitmap.Config.ARGB_8888, false)
     }
 }
