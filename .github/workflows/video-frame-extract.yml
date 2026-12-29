@@ -6,6 +6,7 @@ on:
       - video-frame-extract-20261229
     paths:
       - .github/workflows/video-frame-extract.yml
+      - video-analysis/trigger.txt
 
 permissions:
   contents: read
