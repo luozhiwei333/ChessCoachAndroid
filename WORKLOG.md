@@ -1053,3 +1053,5 @@ For each future work session, append:
 - Bumped to 0.4.15 / versionCode 19 and updated CI package identity assertion. This is a network-state reliability fix; it does not claim cloud model availability or live automated gameplay.
 
 - Final review follow-up: Android `Network` handles are compared using value equality (not object identity) in the route tracker, matching platform handle semantics. Source checkpoint before this log update: `36a71c32045523d4cd990adf8c86f9728114f1b2`.
+
+- Follow-up edge-case fix: route-loss matching now uses value equality for Android `Network` handles, not Kotlin referential identity. Added a regression test using equal-but-distinct route objects. This prevents a valid `onLost` callback from being ignored when the platform callback supplies an equivalent handle instance.
