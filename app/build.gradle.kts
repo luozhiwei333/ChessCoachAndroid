@@ -1,7 +1,20 @@
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+val isCiBuild = System.getenv("CI") == "true"
+val signingStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+val signingStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+val signingKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+val signingKeyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: signingStorePassword
+
+if (isCiBuild) {
+    require(!signingStorePath.isNullOrBlank()) { "ANDROID_KEYSTORE_PATH is required for CI builds" }
+    require(!signingStorePassword.isNullOrBlank()) { "ANDROID_KEYSTORE_PASSWORD is required for CI builds" }
+    require(!signingKeyAlias.isNullOrBlank()) { "ANDROID_KEY_ALIAS is required for CI builds" }
+    require(!signingKeyPassword.isNullOrBlank()) { "ANDROID_KEY_PASSWORD or ANDROID_KEYSTORE_PASSWORD is required for CI builds" }
+    require(file(signingStorePath).isFile) { "Configured Android signing keystore file does not exist" }
 }
 
 android {
@@ -17,6 +30,25 @@ android {
         // Target the arm64 Android phones used for on-device game capture;
         // avoid packaging unused x86/32-bit OCR native runtimes.
         ndk { abiFilters += listOf("arm64-v8a") }
+    }
+
+    signingConfigs {
+        if (isCiBuild) {
+            create("persistentDebug") {
+                storeFile = file(signingStorePath!!)
+                storePassword = signingStorePassword!!
+                keyAlias = signingKeyAlias!!
+                keyPassword = signingKeyPassword!!
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            if (isCiBuild) {
+                signingConfig = signingConfigs.getByName("persistentDebug")
+            }
+        }
     }
 
     compileOptions {
