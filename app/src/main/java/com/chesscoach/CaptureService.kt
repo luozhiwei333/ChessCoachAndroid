@@ -1400,8 +1400,12 @@ class CaptureService : Service() {
             android.widget.Toast.makeText(this, "请先在悬浮窗开启识别，再进行商店校准。", android.widget.Toast.LENGTH_LONG).show()
             return
         }
-        if (!LatestCapturePreview.hasPreview()) {
-            android.widget.Toast.makeText(this, "没有新鲜的游戏画面。请回到对局、展开商店后再试。", android.widget.Toast.LENGTH_LONG).show()
+        if (ChessCoachAccessibilityService.foregroundStatusCode() != "target_game_foreground") {
+            android.widget.Toast.makeText(this, "请先切回金铲铲对局，再打开商店校准。", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!LatestCapturePreview.hasPreview(5_000L)) {
+            android.widget.Toast.makeText(this, "游戏画面已过期。请在对局中等待画面更新后再打开校准。", android.widget.Toast.LENGTH_LONG).show()
             return
         }
         mainHandler.post {
