@@ -396,3 +396,15 @@ For each future work session, append:
 - Verify the new Android source compiles and check all available unit-test/build steps and APK artifact metadata.
 - Next, add focused lifecycle/transition tests where feasible and address the state-machine freshness weakness: the Boolean `freshFrameAvailable` must be driven by current `LatestAgentFrameStore` freshness/consumption checks, never treated as a persistent truth.
 - Keep the agent coordinator and action execution disconnected until a real runtime owner can prove recognition, projection, foreground, validated network, fresh frame, user-enable, and post-action verification gates.
+
+### Calibrated shop gesture adapter — 2026-12-29
+- Added `app/src/main/java/com/chesscoach/CalibratedShopGestureExecutor.kt`.
+- Commits:
+  - `9e90dc8bc143a48cbb55d12ac79373fa1bdb6289` — initial narrow shop-slot gesture adapter.
+  - `dccd7ef8dd8ef637d12aa4642869ecc96808c4c4` — require the active game build to match the device-verified calibration.
+- The adapter implements the existing `AgentActionExecutor` contract but supports only `BUY_SHOP_SLOT`; all other actions are rejected.
+- It requires an explicit five-slot calibration marked device-verified, checks the frame provenance and 1.5-second freshness, checks frame aspect ratio and active game build, and rechecks user automation enablement plus target-game foreground before dispatching a single normalized tap through the existing AccessibilityService.
+- Android gesture completion is reported only as `EXECUTED`; the coordinator's fresh-frame `ActionResultVerifier` remains responsible for confirming the actual game effect. No blind retry is introduced.
+- Important limitation: this adapter is not instantiated or wired into an app runtime owner. No verified real-device shop calibration or active game-build probe is currently available, so it cannot safely dispatch a purchase in the current app configuration. It is an injectable integration component, not an enabled automation feature.
+- Validation status: source added; CI result pending. No real-device verification.
+- Next: add focused adapter tests where feasible, then wire a runtime owner only after a trustworthy device/build calibration source and the user-controlled automation lifecycle are available. Verify the workflow and artifact before calling this build deliverable.
