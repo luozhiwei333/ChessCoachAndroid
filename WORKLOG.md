@@ -670,3 +670,14 @@ For each future work session, append:
 - Scope is deliberately limited to lifecycle safety. No cloud decision, calibration, shop purchase, or automated gesture path was enabled.
 - Verification: source change committed; CI for this exact commit is pending. No emulator or physical-device validation is claimed.
 - Next: verify CI; add/execute a deterministic test for the pause/publication race if the publication gate is extracted into a pure testable component; then proceed with an explicit runtime owner only after cloud endpoint/session configuration and verified device calibration are available.
+
+
+## Engineering checkpoint — 2026-12-29 (CI #585 and gesture lifecycle audit)
+
+- Verified latest HEAD `11a48bf4d3a80c98be3e902576d68295c1f4abb1` with successful GitHub Actions run #585 (attempt 2): workflow freshness check, visual asset Python tests, cloud-agent gateway Python tests, PP-OCRv6 model download/checksum, Gradle `testDebugUnitTest`, and `assembleDebug` all passed.
+- Uploaded artifact: `ChessCoach-debug`, 52,564,428 bytes, SHA-256 `b1bc257a7f97cbdf7723d362818408a7a61c17b1127d6898c537ddd121e4d022`. Artifact ID `18129340234`. This artifact corresponds exactly to HEAD above.
+- Audited `ChessCoachAccessibilityService.dispatchNormalized` and `CalibratedShopGestureExecutor`. The service checks the automation gate before dispatch, and the shop executor checks automation + official-game foreground + frame freshness before requesting a tap. Android's completion callback only confirms gesture completion, not that the game accepted the purchase.
+- Newly explicit safety limitation: once `dispatchGesture` has actually been submitted to Android, a subsequent pause closes future dispatches but does not currently provide a proven cancellation mechanism for that already-submitted gesture. Do not claim pause can retract an in-flight gesture. Before enabling automation, define and test the in-flight action policy and verify Android cancellation semantics on device; ambiguous action outcomes must remain no-retry.
+- Runtime remains unconnected: `SingleStepAgentCoordinator`, `CaptureServiceAgentObservationSource`, and the Android capture/gesture adapters are not yet owned by a production service lifecycle. No production cloud endpoint/session configuration or device-verified shop/board calibration is present. Current capture output remains image + conservative HUD, with shop=0 and board=0.
+- No automatic action was enabled by this audit. The APK is a CI-verified debug build only; no real-device test is claimed.
+- Next engineering priorities: (1) add a deterministic, concurrency-safe publication-gate test covering pause vs late OCR completion; (2) define an explicit cancellation/unknown-outcome contract for in-flight gestures; (3) build a dry-run runtime owner that consumes fresh observations and cloud decisions without dispatching gestures; (4) complete endpoint deployment and device calibration before any live action.
