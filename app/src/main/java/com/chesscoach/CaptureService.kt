@@ -1428,10 +1428,12 @@ class CaptureService : Service() {
                     shopCalibrationOverlay = null
                     log("游戏内商店校准悬浮层已关闭")
                 }
+                shopCalibrationActive = true
                 if (calibration.show()) {
                     shopCalibrationOverlay = calibration
-                    shopCalibrationActive = true
                     log("游戏内商店校准悬浮层已打开；暂停画面识别发布，游戏Activity保持在底层")
+                } else {
+                    shopCalibrationActive = false
                 }
             } catch (error: Exception) {
                 log("打开游戏内商店校准失败：${error.message}")
