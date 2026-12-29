@@ -29,7 +29,8 @@ import kotlin.math.min
 class ShopCalibrationOverlay(
     private val context: Context,
     private val windowManager: WindowManager,
-    private val onDismissed: () -> Unit = {}
+    private val onDismissed: () -> Unit = {},
+    private val onCalibrationSaved: () -> Unit = {}
 ) {
     private var root: FrameLayout? = null
     private var bitmap: Bitmap? = null
@@ -131,6 +132,7 @@ class ShopCalibrationOverlay(
             context.getSharedPreferences("coach_settings", Context.MODE_PRIVATE).edit()
                 .putString("shop_region_calibration", ShopRegionCalibrationCodec.encode(profile))
                 .apply()
+            onCalibrationSaved()
             Toast.makeText(context, "商店校准已保存。", Toast.LENGTH_SHORT).show()
             dismiss()
         }, LinearLayout.LayoutParams(dp(142), dp(46)).apply { marginStart = dp(7) })
