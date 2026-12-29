@@ -448,6 +448,21 @@ class CaptureService : Service() {
         serviceScope.launch {
             var enlargedBitmap: Bitmap? = null
             try {
+                // Fail closed before allocating BoardCV pixel buffers or running OCR when
+                // the target game is not the foreground app. Keep the final foreground
+                // check before publication as a second gate in case focus changes mid-pass.
+                val initialForegroundStatus = ChessCoachAccessibilityService.foregroundStatusCode()
+                if (initialForegroundStatus != "target_game_foreground") {
+                    LatestAgentFrameStore.clear()
+                    recordAgentDiagnostic(
+                        AgentDiagnosticEvent.Category.OBSERVATION,
+                        AgentDiagnosticEvent.Outcome.REJECTED,
+                        initialForegroundStatus
+                    )
+                    log("OBSERVATION_SKIPPED reason=$initialForegroundStatus")
+                    return@launch
+                }
+
                 // First Android pipeline hook for the MIT JCC S18 board-unit CV port.
                 // Keep candidates diagnostic-only until real mobile frames validate the ROI.
                 try {
