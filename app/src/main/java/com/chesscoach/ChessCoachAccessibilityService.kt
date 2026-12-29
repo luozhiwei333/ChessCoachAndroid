@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.view.Display
 import android.os.Build
 import java.util.concurrent.Executor
@@ -133,6 +134,7 @@ class ChessCoachAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val gestureInFlight = AtomicBoolean(false)
     private val screenshotInFlight = AtomicBoolean(false)
+    private val screenshotTestTriggered = AtomicBoolean(false)
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -243,9 +245,14 @@ class ChessCoachAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val root = try { rootInActiveWindow } catch (_: Exception) { null }
+        val targetGameForeground =
+            root?.packageName?.toString() == TARGET_GAME_PACKAGE ||
+                getForegroundPackage() == TARGET_GAME_PACKAGE
+        if (targetGameForeground) runArmedScreenshotTestOnce()
+
         if (!GameUiTreeDiagnostics.isEnabled()) return
         GameUiTreeDiagnostics.recordAccessibilityEvent()
-        val root = try { rootInActiveWindow } catch (_: Exception) { null }
         if (root == null) {
             GameUiTreeDiagnostics.recordFailure("accessibility_event", "active_root_unavailable")
             return
@@ -255,6 +262,62 @@ class ChessCoachAccessibilityService : AccessibilityService() {
             return
         }
         GameUiTreeDiagnostics.capture(root, "accessibility_event")
+    }
+
+    /** One-shot, user-armed validation. It stores metrics only, never the screenshot itself. */
+    private fun runArmedScreenshotTestOnce() {
+        val prefs = getSharedPreferences("coach_settings", MODE_PRIVATE)
+        if (!prefs.getBoolean("accessibility_screenshot_test_armed", false)) return
+        if (!screenshotTestTriggered.compareAndSet(false, true)) return
+        prefs.edit().putBoolean("accessibility_screenshot_test_armed", false).apply()
+        captureTargetGameScreenshot { result ->
+            result.fold(
+                onSuccess = { bitmap ->
+                    try {
+                        val stepX = (bitmap.width / 64).coerceAtLeast(1)
+                        val stepY = (bitmap.height / 64).coerceAtLeast(1)
+                        var total = 0
+                        var dark = 0
+                        var luminanceSum = 0L
+                        var y = 0
+                        while (y < bitmap.height) {
+                            var x = 0
+                            while (x < bitmap.width) {
+                                val pixel = bitmap.getPixel(x, y)
+                                val luminance = (Color.red(pixel) * 299 + Color.green(pixel) * 587 +
+                                    Color.blue(pixel) * 114) / 1000
+                                luminanceSum += luminance
+                                if (luminance < 12) dark++
+                                total++
+                                x += stepX
+                            }
+                            y += stepY
+                        }
+                        val average = if (total == 0) 0 else (luminanceSum / total).toInt()
+                        val darkPercent = if (total == 0) 100 else dark * 100 / total
+                        prefs.edit()
+                            .putString("accessibility_screenshot_test_result", "成功")
+                            .putInt("accessibility_screenshot_test_width", bitmap.width)
+                            .putInt("accessibility_screenshot_test_height", bitmap.height)
+                            .putInt("accessibility_screenshot_test_dark_percent", darkPercent)
+                            .putInt("accessibility_screenshot_test_average_luminance", average)
+                            .apply()
+                    } finally {
+                        bitmap.recycle()
+                    }
+                },
+                onFailure = { error ->
+                    val reason = error.message.orEmpty()
+                        .lowercase()
+                        .replace(Regex("[^a-z0-9_]+"), "_")
+                        .take(80)
+                        .ifEmpty { "screenshot_failed" }
+                    prefs.edit()
+                        .putString("accessibility_screenshot_test_result", "失败：$reason")
+                        .apply()
+                }
+            )
+        }
     }
 
     override fun onInterrupt() {
