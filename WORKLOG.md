@@ -1024,3 +1024,12 @@ For each future work session, append:
 
 
 - Diagnostic refinement: per-slot pixel quality is now measured whenever a matching calibration profile and aspect ratio are available, even if OCR fails to assemble a stable five-name row. This lets one JSONL report distinguish a genuinely black final-two-card region from an OCR row-stability failure. It remains a diagnostic/rendering gate only; no dark slot is inferred to be an empty shop slot.
+
+
+## 0.4.13 — persist calibration and per-slot quality outcomes in JSONL (2026-12-29)
+
+- User completed the 0.4.12 calibration flow and provided JSONL diagnostics. The report showed capture/foreground state transitions but did not contain a structured calibration-save event or per-slot black-frame result; the existing `SHOP_SLOT_FRAME_QUALITY` details were written only to the ordinary runtime log, not the exported JSONL journal.
+- Added a structured `CAPTURE/SUCCEEDED shop_calibration_saved` event only after the profile has been written to SharedPreferences, and a `CAPTURE/STARTED shop_calibration_opened` event when the in-game overlay is attached.
+- Added transition-based structured shop quality diagnostics: `OBSERVATION/SUCCEEDED shop_slots_rendered` or `OBSERVATION/REJECTED shop_slots_<indices>_unrendered`. Events are emitted when the observed quality state changes, avoiding one journal event per OCR frame while preserving which calibrated slots are black/unrendered.
+- The full luminance/sample details remain in the ordinary runtime log; the JSONL now records the privacy-minimal outcome and affected slot indices. No screenshots or OCR text are added to diagnostics.
+- Bumped app version to 0.4.13 / versionCode 17 and updated the CI package identity assertion. This is a diagnostics-only improvement, not an auto-play milestone. Exact-head CI and APK artifact verification are required before device installation.
