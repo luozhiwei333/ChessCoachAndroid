@@ -117,6 +117,17 @@ class ShopCalibrationOverlay(
                 Toast.makeText(context, "位置仍有异常：请确认五点来自同一排商店卡牌，且从左到右排列。", Toast.LENGTH_LONG).show()
                 return@actionButton
             }
+            val visualQuality = ShopSlotVisualQuality.inspect(sample.width, sample.height, profile) { x, y ->
+                sample.getPixel(x, y)
+            }
+            if (!visualQuality.allSlotsRendered) {
+                Toast.makeText(
+                    context,
+                    "截图中第${visualQuality.slots.filter { it.appearsUnrendered }.joinToString("、") { (it.index + 1).toString() }}格疑似黑屏。请取消校准，等待商店完整显示后重新打开。",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@actionButton
+            }
             context.getSharedPreferences("coach_settings", Context.MODE_PRIVATE).edit()
                 .putString("shop_region_calibration", ShopRegionCalibrationCodec.encode(profile))
                 .apply()
@@ -206,12 +217,9 @@ class ShopCalibrationOverlay(
         }
 
         private fun imageRect(): RectF {
-            val scale = min(width.toFloat() / image.width, height.toFloat() / image.height)
-            val w = image.width * scale
-            val h = image.height * scale
-            val left = (width - w) / 2f
-            val top = (height - h) / 2f
-            return RectF(left, top, left + w, top + h)
+            val fitted = ShopCalibrationCoordinates.fit(width, height, image.width, image.height)
+                ?: return RectF(0f, 0f, 0f, 0f)
+            return RectF(fitted.left, fitted.top, fitted.right, fitted.bottom)
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -228,11 +236,9 @@ class ShopCalibrationOverlay(
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
             if (event.action != MotionEvent.ACTION_UP || markers.size >= 5) return true
-            val rect = imageRect()
-            if (!rect.contains(event.x, event.y)) return true
-            val x = (event.x - rect.left) / rect.width()
-            val y = (event.y - rect.top) / rect.height()
-            onPoint?.invoke(NormalizedPoint(x, y))
+            val rect = ShopCalibrationCoordinates.fit(width, height, image.width, image.height)
+                ?: return true
+            ShopCalibrationCoordinates.mapTouch(event.x, event.y, rect)?.let { onPoint?.invoke(it) }
             return true
         }
     }
