@@ -23,7 +23,7 @@ class ShopSlotVisualQualityTest {
 
     @Test fun detectsLastTwoCompletelyBlackShopSlotsWithoutRejectingOtherSlots() {
         val result = ShopSlotVisualQuality.inspect(1000, 500, calibration()) { x, _ ->
-            if (x >= 650) 0xff000000.toInt() else 0xff777777.toInt()
+            if (x >= 580) 0xff000000.toInt() else 0xff777777.toInt()
         }
         assertFalse(result.allSlotsRendered)
         assertEquals("unrendered_slots_4_5", result.reason)
