@@ -30,6 +30,25 @@ data class ShopRegionCalibration(
         val frameId: String? = null
     )
 
+    /**
+     * Restricts screen-wide OCR hypotheses to the five measured shop-card centers.
+     * This is especially important on the mobile client: the shop is in the upper
+     * portion of the landscape frame, while board labels may form a competing row.
+     * Identity/confidence checks remain in validate(); this method is geometry only.
+     */
+    fun matchesCandidateRowGeometry(row: ShopChampionDiagnostics.RowHypothesis): Boolean {
+        if (!verifiedOnDevice || slotCentersX.size != 5 ||
+            !slotCenterY.isFinite() || !slotHalfWidth.isFinite() || !slotHalfHeight.isFinite() ||
+            slotHalfWidth <= 0f || slotHalfHeight <= 0f || row.candidates.size != 5) return false
+        val ordered = row.candidates.sortedBy { it.normalizedCenterX }
+        return ordered.indices.all { index ->
+            val candidate = ordered[index]
+            candidate.normalizedCenterX.isFinite() && candidate.normalizedCenterY.isFinite() &&
+                kotlin.math.abs(candidate.normalizedCenterX - slotCentersX[index]) <= slotHalfWidth &&
+                kotlin.math.abs(candidate.normalizedCenterY - slotCenterY) <= slotHalfHeight
+        }
+    }
+
     fun validate(
         row: ShopChampionDiagnostics.RowHypothesis,
         frameId: String,

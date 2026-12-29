@@ -1086,3 +1086,11 @@ For each future work session, append:
 - Bumped app to 0.4.18 / versionCode 22 and updated CI package identity verification. Do not distribute until the exact-head workflow passes unit tests, APK build, persistent signing verification, and artifact upload.
 
 - 0.4.18 source checkpoint commit: `ea45fb736d23c66369eaf0ead8d652a24c0ec824`. The follow-up contents-API checkpoint below ensures the normal push-triggered CI runs against the complete corrected tree.
+
+
+## 0.4.19 — calibrated mobile upper-shop candidate filtering (2026-12-29)
+
+- Moved device calibration decoding ahead of temporal shop-row selection. When a verified calibration exists, screen-wide five-name hypotheses must geometrically match the five measured slot centers and vertical shop band before entering the stability tracker.
+- This prevents a stable lower-board OCR row from outranking the actual upper mobile shop row. Champion identity/confidence and game-build validation remain separate fail-closed checks.
+- Added unit tests for a correctly positioned upper mobile shop row, a competing lower-board row, and horizontally displaced slot geometry.
+- Bumped app to 0.4.19 / versionCode 23 and updated CI package identity verification. 0.4.18 remains installable as the previous verified build; do not distribute 0.4.19 until exact-head CI passes.

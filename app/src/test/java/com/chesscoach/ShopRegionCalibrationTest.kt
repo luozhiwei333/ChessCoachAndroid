@@ -145,3 +145,62 @@ class ShopRegionCalibrationTest {
     }
 
 }
+
+    @Test fun calibratedUpperMobileShopRowMatchesItsFiveMeasuredSlots() {
+        val upperCalibration = ShopRegionCalibration(
+            calibrationId = "mobile-upper-shop",
+            gameBuild = "test-build",
+            screenAspectRatio = 2.0f,
+            roiLeft = 0.24f, roiTop = 0.22f, roiRight = 0.76f, roiBottom = 0.52f,
+            slotCentersX = listOf(0.30f, 0.40f, 0.50f, 0.60f, 0.70f),
+            slotCenterY = 0.38f,
+            slotHalfWidth = 0.035f,
+            slotHalfHeight = 0.10f,
+            verifiedOnDevice = true
+        )
+        val upperRow = row().copy(
+            normalizedCenterY = 0.38f,
+            verticalBand = "middle",
+            candidates = row().candidates.map { it.copy(normalizedCenterY = 0.38f) }
+        )
+        assertTrue(upperCalibration.matchesCandidateRowGeometry(upperRow))
+    }
+
+    @Test fun calibratedUpperMobileShopRejectsCompetingLowerBoardTextRow() {
+        val upperCalibration = ShopRegionCalibration(
+            calibrationId = "mobile-upper-shop",
+            gameBuild = "test-build",
+            screenAspectRatio = 2.0f,
+            roiLeft = 0.24f, roiTop = 0.22f, roiRight = 0.76f, roiBottom = 0.52f,
+            slotCentersX = listOf(0.30f, 0.40f, 0.50f, 0.60f, 0.70f),
+            slotCenterY = 0.38f,
+            slotHalfWidth = 0.035f,
+            slotHalfHeight = 0.10f,
+            verifiedOnDevice = true
+        )
+        assertFalse(upperCalibration.matchesCandidateRowGeometry(row()))
+    }
+
+    @Test fun calibratedShopRejectsRowWithWrongHorizontalSlotCenters() {
+        val upperCalibration = ShopRegionCalibration(
+            calibrationId = "mobile-upper-shop",
+            gameBuild = "test-build",
+            screenAspectRatio = 2.0f,
+            roiLeft = 0.24f, roiTop = 0.22f, roiRight = 0.76f, roiBottom = 0.52f,
+            slotCentersX = listOf(0.30f, 0.40f, 0.50f, 0.60f, 0.70f),
+            slotCenterY = 0.38f,
+            slotHalfWidth = 0.035f,
+            slotHalfHeight = 0.10f,
+            verifiedOnDevice = true
+        )
+        val displaced = row().copy(
+            normalizedCenterY = 0.38f,
+            candidates = row().candidates.mapIndexed { index, candidate ->
+                candidate.copy(
+                    normalizedCenterX = if (index == 2) 0.57f else candidate.normalizedCenterX,
+                    normalizedCenterY = 0.38f
+                )
+            }
+        )
+        assertFalse(upperCalibration.matchesCandidateRowGeometry(displaced))
+    }

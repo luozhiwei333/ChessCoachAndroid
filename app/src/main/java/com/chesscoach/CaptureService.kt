@@ -954,13 +954,17 @@ class CaptureService : Service() {
         )
         val candidates = ShopChampionDiagnostics.findCandidates(lines, ocrWidth, ocrHeight, catalog)
         val allRows = ShopChampionDiagnostics.findFiveCardRowHypotheses(candidates)
-        val candidateRows = ShopChampionDiagnostics.keepRowsInCandidateBands(allRows)
-        val stable = shopRowStabilityTracker.observe(candidateRows, SystemClock.elapsedRealtime())
         val calibrationJson = getSharedPreferences("coach_settings", MODE_PRIVATE)
             .getString("shop_region_calibration", null)
         val calibration = calibrationJson?.let {
             ShopRegionCalibrationCodec.decode(it, allowVerifiedProfile = true)
         }
+        // On a calibrated device, reject geometrically unrelated rows before temporal
+        // stability scoring. Otherwise a stable lower-board text row can outrank the
+        // real upper mobile shop and suppress valid shop observations.
+        val candidateRows = ShopChampionDiagnostics.keepRowsInCandidateBands(allRows)
+            .filter { row -> calibration == null || calibration.matchesCandidateRowGeometry(row) }
+        val stable = shopRowStabilityTracker.observe(candidateRows, SystemClock.elapsedRealtime())
         val gameBuild = try {
             @Suppress("DEPRECATION")
             packageManager.getPackageInfo(ChessCoachAccessibilityService.TARGET_GAME_PACKAGE, 0).versionName.orEmpty()
