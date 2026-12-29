@@ -110,6 +110,31 @@ class HudObservationParserTest {
     }
 
     @Test
+    fun stageConfidencePreservesOcrEngineConfidence() {
+        val observation = HudObservationParser.parse(
+            listOf(
+                OcrLine("3-5", 459, 1, 494, 24, 0.87f),
+                OcrLine("商店", 500, 500, 550, 530, 0.96f)
+            ),
+            imageWidth = 1280,
+            imageHeight = 576,
+            nowMs = 100L
+        )
+        assertEquals(0.87f, observation.stage.confidence, 0.0001f)
+    }
+
+    @Test
+    fun nonFiniteStageConfidenceIsRejected() {
+        val observation = HudObservationParser.parse(
+            listOf(OcrLine("3-5", 459, 1, 494, 24, Float.NaN)),
+            imageWidth = 1280,
+            imageHeight = 576,
+            nowMs = 100L
+        )
+        assertEquals(null, observation.stage.value)
+    }
+
+    @Test
     fun lowConfidenceStageIsRejected() {
         // ML Kit fallback is capped at 0.70 and must not pass the 0.85 gate.
         val observation = HudObservationParser.parse(
