@@ -1252,3 +1252,9 @@ For each future work session, append:
 - The previous successful APK run 52559109220 remains valid for its own HEAD fd7b2ac1e9798236f8c451586fa6df17c6e202c0 only. The version-log correction commit 9a9be9f02d07aafdcb463b5c1b18cdf20429b192 and this calibration change are not covered by that successful run.
 - Video-native extraction run 52558421012 was still in progress at last poll: source download and SHA-256 passed, FFmpeg metadata/extraction had not completed, and no artifact existed yet. Do not derive device coordinates from the 640px timeline or treat these test fixture coordinates as production calibration.
 - Next: inspect this commit set for API/contract consistency, wait for the native-resolution extraction artifact and inspect actual original-resolution frames, then use measured video geometry to design/validate the mobile ROI scanner. Full 37-anchor calibration now has a strict acceptance boundary, but no real mobile profile has been created and no per-cell scanner is integrated into CaptureService.
+
+### Calibration adapter regression-fixture follow-up
+
+- Updated BoardUnitObservationAdapterTest fixtures after tightening the production profile contract. The adapter success test now supplies 28 board anchors and all 9 bench anchors; the overlapping-window test creates an overlap between two existing anchors instead of appending an invalid 29th board anchor.
+- Test fixture commit: 611a3b8bc75a87cb09102d43028f0040eb2d7cae.
+- The exact-HEAD Android CI for the preceding WORKLOG checkpoint (run 52563553569, SHA 7b34b67090e2d6e704648b14ac38e51e87424008) had reached Gradle testDebugUnitTest/assembleDebug when last inspected; it is an intermediate run and may be cancelled by this final checkpoint push. Final CI must cover the adapter fixture update too.
