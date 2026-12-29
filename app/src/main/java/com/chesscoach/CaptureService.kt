@@ -83,6 +83,7 @@ class CaptureService : Service() {
     private val ocrBusy = AtomicBoolean(false)
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val agentDiagnosticJournal by lazy { AgentDiagnosticJournal(filesDir) }
+    @Volatile private var agentNetworkMonitor: AgentNetworkMonitor? = null
     @Volatile private var paddleOcrEngine: PaddleOcrEngine? = null
     private val frameChangeMonitor = FrameChangeMonitor()
     private val shopRowStabilityTracker = ShopRowStabilityTracker()
@@ -123,6 +124,25 @@ class CaptureService : Service() {
             .putBoolean("recognition_enabled", false).apply()
         log("服务创建；对局识别默认关闭，等待用户手动开启")
         recordAgentDiagnostic(AgentDiagnosticEvent.Category.LIFECYCLE, AgentDiagnosticEvent.Outcome.STARTED, "capture_service_created")
+
+        try {
+            agentNetworkMonitor = AgentNetworkMonitor(applicationContext) { available ->
+                // Network callbacks may run on a platform thread; persist diagnostics on the IO scope.
+                serviceScope.launch {
+                    recordAgentDiagnostic(
+                        AgentDiagnosticEvent.Category.NETWORK,
+                        if (available) AgentDiagnosticEvent.Outcome.SUCCEEDED else AgentDiagnosticEvent.Outcome.STOPPED,
+                        if (available) "validated_route_available" else "validated_route_unavailable"
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            recordAgentDiagnostic(
+                AgentDiagnosticEvent.Category.NETWORK,
+                AgentDiagnosticEvent.Outcome.FAILED,
+                "network_monitor_start_failed"
+            )
+        }
 
         if (Build.VERSION.SDK_INT >= 26) {
             notificationManager.createNotificationChannel(
@@ -1288,6 +1308,18 @@ class CaptureService : Service() {
                 recognizer.close()
             } catch (_: Exception) {
             }
+        }
+
+        try {
+            agentNetworkMonitor?.close()
+        } catch (_: Exception) {
+            recordAgentDiagnostic(
+                AgentDiagnosticEvent.Category.NETWORK,
+                AgentDiagnosticEvent.Outcome.FAILED,
+                "network_monitor_close_failed"
+            )
+        } finally {
+            agentNetworkMonitor = null
         }
 
         val engineToRelease = paddleOcrEngine
