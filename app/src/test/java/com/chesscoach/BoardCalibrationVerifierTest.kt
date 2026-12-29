@@ -8,31 +8,40 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BoardCalibrationVerifierTest {
-    private fun draft() = BoardLayoutCalibration(
-        calibrationId = "draft-001",
-        gameBuild = "jcc-cn-s19-build-001",
-        frameAspectRatio = 1280f / 576f,
-        detectionToleranceX = 0.03f,
-        detectionToleranceY = 0.04f,
-        boardAnchors = listOf(
+    private fun draft(): BoardLayoutCalibration {
+        val board = (0 until 28).map { index ->
+            val x = 0.12f + (index % 7) * 0.11f
+            val y = 0.35f + (index / 7) * 0.07f
             BoardLayoutCalibration.BoardAnchor(
-                NormalizedPoint(0.25f, 0.40f), NormalizedPoint(0.25f, 0.61f)
-            ),
-            BoardLayoutCalibration.BoardAnchor(
-                NormalizedPoint(0.50f, 0.40f), NormalizedPoint(0.50f, 0.61f)
+                NormalizedPoint(x + 0.005f, y + 0.005f),
+                NormalizedPoint(x, y)
             )
-        ),
-        benchAnchors = listOf(
-            BoardLayoutCalibration.BenchAnchor(NormalizedPoint(0.75f, 0.82f), 4)
-        ),
-        verifiedOnDevice = false
-    )
+        }
+        val bench = (0 until 9).map { index ->
+            val x = 0.10f + index * 0.10f
+            BoardLayoutCalibration.BenchAnchor(
+                NormalizedPoint(x + 0.005f, 0.835f), index
+            )
+        }
+        return BoardLayoutCalibration(
+            calibrationId = "draft-001",
+            gameBuild = "jcc-cn-s19-build-001",
+            frameAspectRatio = 1280f / 576f,
+            detectionToleranceX = 0.03f,
+            detectionToleranceY = 0.04f,
+            boardAnchors = board,
+            benchAnchors = bench,
+            verifiedOnDevice = false
+        )
+    }
 
-    private fun sample(id: String, centers: List<NormalizedPoint> = listOf(
-        NormalizedPoint(0.251f, 0.401f),
-        NormalizedPoint(0.501f, 0.402f),
-        NormalizedPoint(0.751f, 0.821f)
-    )) = BoardCalibrationVerifier.FrameSample(
+    private fun sample(
+        id: String,
+        centers: List<NormalizedPoint> = (draft().boardAnchors.map { it.detectionCenter } +
+            draft().benchAnchors.map { it.detectionCenter }).map {
+                NormalizedPoint(it.x + 0.001f, it.y + 0.001f)
+            }
+    ) = BoardCalibrationVerifier.FrameSample(
         frameId = id,
         frameFingerprint = id.hashCode().toUInt().toString(16).padStart(64, '0'),
         width = 1280,
@@ -41,13 +50,25 @@ class BoardCalibrationVerifierTest {
         detectedCenters = centers
     )
 
-    @Test fun verifiesOnlyAfterThreeDistinctFramesReproduceAllAnchors() {
+    @Test fun verifiesOnlyAfterThreeDistinctFramesReproduceAll37Anchors() {
         val result = BoardCalibrationVerifier.verify(
             draft(), listOf(sample("f1"), sample("f2"), sample("f3"))
         )
         assertTrue(result.accepted)
         assertTrue(result.verifiedProfile!!.verifiedOnDevice)
         assertEquals("verified", result.reason)
+    }
+
+    @Test fun rejectsPartialBoardOrBenchCalibration() {
+        val profile = draft()
+        assertEquals("invalid_draft_profile", BoardCalibrationVerifier.verify(
+            profile.copy(boardAnchors = profile.boardAnchors.dropLast(1)),
+            listOf(sample("f1"), sample("f2"), sample("f3"))
+        ).reason)
+        assertEquals("invalid_draft_profile", BoardCalibrationVerifier.verify(
+            profile.copy(benchAnchors = profile.benchAnchors.dropLast(1)),
+            listOf(sample("f1"), sample("f2"), sample("f3"))
+        ).reason)
     }
 
     @Test fun rejectsInsufficientFramesAndDuplicateFrameIds() {
@@ -80,7 +101,7 @@ class BoardCalibrationVerifierTest {
             draft(), listOf(sample("f1"), wrongAspect, sample("f3"))
         ).accepted)
         val missingAnchor = sample("f2").copy(
-            detectedCenters = listOf(NormalizedPoint(0.25f, 0.40f))
+            detectedCenters = sample("f2").detectedCenters.dropLast(1)
         )
         val result = BoardCalibrationVerifier.verify(
             draft(), listOf(sample("f1"), missingAnchor, sample("f3"))
