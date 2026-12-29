@@ -1487,6 +1487,10 @@ class CaptureService : Service() {
             shopRowStabilityTracker.reset()
             boardUnitTemporalTracker.reset()
             frameChangeMonitor.reset()
+            mainHandler.post {
+                shopCalibrationOverlay?.dismiss()
+                shopCalibrationOverlay = null
+            }
         }
         getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
             .putBoolean("recognition_enabled", enabled).apply()
