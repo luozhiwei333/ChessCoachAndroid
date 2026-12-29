@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     private var recognitionEnabled = false
     private lateinit var lockButton: Button
     private lateinit var statusText: TextView
+    private lateinit var shopCalibrationStatus: TextView
 
     private val prefs by lazy { getSharedPreferences("coach_settings", MODE_PRIVATE) }
     private val ink = Color.rgb(235, 240, 248)
@@ -130,14 +131,12 @@ class MainActivity : Activity() {
                 }
             }
         }, itemParams())
-        val savedCalibration = prefs.getString("shop_region_calibration", null)
-            ?.let { ShopRegionCalibrationCodec.decode(it, allowVerifiedProfile = true) }
-        calibration.addView(TextView(this).apply {
-            text = if (savedCalibration == null) "商店位置：尚未校准" else "商店位置：已校准 · 游戏版本 ${savedCalibration.gameBuild}"
+        shopCalibrationStatus = TextView(this).apply {
             textSize = 12f
-            setTextColor(if (savedCalibration == null) muted else Color.rgb(116, 215, 166))
             setPadding(dp(4), dp(8), dp(4), 0)
-        })
+        }
+        calibration.addView(shopCalibrationStatus)
+        refreshShopCalibrationStatus()
         root.addView(calibration, sectionParams())
 
         val appearance = card()
@@ -310,8 +309,23 @@ class MainActivity : Activity() {
         if (::statusText.isInitialized) refreshControlLabels()
     }
 
+    private fun refreshShopCalibrationStatus() {
+        if (!::shopCalibrationStatus.isInitialized) return
+        val saved = prefs.getString("shop_region_calibration", null)
+            ?.let { ShopRegionCalibrationCodec.decode(it, allowVerifiedProfile = true) }
+        shopCalibrationStatus.text = if (saved == null) {
+            "商店位置：尚未校准"
+        } else {
+            "商店位置：已校准 · 游戏版本 ${saved.gameBuild}"
+        }
+        shopCalibrationStatus.setTextColor(
+            if (saved == null) muted else Color.rgb(116, 215, 166)
+        )
+    }
+
     private fun refreshControlLabels() {
         if (!::statusText.isInitialized) return
+        refreshShopCalibrationStatus()
         recognitionEnabled = prefs.getBoolean("recognition_enabled", false)
         val overlayGranted = Settings.canDrawOverlays(this)
         val accessibilityGranted = ChessCoachAccessibilityService.isConnected()
