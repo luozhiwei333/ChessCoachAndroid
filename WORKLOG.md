@@ -1033,3 +1033,12 @@ For each future work session, append:
 - Added transition-based structured shop quality diagnostics: `OBSERVATION/SUCCEEDED shop_slots_rendered` or `OBSERVATION/REJECTED shop_slots_<indices>_unrendered`. Events are emitted when the observed quality state changes, avoiding one journal event per OCR frame while preserving which calibrated slots are black/unrendered.
 - The full luminance/sample details remain in the ordinary runtime log; the JSONL now records the privacy-minimal outcome and affected slot indices. No screenshots or OCR text are added to diagnostics.
 - Bumped app version to 0.4.13 / versionCode 17 and updated the CI package identity assertion. This is a diagnostics-only improvement, not an auto-play milestone. Exact-head CI and APK artifact verification are required before device installation.
+
+
+## 0.4.14 — shop-analysis rejection telemetry and calibrated gesture-target adapter (2026-12-29)
+
+- Follow-up work runs in parallel with cloud/runtime architecture review. Added transition-based JSONL outcomes explaining why a calibrated shop observation is not promoted: calibration missing, unrendered slot, five-card row not stable, game build missing, validation unavailable/rejected, or accepted. This closes the gap where `frame_published` could appear with `shop=0` but the JSONL could not explain why.
+- Reset shop-analysis and slot-quality diagnostic transition state after a new calibration is saved, so the next observation always reports its current result.
+- Added `ShopGestureCalibrationAdapter` to derive the five normalized purchase-center targets exclusively from a verified saved `ShopRegionCalibration`. Unverified/malformed profiles fail closed. This is preparatory plumbing only; it does not enable gestures or wire the runtime.
+- Added unit tests for profile conversion, target ordering/center Y preservation, and rejection of unverified or malformed profiles.
+- Bumped app version to 0.4.14 / versionCode 18 and updated CI package identity verification. This remains a diagnostics/perception/executor-preparation build, not an automatic-play build.
