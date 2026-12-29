@@ -129,4 +129,19 @@ class ShopRegionCalibrationTest {
         assertNull("marks spanning unrelated rows must remain rejected", result)
     }
 
+
+    @Test fun normalPurchaseCenterMarksAllowNaturalCardCenterVariation() {
+        val xs = listOf(0.30f, 0.40f, 0.50f, 0.60f, 0.70f)
+        val ys = listOf(0.79f, 0.81f, 0.80f, 0.83f, 0.82f)
+        val points = xs.mapIndexed { index, x ->
+            com.chesscoach.automation.agent.NormalizedPoint(x, ys[index])
+        }
+        val result = ShopRegionCalibrationFactory.fromTapPoints(
+            points, "test-build", 2000, 1000, "purchase-center-fixture"
+        )
+        assertNotNull("normal card purchase-center marks should be accepted", result)
+        assertEquals(0.81f, result!!.slotCenterY, 0.001f)
+        assertTrue(result.slotHalfHeight >= 0.10f)
+    }
+
 }
