@@ -121,16 +121,7 @@ class MainActivity : Activity() {
         root.addView(workflow, sectionParams())
 
         val calibration = card()
-        addHeading(calibration, "商店识别校准", "进入真实对局并展开商店，开启识别后返回本页；按截图从左到右点选五个弈子名称。")
-        calibration.addView(actionButton("校准五格商店位置", true).apply {
-            setOnClickListener {
-                if (!LatestCapturePreview.hasPreview()) {
-                    Toast.makeText(this@MainActivity, "还没有游戏画面样本。请先在真实对局展开商店并开启识别。", Toast.LENGTH_LONG).show()
-                } else {
-                    startActivity(Intent(this@MainActivity, ShopCalibrationActivity::class.java))
-                }
-            }
-        }, itemParams())
+        addHeading(calibration, "商店识别校准", "进入金铲铲真实对局并开启识别后，直接点击游戏内悬浮助手的「商店校准」，无需切出游戏。")
         shopCalibrationStatus = TextView(this).apply {
             textSize = 12f
             setPadding(dp(4), dp(8), dp(4), 0)
