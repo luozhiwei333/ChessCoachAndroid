@@ -33,7 +33,8 @@ object ShopRegionCalibrationFactory {
         val halfHeight = (verticalSpread / 2f + 0.025f).coerceIn(0.10f, 0.14f)
         val roiTop = (centerY - halfHeight - 0.02f).coerceAtLeast(0f)
         val roiBottom = (centerY + halfHeight + 0.02f).coerceAtMost(1f)
-        if (centerY - halfHeight < roiTop || centerY + halfHeight > roiBottom) return null
+        // ROI is the outer search rectangle and must contain the complete slot band.
+        if (roiTop > centerY - halfHeight || roiBottom < centerY + halfHeight) return null
         val calibration = ShopRegionCalibration(
             calibrationId = calibrationId,
             gameBuild = gameBuild,
