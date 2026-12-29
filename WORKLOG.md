@@ -1064,3 +1064,11 @@ For each future work session, append:
 - Main screen now distinguishes three conditions: system accessibility toggle disabled, system toggle enabled but service not currently bound, and service connected. This avoids reporting a stale "enabled" state as a live connection.
 - Added pure status mapping tests. Android cannot force-enable an accessibility service after the user/system disables it; recovery remains through Android's own accessibility settings and platform rebind behavior.
 - Bumped app to 0.4.16 / versionCode 20. This improves detection and safe degradation; it does not promise to prevent OEM battery-management or user/system revocation.
+
+
+## 0.4.17 — experimental AccessibilityService screenshot capture (2026-12-29)
+
+- Declared the Android accessibility screenshot capability and added a separately callable still-image capture API. Android 11+ uses display capture; Android 14+ prefers the target game's accessibility window when available to avoid the assistant overlay contaminating the captured game image.
+- Screenshot callbacks are serialized (one in flight), gated to the target game being foreground, converted from the hardware buffer to an ARGB_8888 software bitmap, and the hardware buffer is always closed. Unsupported OS, disconnected service, busy state, foreground mismatch, and platform error codes fail closed.
+- This is an isolated experiment only: it is NOT wired into the live OCR/capture pipeline and does NOT remove or replace MediaProjection. Real-device tests must compare frame content, orientation, black-frame rate, latency and OCR compatibility before any source switch.
+- Added pure strategy tests for API-level selection and fallback behavior. Bumped to 0.4.17 / versionCode 21 and updated CI package identity verification.
