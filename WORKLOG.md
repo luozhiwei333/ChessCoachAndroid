@@ -951,3 +951,12 @@ For each future work session, append:
 - Artifact: `ChessCoach-debug`, ID `18137578241`, archive size 52,596,945 bytes, archive digest `5f9164e951bb04996eb8f4df0cb45d7786fbbb66f936de14ec0e4c83a7ff2ac8`. Downloaded archive and confirmed it contains `app-debug.apk` (85,791,362 bytes); extracted APK SHA-256 `e802c75b62ec718429c42c595678d03f2adfaf0ad42111da0740d5feb91a5a34`.
 - CI validates the APK build/signature/identity; the new landscape calibration flow and shop OCR promotion still require real-device validation. The app is not yet an end-to-end auto-play product.
 - User installation guidance: 0.4.9 uses the same persistent signing certificate as 0.4.5, so it can be installed as an in-place update; do not uninstall the current app.
+
+
+## 0.4.10 — Android installer version-order compatibility (2026-12-29)
+
+- User reported Android Package Installer rejects the verified 0.4.9 / versionCode 13 APK as an older version than the installed 0.4.5 app. The exact installed package metadata has not yet been independently read from the device, so the discrepancy's root cause remains unconfirmed.
+- To preserve the user's existing app data and avoid an uninstall, incremented the app to versionName 0.4.10 / versionCode 14. This is an installer-order compatibility bump only; it does not claim new gameplay automation capability.
+- Updated the CI APK identity assertion to require package `com.chesscoach`, versionName `0.4.10`, and versionCode `14`. Persistent test signing remains unchanged.
+- Source/config commits: Gradle `ce4bd0f9bfd5c94611b1d0b226befc0643e8d79d`; workflow `0f24749c48d98b344df92d9f2ac2f568b64e1a57`.
+- Do not ask the user to uninstall 0.4.5. Do not distribute the new APK until exact-HEAD CI, unit tests, signing fingerprint, package identity, and artifact upload all pass.
