@@ -1084,3 +1084,5 @@ For each future work session, append:
 - The 0.4.17 exact-head CI run exposed a Kotlin compile error at the screenshot callback declaration: Android defines `AccessibilityService.TakeScreenshotCallback` as an interface, not a constructible class.
 - Corrected the implementation to use the fully-qualified interface in the object expression (without constructor parentheses). The screenshot strategy, permission model, one-shot test behavior, and production MediaProjection path are unchanged.
 - Bumped app to 0.4.18 / versionCode 22 and updated CI package identity verification. Do not distribute until the exact-head workflow passes unit tests, APK build, persistent signing verification, and artifact upload.
+
+- 0.4.18 source checkpoint commit: `ea45fb736d23c66369eaf0ead8d652a24c0ec824`. The follow-up contents-API checkpoint below ensures the normal push-triggered CI runs against the complete corrected tree.
