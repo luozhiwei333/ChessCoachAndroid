@@ -7,22 +7,40 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BoardUnitObservationAdapterTest {
-    private fun calibration(verified: Boolean = true) = BoardLayoutCalibration(
-        calibrationId = "device-layout-v1",
-        gameBuild = "jcc-cn-s19-test-build",
-        frameAspectRatio = 1280f / 576f,
-        detectionToleranceX = 0.06f,
-        detectionToleranceY = 0.05f,
-        boardAnchors = listOf(
-            BoardLayoutCalibration.BoardAnchor(
-                NormalizedPoint(0.30f, 0.42f), NormalizedPoint(0.30f, 0.62f)
+    private fun calibration(verified: Boolean = true): BoardLayoutCalibration {
+        val board = (0 until 28).map { index ->
+            val column = index % 7
+            val row = index / 7
+            val detection = if (index == 0) {
+                NormalizedPoint(0.30f, 0.42f)
+            } else {
+                NormalizedPoint(0.10f + column * 0.10f, 0.35f + row * 0.07f)
+            }
+            val target = if (index == 0) {
+                NormalizedPoint(0.30f, 0.62f)
+            } else {
+                NormalizedPoint(0.10f + column * 0.10f, 0.60f + row * 0.03f)
+            }
+            BoardLayoutCalibration.BoardAnchor(detection, target)
+        }
+        val bench = (0 until 9).map { index ->
+            val x = 0.54f + (index - 2) * 0.08f
+            BoardLayoutCalibration.BenchAnchor(
+                if (index == 2) NormalizedPoint(0.70f, 0.82f) else NormalizedPoint(x, 0.82f),
+                index
             )
-        ),
-        benchAnchors = listOf(
-            BoardLayoutCalibration.BenchAnchor(NormalizedPoint(0.70f, 0.82f), 2)
-        ),
-        verifiedOnDevice = verified
-    )
+        }
+        return BoardLayoutCalibration(
+            calibrationId = "device-layout-v1",
+            gameBuild = "jcc-cn-s19-test-build",
+            frameAspectRatio = 1280f / 576f,
+            detectionToleranceX = 0.06f,
+            detectionToleranceY = 0.05f,
+            boardAnchors = board,
+            benchAnchors = bench,
+            verifiedOnDevice = verified
+        )
+    }
 
     private fun recognition(
         id: String,
@@ -86,10 +104,12 @@ class BoardUnitObservationAdapterTest {
     }
 
     @Test fun rejectsCandidateInsideOverlappingCalibrationToleranceWindows() {
-        val ambiguousCalibration = calibration().copy(
-            boardAnchors = calibration().boardAnchors + BoardLayoutCalibration.BoardAnchor(
-                NormalizedPoint(0.34f, 0.42f), NormalizedPoint(0.40f, 0.62f)
-            )
+        val base = calibration()
+        val ambiguousCalibration = base.copy(
+            boardAnchors = base.boardAnchors.mapIndexed { index, anchor ->
+                if (index == 1) anchor.copy(detectionCenter = NormalizedPoint(0.32f, 0.42f))
+                else anchor
+            }
         )
         val result = BoardUnitObservationAdapter.convert(
             listOf(recognition("ambiguous", 0.30f, 0.41f)),
