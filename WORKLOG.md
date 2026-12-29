@@ -987,3 +987,25 @@ For each future work session, append:
 
 
 - Additional source audit found a decisive ROI containment bug in `ShopRegionCalibrationFactory`: the factory expanded the outer ROI above/below the selected slot band, then rejected the profile because it compared the slot band as if it had to be outside that ROI. The predicate was inverted and could reject otherwise valid calibrations. Corrected it to require the outer ROI to contain the complete slot band. The existing positive calibration regression test now exercises this path.
+
+
+## 0.4.12 — consolidated in-game calibration, slot-rendering guard, and capture regression coverage (2026-12-29)
+
+- Consolidates the user's 0.4.10 field feedback and follow-up requests into one candidate test build. The previous 0.4.11 CI attempt was cancelled by branch concurrency after later source commits; do not distribute that artifact or treat it as validated.
+- Calibration UX:
+  - The in-game floating assistant opens a full-screen application overlay over the game; the underlying game Activity is not launched or replaced.
+  - Calibration taps now represent each card's normal purchase-center area, not a forced champion-name baseline. The factory uses the median Y, tolerates normal per-card vertical variation, and preserves left-to-right spacing/order checks.
+  - The image-fit transform is shared by drawing and touch hit-testing. Letterbox taps are rejected rather than silently shifted into the screenshot. Added pure unit tests for center mapping, edges, letterboxing and invalid dimensions.
+  - Calibration now requires the official game to be positively foregrounded and a captured frame no older than 5 seconds. The older Activity path is retained only as a fallback and uses the same freshness/visual checks.
+  - Saving calibration is blocked when any of the five marked card regions in the frozen screenshot is nearly entirely black; the user is told which slot(s) need a fresh, fully rendered frame.
+  - Pausing recognition, hiding the assistant, and service teardown dismiss the calibration overlay to prevent a stale full-screen surface being left behind.
+- Shop black-frame protection:
+  - Added `ShopSlotVisualQuality`, which samples each calibrated slot's center region from the exact OCR source bitmap. It flags only near-pure black/unrendered regions (conservative threshold) rather than ordinary dark card artwork.
+  - Five-slot shop evidence is not published unless all five calibrated slot regions contain visible pixels. Per-slot mean luminance, near-black ratio, sample count, and failure reason are written to diagnostics as `SHOP_SLOT_FRAME_QUALITY`.
+  - A dark/unrendered slot is never converted into an empty-slot claim or trusted champion identity. A later fully rendered, stable frame can be evaluated normally.
+  - Added tests for last-two-slot blackout, whole-frame blackout, rendered dark artwork, and invalid frame dimensions.
+- Freshness policy extracted and tested at the 5-second boundary, including expired/future/invalid timestamps.
+- Existing regression coverage remains in place for champion OCR matching, five-row geometry, temporal stability, foreground publication gating, pause/late-publication races, agent-frame encoding and cloud gateway contracts.
+- Version bumped to 0.4.12 / versionCode 16; CI APK identity assertion updated. Final exact-HEAD CI must pass the complete Python, cloud, PP-OCRv6 asset, JVM test, Android assemble, persistent signing fingerprint, package identity, and artifact upload steps.
+- Device-only validation to batch into one session after CI: app launch/permission state; one floating window and minimize/restore; in-game calibration overlay opens without switching apps; tap normal card centers and save; black last-two-slot frame blocks save/evidence; wait for a fully rendered frame and retry; pause/hide/reopen cleanup; switch to another app and return without crash/duplicate overlay; export one diagnostic report.
+- This remains a capture/calibration and diagnostic hardening build. It does not claim a working cloud strategy loop or full automatic gameplay actions.
