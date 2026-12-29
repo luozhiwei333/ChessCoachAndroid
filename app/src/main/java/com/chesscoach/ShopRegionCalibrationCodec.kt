@@ -4,7 +4,7 @@ import com.chesscoach.automation.agent.NormalizedPoint
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Builds a shop calibration only from five user-marked name-label centers on a captured frame. */
+/** Builds a shop calibration only from five user-marked card purchase-center points on a captured frame. */
 object ShopRegionCalibrationFactory {
     fun fromTapPoints(
         points: List<NormalizedPoint>,
