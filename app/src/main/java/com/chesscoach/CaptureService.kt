@@ -466,6 +466,8 @@ class CaptureService : Service() {
 
         serviceScope.launch {
             var enlargedBitmap: Bitmap? = null
+            var ocrStartedAtElapsedMs: Long? = null
+            var ocrMetricsRecorded = false
             try {
                 // Fail closed before allocating BoardCV pixel buffers or running OCR when
                 // the target game is not the foreground app. Keep the final foreground
@@ -528,6 +530,8 @@ class CaptureService : Service() {
                     log("BOARD_CV_ERROR ${visionError.message}")
                 }
 
+                ocrStartedAtElapsedMs = SystemClock.elapsedRealtime()
+                capturePipelineMetrics.recordOcrStarted()
                 val paddle = paddleOcrEngine
                 var selectedLines: List<OcrLine> = emptyList()
                 var selectedWidth = sourceBitmap.width
@@ -661,6 +665,12 @@ class CaptureService : Service() {
                     frameChangedRegions = frameChangedRegions,
                     frameId = captureFrameId
                 )
+                ocrStartedAtElapsedMs?.let { startedAt ->
+                    capturePipelineMetrics.recordOcrSucceeded(
+                        (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
+                    )
+                    ocrMetricsRecorded = true
+                }
             } catch (oom: OutOfMemoryError) {
                 // Do not continue allocating frames after a memory-pressure failure.
                 setRecognitionEnabled(false, "memory_pressure_oom")
@@ -675,6 +685,14 @@ class CaptureService : Service() {
                 log("识别启动/推理异常：${e.message}")
                 showOverlay("教练运行中\\n画面识别暂不可用")
             } finally {
+                ocrStartedAtElapsedMs?.let { startedAt ->
+                    if (!ocrMetricsRecorded) {
+                        capturePipelineMetrics.recordOcrFailed(
+                            (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
+                        )
+                    }
+                    maybeLogCaptureMetrics()
+                }
                 try {
                     sourceBitmap.recycle()
                     enlargedBitmap?.recycle()

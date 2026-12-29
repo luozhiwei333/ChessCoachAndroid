@@ -809,3 +809,12 @@ For each future work session, append:
 - Workflow conclusion: `success`; every step completed successfully. The Android Gradle step explicitly runs `gradle testDebugUnitTest assembleDebug`, so Android JVM tests were executed, not merely compilation.
 - Artifact details recorded above are from the GitHub Actions artifact API. The artifact is available from the run page; do not treat this as a device test.
 - Current next action is a real-device MediaProjection test on the user's vivo V2217A. Keep the 0.4.3 build as a candidate only; do not claim successful frame delivery until its exported diagnostics prove it.
+
+## OCR outcome telemetry — 2026-12-29 (follow-up to 0.4.3)
+
+- Source audit found that capture counters could prove a frame reached OCR scheduling but could not show whether OCR actually started, completed, failed, or how long the pass took. Existing `PADDLE_META` / `MLKIT_META` lines expose engine-specific detail but are not summarized with the capture ingress counters.
+- Added local counters `ocrStarted`, `ocrSucceeded`, `ocrFailed`, `ocrLastMs`, and average successful OCR duration `ocrAvgMs`. They contain no OCR text, screenshots, or user/account data.
+- OCR duration covers the selected OCR + parsing/observation publication handling from OCR start until `handleOcrResult` returns. Exceptions, OOM, and cancellation before successful completion are counted as failed/aborted processing by the finalizer; a pre-OCR foreground rejection is not counted as an OCR attempt.
+- Added JVM tests for separate success/failure counters and duration aggregation.
+- This follow-up is a new source commit based on the verified 0.4.3 code; version remains 0.4.3 because the APK is not yet offered as a new user-facing build until CI verifies this telemetry update. CI status pending at commit time.
+- Immediate next: CI verification. If successful, produce the next patch build (0.4.4 / versionCode 8) or, if kept under 0.4.3 during internal validation, make the version decision explicit before release. The preferred release path is to bump to 0.4.4 in the same source commit before the APK is presented for device testing.
