@@ -365,3 +365,34 @@ For each future work session, append:
 2. If CI fails, retrieve exact logs, fix the issue, and checkpoint again before proceeding.
 3. After CI settles, integrate the network status callback into the app-owned diagnostic journal with lifecycle-safe close and tests.
 4. Then design the Android runtime owner around the state machine. Keep decision and action execution disabled until projection, foreground, network, fresh-frame, user-enable, and post-action verification gates are connected and tested.
+
+
+
+## Session update — 2026-12-29 (network monitor lifecycle integration)
+
+### Starting verification
+- Resumed from the recorded runtime-state-machine checkpoint.
+- Android workflow run `52442637366` for HEAD `2db386089d8f27750abc1ca403dff2e19c6ea364` completed with conclusion `success`.
+- All listed job steps succeeded, including work-log freshness, visual asset fetcher tests, cloud agent gateway tests, PP-OCRv6 model verification, Debug APK build, and artifact upload.
+- Confirmed non-expired artifact `ChessCoach-debug`, ID `18111937562`, size 52,565,472 bytes, SHA-256 `77e4d3914d55f273c74b304fee19a32bef29eb25731191896709e36de453d5c2`, attached to the exact HEAD above.
+- The workflow job did not list a distinct `testDebugUnitTest` step; do not claim the newly added Android unit tests were executed based only on this workflow result.
+
+### Implemented — CaptureService network diagnostics lifecycle
+- Updated `app/src/main/java/com/chesscoach/CaptureService.kt` (commit `2eefa468c747d4c875b45aa295d9050036d0da97`).
+- `CaptureService.onCreate` now owns one `AgentNetworkMonitor` instance. It receives the monitor's initial validated-route status and subsequent transitions.
+- Network callbacks enqueue journal writes on the existing IO-backed service scope instead of performing file IO on the platform callback thread.
+- Structured journal events use allowlisted `NETWORK` category and stable reason codes:
+  - `validated_route_available`
+  - `validated_route_unavailable`
+  - `network_monitor_start_failed`
+  - `network_monitor_close_failed`
+- `CaptureService.onDestroy` closes and clears the monitor before cancelling the service scope.
+- Diagnostic failures remain isolated from capture behavior.
+- This status means Android has an INTERNET + VALIDATED route only; it does not establish reachability of any configured cloud gateway or model provider.
+- This integration is implemented but not yet CI-verified or real-device-verified.
+
+### Current checkpoint and next actions
+- The code commit above is followed by this WORKLOG checkpoint; inspect the workflow triggered by the final WORKLOG commit.
+- Verify the new Android source compiles and check all available unit-test/build steps and APK artifact metadata.
+- Next, add focused lifecycle/transition tests where feasible and address the state-machine freshness weakness: the Boolean `freshFrameAvailable` must be driven by current `LatestAgentFrameStore` freshness/consumption checks, never treated as a persistent truth.
+- Keep the agent coordinator and action execution disconnected until a real runtime owner can prove recognition, projection, foreground, validated network, fresh frame, user-enable, and post-action verification gates.
