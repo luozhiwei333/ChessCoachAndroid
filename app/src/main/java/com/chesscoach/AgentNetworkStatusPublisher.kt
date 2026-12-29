@@ -48,7 +48,7 @@ internal class AgentNetworkRouteTracker(
 
     @Synchronized
     fun onCapabilitiesChanged(network: Any, validated: Boolean): Boolean? {
-        if (network !== activeNetwork || available == validated) return null
+        if (network != activeNetwork || available == validated) return null
         available = validated
         return available
     }
@@ -56,7 +56,7 @@ internal class AgentNetworkRouteTracker(
     @Synchronized
     fun onLost(network: Any): Boolean? {
         if (network !== activeNetwork || !available) {
-            if (network === activeNetwork) activeNetwork = null
+            if (network == activeNetwork) activeNetwork = null
             return null
         }
         activeNetwork = null
