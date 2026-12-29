@@ -430,3 +430,31 @@ For each future work session, append:
 - Next priority: define the smallest safe user-visible MVP. Wire current fresh-frame source and single-step coordinator behind explicit recognition/automation gates only where real runtime dependencies are available; keep purchase gestures disabled without real device calibration/build probe. Prefer an observable read-only recognition/diagnostic path first, then one tightly scoped verified action.
 
 - Follow-up log inspection confirmed the Gradle command was exactly `gradle testDebugUnitTest assembleDebug`; ` :app:testDebugUnitTest` and `:app:assembleDebug` both completed, and the overall Gradle build reported `BUILD SUCCESSFUL`. The CI unit-test task therefore did run successfully for this SHA.
+
+
+## Session update — 2026-12-29 (real-device diagnostic triage)
+
+### User-provided diagnostic evidence
+- Reviewed the user's exported JSONL report. It shows CaptureService startup, validated Android network availability transitions, recognition enable/pause/resume, and repeated observation rejections.
+- The report contains both `target_not_foreground` and `frame_encoding_failed`. These are independent gates; the old telemetry did not reveal the exact underlying rejection.
+- Source audit found that `AgentFrameEncoder.encode` returns null not only for JPEG/size/timestamp failures, but also whenever `HudObservation.isLikelyGameScreen` is false. The previous single `frame_encoding_failed` reason therefore conflated HUD screen classification with actual frame encoding rejection.
+- Foreground gating depends on the AccessibilityService active-window package. A disconnected service or unavailable active window previously collapsed into the same `target_not_foreground` reason as a confirmed other foreground app.
+
+### Implemented diagnostic improvement
+- Commit `b514bcd91e08f079f00e2c545c753a39009a74d4`: added privacy-safe `foregroundStatusCode()` to `ChessCoachAccessibilityService`. It returns only allowlisted status codes and never exposes/logs the actual package name.
+- Commit `b4c252560f2dc125b1678d59645dcaba9c18dde4`: updated `CaptureService` to distinguish:
+  - `hud_not_likely_game_screen`
+  - `agent_frame_encoder_rejected`
+  - `accessibility_service_disconnected`
+  - `foreground_window_unavailable`
+  - `other_app_foreground`
+  - successful `frame_published`
+- This is diagnostic refinement, not a claim that capture or foreground detection is now fixed. The new reason codes must be observed on-device to identify the dominant failure.
+- No screenshots, OCR text, app package names, account identifiers, or raw frame IDs are added to the exported diagnostic report.
+
+### CI and next steps
+- Starting code HEAD: `40562413ba2daa1ef4f29e9fd53d6ecc024db7a9`.
+- Baseline workflow run `52458162131` completed successfully for that exact SHA; artifact `ChessCoach-debug`, ID `18119091138`, SHA-256 `f3cd8459f6f53be61062e6fbe64a071c3b5e05d6b8adcdf4ab1ec6ff27380961`. This artifact predates the diagnostic refinement commits and must not be described as containing them.
+- The current WORKLOG checkpoint will trigger the authoritative workflow for the new source changes. Inspect the final run, Gradle test/build results, and artifact before distributing a new APK.
+- If the new log reports `hud_not_likely_game_screen`, inspect HUD parser stage/screen heuristics and OCR evidence next. If it reports `accessibility_service_disconnected` or `foreground_window_unavailable`, fix accessibility service enablement/window detection. If it reports `other_app_foreground`, verify the user was actually in the game at that moment.
+- Do not weaken the foreground safety gate or enable gestures based solely on MediaProjection frames. No automatic action is enabled by this change.
