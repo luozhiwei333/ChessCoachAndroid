@@ -25,7 +25,7 @@ object BoardLayoutCalibrationCodec {
             val requestedVerified = root.getBoolean("verifiedOnDevice")
             val boardJson = root.getJSONArray("boardAnchors")
             val benchJson = root.getJSONArray("benchAnchors")
-            if (boardJson.length() !in 1..28 || benchJson.length() > 9) return null
+            if (boardJson.length() != 28 || benchJson.length() != 9) return null
 
             val board = (0 until boardJson.length()).map { index ->
                 val item = boardJson.getJSONObject(index)
@@ -97,7 +97,7 @@ object BoardLayoutCalibrationCodec {
             !frameAspectRatio.isFinite() || frameAspectRatio <= 1f ||
             !detectionToleranceX.isFinite() || detectionToleranceX !in 0.001f..0.12f ||
             !detectionToleranceY.isFinite() || detectionToleranceY !in 0.001f..0.12f ||
-            boardAnchors.isEmpty() || boardAnchors.size > 28 || benchAnchors.size > 9
+            boardAnchors.size != 28 || benchAnchors.size != 9
         ) return false
         val detection = boardAnchors.map { it.detectionCenter } + benchAnchors.map { it.detectionCenter }
         val targets = boardAnchors.map { it.boardPosition }
@@ -106,6 +106,6 @@ object BoardLayoutCalibrationCodec {
             detection.distinct().size == detection.size &&
             targets.distinct().size == targets.size &&
             benchAnchors.map { it.benchIndex }.distinct().size == benchAnchors.size &&
-            benchAnchors.all { it.benchIndex in 0..8 }
+            benchAnchors.map { it.benchIndex }.toSet() == (0..8).toSet()
     }
 }
