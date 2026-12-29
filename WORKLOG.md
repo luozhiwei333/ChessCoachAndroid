@@ -909,3 +909,20 @@ For each future work session, append:
   - Current `AgentFrameEncoder` publishes image + conservative HUD only; shop and board arrays are empty because calibrated shop/board evidence is not passed from capture.
   - `server/app.py` is a prototype only; docs explicitly state no production HTTPS endpoint or credentials are configured. The Android HTTPS provider has no runtime base URL/token wiring.
 - Next engineering milestone: integrate real shop-region calibration and frame-bound shop OCR from captured frames, then connect a configured cloud gateway and one-step coordinator behind an explicit user automation-consent control. Do not enable game gestures merely because OCR/recognition is on.
+
+
+## 0.4.8 device-measured shop calibration and observation wiring — 2026-12-29
+
+- Reused the existing uploaded match recording/contact sheets; the user does not need to upload the 1.95GB recording again.
+- Visual review found a shop-open frame with five shop cards displayed across the upper screen. The prior diagnostic candidate band stopped at normalized y=0.32, while the visible shop-name row was approximately y=0.38. 0.4.7 widened only the diagnostic band to 0.50 and added a regression test; that intermediate commit was superseded before an exact-head build.
+- 0.4.8 adds a real on-device calibration workflow:
+  - While recognition is enabled and the official game is positively confirmed in the foreground, the service keeps a throttled, small in-memory screenshot preview. It does not update this preview from other apps.
+  - Main screen adds a shop calibration entry. The user marks the five shop champion-name centers on the latest captured game frame, left to right.
+  - A pure factory validates five points, spacing regularity, horizontal alignment, screen orientation, and game version. The profile is persisted locally with a strict JSON codec.
+  - On subsequent OCR frames, the service finds S19 CN champion-name candidates, tracks a five-card row across frames, validates it against the user's device/game-build calibration, and passes frame-bound five-slot evidence into `AgentFrameEncoder`.
+  - Calibration is invalidated by a game version or aspect-ratio mismatch. No coordinates are guessed from a generic device layout.
+  - Tests cover profile round-trip/trust, invalid geometry, and mapping five marked centers back to exactly five slots.
+- Version is 0.4.8 / versionCode 12; CI APK identity assertion is updated accordingly.
+- Important limits: the shop evidence remains contingent on OCR correctly recognizing all five champion names and the row remaining stable. This change does not yet identify board/bench units, does not provide a cloud endpoint, does not instantiate `SingleStepAgentCoordinator`, and does not enable Accessibility gestures. No purchase or other game action is authorized by this milestone.
+- Build status: pending final exact-HEAD CI. Do not distribute or install until all JVM tests, Android build, persistent signing verification, package identity check, and artifact upload pass.
+- Next: verify the 0.4.8 exact-head build; then, on device, calibrate the open shop from a fresh screenshot and inspect logs for `SHOP_CALIBRATION_RESULT accepted=true` and `AGENT_FRAME_READY ... shop=5`. Only after this is confirmed should the cloud coordinator integration be enabled.
