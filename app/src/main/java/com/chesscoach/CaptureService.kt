@@ -67,6 +67,7 @@ class CaptureService : Service() {
     private var shopCalibrationOverlay: ShopCalibrationOverlay? = null
     @Volatile private var shopCalibrationActive = false
     @Volatile private var lastShopQualityDiagnosticReason: String? = null
+    @Volatile private var lastShopAnalysisDiagnosticReason: String? = null
     @Volatile private var overlayCollapsed = false
     @Volatile private var lastOverlayMessage = "教练已启动，等待游戏画面"
     private var overlayParams: WindowManager.LayoutParams? = null
@@ -981,6 +982,24 @@ class CaptureService : Service() {
             validation == null -> "shop_validation_not_run"
             else -> validation.reason
         }
+        val analysisCode = when {
+            calibration == null -> "shop_analysis_calibration_missing"
+            visualQuality?.allSlotsRendered == false -> "shop_analysis_slot_frame_unrendered"
+            stable == null -> "shop_analysis_five_card_row_missing"
+            gameBuild.isBlank() -> "shop_analysis_game_build_missing"
+            validation == null -> "shop_analysis_validation_missing"
+            validation.accepted -> "shop_analysis_accepted"
+            else -> "shop_analysis_validation_rejected"
+        }
+        if (lastShopAnalysisDiagnosticReason != analysisCode) {
+            lastShopAnalysisDiagnosticReason = analysisCode
+            recordAgentDiagnostic(
+                AgentDiagnosticEvent.Category.OBSERVATION,
+                if (analysisCode == "shop_analysis_accepted") AgentDiagnosticEvent.Outcome.SUCCEEDED
+                else AgentDiagnosticEvent.Outcome.REJECTED,
+                analysisCode
+            )
+        }
         return ShopFrameAnalysis(candidates, allRows, candidateRows, stable, calibration, reason, evidence)
     }
 
@@ -1448,6 +1467,7 @@ class CaptureService : Service() {
                     },
                     onCalibrationSaved = {
                         lastShopQualityDiagnosticReason = null
+                        lastShopAnalysisDiagnosticReason = null
                         recordAgentDiagnostic(
                             AgentDiagnosticEvent.Category.CAPTURE,
                             AgentDiagnosticEvent.Outcome.SUCCEEDED,
