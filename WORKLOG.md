@@ -960,3 +960,18 @@ For each future work session, append:
 - Updated the CI APK identity assertion to require package `com.chesscoach`, versionName `0.4.10`, and versionCode `14`. Persistent test signing remains unchanged.
 - Source/config commits: Gradle `ce4bd0f9bfd5c94611b1d0b226befc0643e8d79d`; workflow `0f24749c48d98b344df92d9f2ac2f568b64e1a57`.
 - Do not ask the user to uninstall 0.4.5. Do not distribute the new APK until exact-HEAD CI, unit tests, signing fingerprint, package identity, and artifact upload all pass.
+
+
+## 0.4.11 — in-game shop calibration overlay and tolerant name-row alignment (2026-12-29)
+
+- User's 0.4.10 device test confirmed the calibration Activity opened, but the five selected champion-name centers were rejected repeatedly as not being on one horizontal line. The user also requested that calibration be accessible from the in-game floating assistant without switching away from the game.
+- Geometry correction in `ShopRegionCalibrationFactory`:
+  - Replaced the strict 0.035 normalized-Y spread gate with a conservative 0.09 maximum spread.
+  - Uses the median of five Y coordinates as the row baseline so one imprecise tap cannot pull the center.
+  - Computes the vertical slot tolerance from the measured spread plus a small margin, capped at 0.09; horizontal spacing/order validation remains in place.
+  - Added regression tests for natural champion-name baseline variation and rejection of marks spanning different rows.
+- Added `ShopCalibrationOverlay`, a full-screen `TYPE_APPLICATION_OVERLAY` surface showing the latest fresh game frame. It accepts five left-to-right name-center taps, reset/save/cancel controls, and persists the same device/build-bound calibration profile.
+- Added a `商店校准` button to the in-game floating assistant. It requires recognition to be enabled and a fresh retained game frame. The calibration surface is an application overlay over the game rather than an Activity launch; the game Activity remains underneath. The main-screen launch button was removed and replaced with guidance to use the floating control.
+- The overlay must be validated on the actual vivo device: confirm it opens above the game without switching foreground apps, that touch coordinates align with the displayed frozen frame, that save persists, and that dismiss/hide/service teardown remove the overlay cleanly. This is not yet device-verified.
+- Version bumped to 0.4.11 / versionCode 15; CI APK identity assertion updated. Build, JVM tests, signing, package identity and artifact upload are pending exact-head CI. Do not ask the user to install until the exact-head workflow succeeds.
+- No cloud decision loop or automatic game actions are claimed by this change.
