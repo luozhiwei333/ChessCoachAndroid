@@ -4,7 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Bitmap
-import android.hardware.display.DisplayManager
+import android.view.Display
 import android.os.Build
 import java.util.concurrent.Executor
 import android.os.Handler
@@ -189,19 +189,22 @@ class ChessCoachAccessibilityService : AccessibilityService() {
         }
 
         try {
-            if (Build.VERSION.SDK_INT >= 34) {
-                val targetWindow = windows.firstOrNull { window ->
+            val targetWindow = if (Build.VERSION.SDK_INT >= 34) {
+                windows.firstOrNull { window ->
                     window.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
                         try { window.root?.packageName?.toString() == TARGET_GAME_PACKAGE }
                         catch (_: Exception) { false }
                 }
-                if (targetWindow != null) {
-                    takeScreenshotOfWindow(targetWindow.id, executor, screenshotCallback)
-                } else {
-                    takeScreenshot(DisplayManager.DEFAULT_DISPLAY, executor, screenshotCallback)
+            } else null
+            when (AccessibilityScreenshotStrategy.choose(Build.VERSION.SDK_INT, targetWindow != null)) {
+                AccessibilityScreenshotPath.UNSUPPORTED -> {
+                    screenshotInFlight.set(false)
+                    callback(Result.failure(UnsupportedOperationException("accessibility_screenshot_requires_api_30")))
                 }
-            } else {
-                takeScreenshot(DisplayManager.DEFAULT_DISPLAY, executor, screenshotCallback)
+                AccessibilityScreenshotPath.TARGET_WINDOW ->
+                    takeScreenshotOfWindow(targetWindow!!.id, executor, screenshotCallback)
+                AccessibilityScreenshotPath.DISPLAY ->
+                    takeScreenshot(Display.DEFAULT_DISPLAY, executor, screenshotCallback)
             }
         } catch (error: Throwable) {
             screenshotInFlight.set(false)
