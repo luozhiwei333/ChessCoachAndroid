@@ -34,7 +34,7 @@ object HudAgentObservationAdapter {
         )
         return GameObservation(
             frame = frame,
-            screenState = if (hud.isLikelyGameScreen) GameScreenState.IN_GAME else GameScreenState.UNKNOWN,
+            screenState = if (hud.isLikelyGameScreen || shopEvidence != null) GameScreenState.IN_GAME else GameScreenState.UNKNOWN,
             stage = value(hud.stage),
             gold = value(hud.gold),
             health = value(hud.health),
@@ -231,7 +231,7 @@ object AgentFrameEncoder {
         expectedBoardCalibrationId: String? = null
     ): CapturedAgentFrame? {
         if (frameId.isBlank()) return null
-        if (!hud.isLikelyGameScreen) return null
+        if (!hud.isLikelyGameScreen && shopEvidence == null) return null
         val output = ByteArrayOutputStream()
         if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)) return null
         val bytes = output.toByteArray()
