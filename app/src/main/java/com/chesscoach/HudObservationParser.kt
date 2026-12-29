@@ -99,7 +99,7 @@ object HudObservationParser {
         for (line in lines) {
             val match = after.find(line.text) ?: before.find(line.text) ?: continue
             val value = match.groupValues[1].toIntOrNull() ?: continue
-            if (line.confidence < MIN_CONFIDENCE) continue
+            if (!line.confidence.isFinite() || line.confidence !in MIN_CONFIDENCE..1f) continue
             if (value in allowed) return observed(value, line.confidence, nowMs)
         }
         return unknown(nowMs)
