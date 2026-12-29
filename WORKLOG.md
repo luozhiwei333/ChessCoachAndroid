@@ -482,3 +482,51 @@ For each future work session, append:
 - Source commits: `b43b27a495a96fa7ead60ff5b8b4ecea346715d0`, `4691078ddf0f6b4c8e27bf10182cdd796dd21301`, `7a64ad6dba8669a1cfdb106e704b6191b6c56c3e`.
 - Run the full Gradle unit-test and debug APK CI against the final WORKLOG HEAD before distributing a new APK.
 - On-device follow-up should collect Android crash stacktrace/logcat if the process still exits. The app's event journal alone cannot capture fatal native crashes or LMK kills.
+
+## Project-cycle checkpoint — 2026-12-29 (HEAD / CI / user acceptance audit)
+
+### Repository state
+- Active branch verified from GitHub branch API: `ppocrv6-android-experiment`.
+- HEAD verified: `fbdd55481fc44726d4c26e269b6851c9d7cbefa4`.
+- HEAD commit message: `Document runtime crash investigation and memory guard`; its only changed file is `WORKLOG.md`.
+- The immediately preceding source commits are all represented above: foreground/frame rejection diagnostics (`b514bcd...`, `b4c2525...`), OCR memory guard (`b43b27a...`), OOM pause handling (`4691078...`), and nullable retry bitmap correction (`7a64ad6...`). No additional unlogged source commit was found in the branch history inspected.
+- No uncommitted local working tree can be inspected through the GitHub connector; this checkpoint verifies the remote branch only.
+
+### Latest CI and artifact
+- Workflow run `52459719728` (run #569) completed with conclusion **success** for the exact HEAD `fbdd55481fc44726d4c26e269b6851c9d7cbefa4`.
+- All workflow steps succeeded: work-log freshness, JDK/Gradle setup, Python visual-asset-fetcher unit tests, cloud-agent-gateway Python tests, PP-OCRv6 model download/integrity verification, and `gradle testDebugUnitTest assembleDebug`.
+- The Gradle command explicitly ran both `:app:testDebugUnitTest` and `:app:assembleDebug`; both passed as part of the successful step.
+- Confirmed artifact: `ChessCoach-debug`, artifact ID `18119136310`, size `52,564,292` bytes, SHA-256 `b2254928634c82de6b7cb47a514b861194711815be16c6fda5505da37d5ea4e9`, expires `2027-03-29T05:51:48Z`.
+- Artifact is attached to exact HEAD above. CI success proves tests/build/artifact creation only; it does **not** prove installability on the user's device, correct JCC CN screen recognition, cloud model connectivity, calibrated gestures, or any successful in-game action.
+- Workflow URL: https://github.com/luozhiwei333/ChessCoachAndroid/actions/runs/52459719728
+- Artifact URL: https://github.com/luozhiwei333/ChessCoachAndroid/actions/runs/52459719728/artifacts/18119136310
+
+### New user acceptance feedback and design decision
+- User explicitly reports that the current test build still cannot recognize the game reliably and cannot automate actions. This is now the primary product acceptance failure, ahead of cosmetic polish and additional diagnostic-only features.
+- User indicated the phone did not appear to be overheating before the crash. This lowers (but does not eliminate) thermal shutdown as a hypothesis; it does not establish the crash root cause.
+- Reclassify current product state as **engineering foundation / diagnostic build**, not a usable automation MVP.
+- Do not present APK build success as product progress or ask the user to repeatedly test builds that only add diagnostics. A new test APK should be requested only when it contains a meaningful end-to-end recognition or execution improvement, or a targeted crash-diagnostic instrument that is necessary to isolate a blocker.
+- Maintain fail-closed action safety. Do not loosen foreground, frame freshness, calibration, precondition, or post-action verification gates just to make gestures fire.
+
+### Product gaps confirmed at this checkpoint
+- Capture/foreground chain has produced real-device rejections: prior user JSONL included repeated `target_not_foreground` and `frame_encoding_failed`. The latest code splits these into more precise reason codes, but the new reason distribution has not yet been observed on the user's device; therefore capture reliability remains unverified.
+- OCR and local board/HUD analysis code exists, but trusted live board/shop observations are not yet demonstrated. S19 catalog metadata (94 champions / 49 traits) is not equivalent to recognizing live champion portraits, stars, items, board positions, shop slots, gold, level, or round.
+- Cloud decision transport is an abstraction; no production decision endpoint/session configuration is connected. Android's validated network state is not proof that a mainland-reachable model endpoint is available.
+- Single-step coordinator and action contracts exist, but the complete runtime owner/observation/cloud-provider/action-executor wiring remains incomplete.
+- Shop gesture adapter is gated by device calibration and active game build identity; no verified calibration for the user's device/game build is available. Gesture callback alone is not action success.
+- No real-device verified successful recognition, cloud decision, or game action is recorded. No full-match automation claim is supported.
+- Runtime crash root cause remains unconfirmed. Memory guard and OOM pause behavior are defensive mitigations only; native OCR/OpenCV aborts and Android process kills remain possible.
+
+### Revised next-work order (carry forward exactly)
+1. **P0 — Establish a reliable real-time game-frame/foreground path.** Inspect current CaptureService, AccessibilityService lifecycle and HUD screen classifier together. Add focused unit/instrumentation seams for each rejection reason. Ensure a fresh frame is actually published while the JCC CN client is foreground; do not weaken safety gates.
+2. **P0 — Prove recognition on real JCC CN frames.** Build a deterministic visual observation pipeline for a small, high-value set of fields first (round/stage, gold, level/XP, shop slot text/identity where confidence allows, own-board unit positions/identity). Separate raw OCR candidates from validated game-state facts; expose confidence and explicit unknowns. Do not let uncertain values enter action planning.
+3. **P1 — Connect one cloud decision path that can be reached from mainland China.** Add explicit endpoint health/latency and request/response schema validation; do not assume Android INTERNET+VALIDATED means provider reachable. No credentials in source/logs.
+4. **P1 — Wire exactly one end-to-end, reversible/low-risk single-step action only after live observation is trustworthy.** Require fresh-frame preconditions, verified device/game calibration, explicit allowlist, and fresh-frame post-action state confirmation. Keep purchase/drag actions disabled when calibration or evidence is absent.
+5. **P1 — Add crash forensics.** Persist a bounded privacy-safe uncaught-exception report and, on supported Android versions, inspect `ApplicationExitInfo` on next launch for native crash/LMK evidence. Do not claim this identifies every native failure.
+6. **P2 — Only after the above: expand board recognition, strategy depth, multi-action orchestration, UI polish, and full-game automation.**
+
+### Next session first action
+- Re-read this checkpoint and verify branch HEAD before editing.
+- Start with source-level audit of the exact foreground/frame publication path and the real-time observation data flow; map each stage to an existing test or add a narrow test before changing behavior.
+- Treat the user's latest acceptance feedback as the release gate: no claim of usable MVP until real JCC CN recognition is observed and at least one safe action is confirmed by a fresh post-action frame.
+
