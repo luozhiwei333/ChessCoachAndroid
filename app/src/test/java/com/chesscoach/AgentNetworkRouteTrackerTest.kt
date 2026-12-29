@@ -34,4 +34,13 @@ class AgentNetworkRouteTrackerTest {
         assertNull(tracker.onUnavailable())
         assertNull(tracker.onLost(network))
     }
+    @Test fun equalNetworkHandlesAreMatchedByValueNotObjectIdentity() {
+        data class Route(val id: Int)
+        val tracker = AgentNetworkRouteTracker()
+        val original = Route(7)
+        tracker.seed(original, true)
+        tracker.onAvailable(Route(7))
+        assertEquals(false, tracker.onLost(Route(7)))
+    }
+
 }
