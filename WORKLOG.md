@@ -1133,3 +1133,6 @@ For each future work session, append:
 - Missing, partial, low-confidence, stale, or mismatched owned-unit evidence returns `INCONCLUSIVE`; the coordinator must stop and resynchronize rather than retry an uncertain gesture.
 - Added regression tests for the positive two-signal case, gold-only inconclusive result, missing owned-unit evidence, low-confidence evidence, mismatched provenance, and unchanged-gold rejection.
 - Bumped app to 0.4.22 / versionCode 26 and updated CI package identity assertion. This is a safety/verification improvement; it does not claim board evidence is already live or enable automatic gameplay.
+
+
+- 0.4.22 CI follow-up: the first exact-head run compiled production code but exposed two coordinator tests whose synthetic frames still contained empty board observations. Updated those fixtures to model the newly required frame-bound owned-champion increase. The implementation rule is unchanged; rerun exact-head CI before considering the build distributable.

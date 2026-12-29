@@ -12,7 +12,14 @@ class SingleStepAgentCoordinatorTest {
             frame, GameScreenState.IN_GAME, null,
             RecognizedValue(gold, 0.99f, "test", frameId), null, null, null,
             listOf(ShopSlotObservation(0, RecognizedValue("champion_a", 0.99f, "test", frameId), RecognizedValue(1, 0.99f, "test", frameId))),
-            emptyList(), emptyList()
+            (if (frameId == "f2") listOf("owned", "champion_a") else listOf("owned")).map { id ->
+                BoardUnitObservation(
+                    championId = RecognizedValue(id, 0.99f, "test", frameId),
+                    starLevel = null,
+                    boardPosition = null
+                )
+            },
+            emptyList()
         )
         return CapturedAgentFrame(observation, CloudFramePayload(frameId, "image/jpeg", "AA==", 1280, 576))
     }
