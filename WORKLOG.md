@@ -612,3 +612,25 @@ For each future work session, append:
 - The source commit `bf7b0b4a95e0af8e49c97223852fa95f2dc35aa5` did start workflow run `52478990989` (#573), but that run was cancelled by the subsequent WORKLOG-only handoff commit because the workflow uses branch-level `cancel-in-progress: true`.
 - The earlier run #572 was for the prior documentation HEAD and its Gradle build step was also cancelled by the newer branch push. The latest HEAD therefore still requires a clean full CI run.
 - This WORKLOG-only follow-up is intended to trigger a fresh CI run against the current branch HEAD containing both the XML source change and its documentation. Verify that run to completion before distributing an APK.
+
+
+## Engineering acceleration — 2026-12-29 (foreground-first capture gating)
+
+### Change
+- Commit: `6339a9c1ad37b0f5bc6e61b512bb8a65b0b45d6a`.
+- Updated `app/src/main/java/com/chesscoach/CaptureService.kt` to check the privacy-safe foreground status immediately after the captured bitmap is created and before allocating BoardCV pixel buffers or invoking PP-OCRv6 / ML Kit.
+- If the official `com.tencent.jkchess` app is not confirmed foreground, the service clears the latest agent frame, records the existing allowlisted rejection code, emits a compact `OBSERVATION_SKIPPED` diagnostic, and exits the frame coroutine. The existing `finally` block still recycles bitmaps and clears `ocrBusy`.
+- The original foreground check immediately before agent-frame publication remains in place as a second gate. This protects against focus changing while OCR is running.
+- Expected benefit: avoid expensive OCR/CV work on launcher, lobby outside the target app, permission UI, and other foreground apps; reduce CPU/memory pressure while preserving fail-closed publication safety.
+- This is an efficiency and safety-boundary improvement, not a fix proven on the user's device. If the accessibility foreground resolver reports unavailable while the game is actually foreground, OCR will now be skipped earlier; the new `flagRetrieveInteractiveWindows` change must therefore be verified first on device.
+
+### CI / verification
+- Previous run #575 was for HEAD `4094e7dd8a9d29660b5969a680ff9273ba9891f5`; it must not be used to claim the new source change passed.
+- New source HEAD is `6339a9c1ad37b0f5bc6e61b512bb8a65b0b45d6a`. A clean CI run for this exact commit is required. No physical-device validation has been performed.
+- No gesture, shop purchase, drag, or cloud-decision path was enabled or changed.
+
+### Remaining blockers (unchanged)
+- Runtime state machine / single-step coordinator / capture observation source remain unconnected to the Android service lifecycle.
+- No production cloud endpoint/session configuration is present.
+- Live capture still emits image + conservative HUD only; shop/board evidence remains empty without verified device calibration and recognition.
+- No successful real-device JCC CN observation or post-action verification has been demonstrated.
