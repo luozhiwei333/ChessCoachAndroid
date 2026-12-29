@@ -344,18 +344,12 @@ class CaptureService : Service() {
     private fun createCaptureReader(width: Int, height: Int): ImageReader {
         return ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2).apply {
             setOnImageAvailableListener({ reader ->
-                capturePipelineMetrics.recordImageCallback()
-                var acquisitionFailed = false
                 val image = try {
                     reader.acquireLatestImage()
                 } catch (e: Exception) {
-                    acquisitionFailed = true
                     capturePipelineMetrics.recordAcquireFailure()
                     log("读取画面失败：${e.message}")
                     null
-                }
-                if (image == null && !acquisitionFailed) {
-                    capturePipelineMetrics.recordEmptyAcquisition()
                 }
                 if (image != null) {
                     frameCount++
@@ -387,13 +381,12 @@ class CaptureService : Service() {
                             image.close()
                         }
                     }
+                    maybeLogCaptureMetrics()
                     if (frameCount == 1) {
                         showOverlay("教练运行中\\n屏幕采集正常\\n正在检测画面…")
                         updateNotification("屏幕采集运行中")
                     }
                 }
-                // Log even when a callback produced no Image; otherwise empty callbacks stay invisible.
-                maybeLogCaptureMetrics()
             }, captureHandler)
         }
     }

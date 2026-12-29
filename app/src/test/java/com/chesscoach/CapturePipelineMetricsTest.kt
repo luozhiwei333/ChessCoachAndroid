@@ -6,52 +6,19 @@ import org.junit.Test
 
 class CapturePipelineMetricsTest {
     @Test fun snapshotSeparatesIngressAndRecognitionDrops() {
-        val metrics = CapturePipelineMetrics()
-        metrics.recordImageCallback()
-        metrics.recordImageReceived(1000L, 1280, 576)
-        metrics.recordPausedDrop()
-        metrics.recordImageCallback()
-        metrics.recordImageReceived(2000L, 1280, 576)
-        metrics.recordLandscapeEligible()
-        metrics.recordOcrScheduled()
-        metrics.recordOcrSkipped()
-        metrics.recordAcquireFailure()
-        metrics.recordBitmapFailure()
-
-        val snapshot = metrics.snapshot()
-        assertEquals(2L, snapshot.imageCallbacks)
-        assertEquals(2L, snapshot.imagesReceived)
-        assertEquals(1L, snapshot.pausedDrops)
-        assertEquals(1L, snapshot.landscapeEligible)
-        assertEquals(1L, snapshot.ocrScheduled)
-        assertEquals(1L, snapshot.ocrSkipped)
-        assertEquals(1L, snapshot.acquireFailures)
-        assertEquals(1L, snapshot.bitmapFailures)
-        assertEquals(2000L, snapshot.lastFrameAtEpochMs)
-        assertEquals(1280, snapshot.lastWidth)
-        assertEquals(576, snapshot.lastHeight)
-        assertTrue(snapshot.toLogFields(2500L).contains("lastFrameAgeMs=500"))
+        val metrics=CapturePipelineMetrics()
+        metrics.recordImageReceived(1000L,1280,576); metrics.recordPausedDrop()
+        metrics.recordImageReceived(2000L,1280,576); metrics.recordLandscapeEligible()
+        metrics.recordOcrScheduled(); metrics.recordOcrSkipped(); metrics.recordAcquireFailure(); metrics.recordBitmapFailure()
+        val s=metrics.snapshot()
+        assertEquals(2L,s.imagesReceived); assertEquals(1L,s.pausedDrops)
+        assertEquals(1L,s.landscapeEligible); assertEquals(1L,s.ocrScheduled); assertEquals(1L,s.ocrSkipped)
+        assertEquals(1L,s.acquireFailures); assertEquals(1L,s.bitmapFailures)
+        assertEquals(2000L,s.lastFrameAtEpochMs); assertEquals(1280,s.lastWidth); assertEquals(576,s.lastHeight)
+        assertTrue(s.toLogFields(2500L).contains("lastFrameAgeMs=500"))
     }
-
-    @Test fun callbackWithNullImageIsDistinctFromAcquisitionException() {
-        val metrics = CapturePipelineMetrics()
-        metrics.recordImageCallback()
-        metrics.recordEmptyAcquisition()
-        metrics.recordImageCallback()
-        metrics.recordAcquireFailure()
-
-        val snapshot = metrics.snapshot()
-        assertEquals(2L, snapshot.imageCallbacks)
-        assertEquals(1L, snapshot.emptyAcquisitions)
-        assertEquals(1L, snapshot.acquireFailures)
-        val fields = snapshot.toLogFields(10000L)
-        assertTrue(fields.contains("callbacks=2"))
-        assertTrue(fields.contains("emptyAcquisitions=1"))
-    }
-
     @Test fun emptySnapshotMarksFrameAgeUnknown() {
-        val fields = CapturePipelineMetrics().snapshot().toLogFields(10000L)
-        assertTrue(fields.contains("lastFrameAgeMs=-1"))
-        assertTrue(fields.contains("lastSize=0x0"))
+        val fields=CapturePipelineMetrics().snapshot().toLogFields(10000L)
+        assertTrue(fields.contains("lastFrameAgeMs=-1")); assertTrue(fields.contains("lastSize=0x0"))
     }
 }

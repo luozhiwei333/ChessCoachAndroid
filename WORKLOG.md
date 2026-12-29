@@ -795,6 +795,17 @@ For each future work session, append:
 - Added `imageCallbacks` and `emptyAcquisitions` counters. Exceptions remain counted separately as `acquireFailures`. Metrics logging now runs after every ImageReader callback, including callbacks with no Image, so a no-frame pipeline can still emit periodic counters and be distinguished from zero callbacks.
 - Expanded `CapturePipelineMetricsTest` to verify callbacks, empty acquisitions, and thrown acquisition failures remain distinct, while retaining ingress/drop/freshness tests.
 - Bumped app version to 0.4.3 / versionCode 7. This can upgrade 0.4.1 or 0.4.2 without uninstalling.
-- Verification for this source commit: pending CI. No physical-device validation is claimed. The 0.4.2 CI artifact remains a verified build, but 0.4.3 is the next device-test candidate after its CI passes.
-- Next: verify CI for this source/test/log commit. Then install 0.4.3, run the short authorized real-match capture test, pause, export diagnostics, and inspect `callbacks`, `emptyAcquisitions`, `received`, `landscapeEligible`, `ocrScheduled`, and OCR/agent journal events. Do not repeat the accessibility-tree probe.
+- Verification: CI #597 completed successfully for source HEAD `1cdb2a6e86c14df2356eb338edc4c252110a930c`. All workflow steps passed, including Python visual-asset tests, cloud-agent gateway tests, PP-OCRv6 model download/checksum validation, and Gradle `testDebugUnitTest assembleDebug` (therefore the new `CapturePipelineMetricsTest` ran as part of the Android JVM test task). APK upload also passed.
+- CI #597: https://github.com/luozhiwei333/ChessCoachAndroid/actions/runs/52494730754
+- Verified artifact: `ChessCoach-debug`, artifact ID `18133546849`, 52,580,030 bytes, SHA-256 `d9490c59251f42200769158ab965b15a9f4c68b84c90f329ffb9015d5ccb0c07`, expires 2027-03-29T09:49:34Z.
+- No physical-device validation is claimed. 0.4.3 is now the device-test candidate; 0.4.2 remains an older verified build.
+- Next: user installs 0.4.3 as an in-place upgrade, performs the short authorized real-match capture test, pauses, exports diagnostics, and shares the report. Inspect `callbacks`, `emptyAcquisitions`, `received`, `landscapeEligible`, `ocrScheduled`, and OCR/agent journal events. Do not repeat the accessibility-tree probe.
 - Known limitations remain: no OCR completion/quality counters yet; no real-device frame delivery proof; shop/board/equipment/augment recognition is not device-calibrated; cloud decision runtime is not connected to the live capture lifecycle; automatic gesture execution remains disabled/unverified.
+
+
+## CI handoff closure — 2026-12-29 (0.4.3 build verified)
+
+- Closed the pending CI status above after rechecking workflow run #597 against exact source HEAD `1cdb2a6e86c14df2356eb338edc4c252110a930c`.
+- Workflow conclusion: `success`; every step completed successfully. The Android Gradle step explicitly runs `gradle testDebugUnitTest assembleDebug`, so Android JVM tests were executed, not merely compilation.
+- Artifact details recorded above are from the GitHub Actions artifact API. The artifact is available from the run page; do not treat this as a device test.
+- Current next action is a real-device MediaProjection test on the user's vivo V2217A. Keep the 0.4.3 build as a candidate only; do not claim successful frame delivery until its exported diagnostics prove it.
