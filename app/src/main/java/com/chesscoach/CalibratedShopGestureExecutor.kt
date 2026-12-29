@@ -18,6 +18,26 @@ import kotlin.coroutines.resume
  * generic aspect ratio. The coordinator remains responsible for fresh-frame
  * observation and post-gesture game-state verification.
  */
+object ShopGestureCalibrationAdapter {
+    /** Converts a saved device calibration into the exact normalized purchase tap targets. */
+    fun fromProfile(profile: ShopRegionCalibration?): VerifiedShopGestureCalibration? {
+        if (profile == null || !profile.verifiedOnDevice || profile.slotCentersX.size != 5 ||
+            profile.gameBuild.isBlank() || profile.calibrationId.isBlank() ||
+            !profile.screenAspectRatio.isFinite() || profile.screenAspectRatio <= 1f ||
+            !profile.slotCenterY.isFinite() || profile.slotCentersX.any { !it.isFinite() || it !in 0f..1f }
+        ) return null
+        return VerifiedShopGestureCalibration(
+            calibrationId = profile.calibrationId,
+            gameBuild = profile.gameBuild,
+            frameAspectRatio = profile.screenAspectRatio,
+            slotCenters = profile.slotCentersX.map { x ->
+                com.chesscoach.automation.agent.NormalizedPoint(x, profile.slotCenterY)
+            },
+            verifiedOnDevice = true
+        )
+    }
+}
+
 data class VerifiedShopGestureCalibration(
     val calibrationId: String,
     val gameBuild: String,
