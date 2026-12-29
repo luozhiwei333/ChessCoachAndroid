@@ -319,8 +319,14 @@ class MainActivity : Activity() {
         refreshShopCalibrationStatus()
         recognitionEnabled = prefs.getBoolean("recognition_enabled", false)
         val overlayGranted = Settings.canDrawOverlays(this)
-        val accessibilityGranted = ChessCoachAccessibilityService.isConnected()
-        statusText.text = "悬浮窗：${if (overlayGranted) "已授权" else "待授权"} · 无障碍：${if (accessibilityGranted) "已连接" else "待启用"}\\n" + if (recognitionEnabled) "识别开关：已开启（可在游戏悬浮窗暂停）" else "识别开关：已暂停（进入游戏后在悬浮窗开启）"
+        val accessibilityConnected = ChessCoachAccessibilityService.isConnected()
+        val accessibilityEnabled = ChessCoachAccessibilityService.isEnabledInSystem(this)
+        val accessibilityStatus = when (accessibilityConnectionStatus(accessibilityEnabled, accessibilityConnected)) {
+            "connected" -> "已连接"
+            "enabled_but_disconnected" -> "系统授权已开启 · 服务暂未连接"
+            else -> "系统开关未开启"
+        }
+        statusText.text = "悬浮窗：${if (overlayGranted) "已授权" else "待授权"} · 无障碍：${accessibilityStatus}\\n" + if (recognitionEnabled) "识别开关：已开启（可在游戏悬浮窗暂停）" else "识别开关：已暂停（进入游戏后在悬浮窗开启）"
         statusText.setTextColor(if (recognitionEnabled) Color.rgb(116, 215, 166) else muted)
     }
 
