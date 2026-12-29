@@ -894,3 +894,18 @@ For each future work session, append:
 - Commit: `d146ca7d7d1a8ea2695baf817a6e9c42b122419c`.
 - This is a defensive lifecycle correction based on source-level race analysis; it is not proof of the user's reported crash root cause. Device verification remains required.
 - The earlier 0.4.6 CI run for the pre-race-guard checkpoint was still running when this correction was pushed and may be cancelled by workflow concurrency. The final checkpoint build must be checked independently.
+
+
+## 0.4.6 build verified and 0.4.7 shop-observation refinement — 2026-12-29
+
+- 0.4.6 exact-head CI run #616 / run ID `52504536274` completed successfully. Unit tests, cloud-gateway tests, PP-OCRv6 model verification, Android build, persistent signing-certificate check, package identity check, and artifact upload all passed.
+- 0.4.6 artifact: `ChessCoach-debug`, artifact ID `18137462035`, SHA-256 `c00b15534c8e827410c7cf1fbbf8e80d1a16c2a34fb79c6a329dc9642928d855`. This artifact is a lifecycle/overlay hardening build, not an auto-play build.
+- Reused the already-uploaded 1.95GB user match recording via its existing contact-sheet artifact; no re-upload from the user was needed. Visual review of the shop-open sample around 15:00 shows the five-card shop row in the upper screen, with champion-name labels approximately around normalized y=0.38. The previous shop diagnostic candidate band ended at y=0.32 and could exclude this elevated shop layout.
+- 0.4.7 change: widened only the **diagnostic candidate-search band** upper end from 0.32 to 0.50 and added a regression test for y=0.38 while continuing to reject a middle-screen row at y=0.52. This does not promote any row to verified shop evidence, does not authorize a purchase, and does not assume the old recording proves current device calibration.
+- Bumped app version to 0.4.7 / versionCode 11 and updated CI APK identity assertion. Source commits are followed by this WORKLOG checkpoint; final CI must run against the exact resulting HEAD.
+- Confirmed integration blockers from source audit:
+  - `SingleStepAgentCoordinator` is not instantiated or called by `CaptureService`.
+  - `ChessCoachAccessibilityService.setAutomationEnabled(true)` has no call site; gesture dispatch therefore remains closed.
+  - Current `AgentFrameEncoder` publishes image + conservative HUD only; shop and board arrays are empty because calibrated shop/board evidence is not passed from capture.
+  - `server/app.py` is a prototype only; docs explicitly state no production HTTPS endpoint or credentials are configured. The Android HTTPS provider has no runtime base URL/token wiring.
+- Next engineering milestone: integrate real shop-region calibration and frame-bound shop OCR from captured frames, then connect a configured cloud gateway and one-step coordinator behind an explicit user automation-consent control. Do not enable game gestures merely because OCR/recognition is on.
