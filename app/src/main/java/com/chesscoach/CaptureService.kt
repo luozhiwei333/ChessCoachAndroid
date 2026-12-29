@@ -274,6 +274,11 @@ class CaptureService : Service() {
             return START_NOT_STICKY
         }
 
+        if (projection != null && virtualDisplay != null) {
+            log("忽略重复的屏幕采集授权启动请求；现有采集会话仍有效")
+            return START_STICKY
+        }
+
         try {
             releaseCapture(true)
 
@@ -1064,6 +1069,13 @@ class CaptureService : Service() {
                 compactBadge?.let { if (it.isAttachedToWindow) windowManager?.removeView(it) }
             } catch (e: Exception) {
                 log("隐藏悬浮助手失败：${e.message}")
+            } finally {
+                if (overlay?.isAttachedToWindow != true) {
+                    overlay = null
+                    overlayText = null
+                    overlayParams = null
+                }
+                if (compactBadge?.isAttachedToWindow != true) compactBadge = null
             }
         }
         getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
@@ -1467,10 +1479,12 @@ class CaptureService : Service() {
             } catch (e: Exception) {
                 log("服务销毁时移除圆形悬浮球失败：\${e.message}")
             }
-            overlay = null
-            overlayText = null
-            compactBadge = null
-            overlayParams = null
+            if (overlay?.isAttachedToWindow != true) {
+                overlay = null
+                overlayText = null
+                overlayParams = null
+            }
+            if (compactBadge?.isAttachedToWindow != true) compactBadge = null
         }
 
         captureThread?.quitSafely()
