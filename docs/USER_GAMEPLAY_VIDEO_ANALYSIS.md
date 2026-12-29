@@ -36,3 +36,10 @@ Date: 2026-12-29
 - Label board cell centers and bench slot centers from native-resolution frames; retain normalized coordinates and frame provenance.
 - Add hard negatives: combat particle effects, player-list/trait panels, shop portraits, augment cards, opponent arenas, empty/occluded cells, and transitions.
 - Do not infer exact unit identities, costs, round economy or official S19 rules from visually ambiguous contact-sheet thumbnails.
+
+## Native-resolution ROI refinement
+
+- The 640×360 dense derivative contains a stable black letterbox from rows 288–359; the rendered game viewport occupies rows 0–287 (640×288, 20:9). This was measured on representative frames around 11:09, 18:26 and 29:40 by row luminance, not inferred from the device model.
+- For video-derived ROI work, crop the black letterbox first and normalize coordinates against the active 640×288 game viewport. Do not normalize shop/board/bench positions against the full 640×360 video canvas.
+- Added `.github/workflows/video-hires-windows.yml` on the video-analysis branch. It verifies the same Release asset, probes the source dimensions/frame rate/duration, and extracts native-resolution 2-fps windows around 11:07–11:13, 11:24–11:30, 18:23–18:30 and 29:38–29:44. Run `52558421012` was still in progress at this checkpoint; no native-resolution dimensions or crop results are claimed until its artifact is inspected.
+- These short windows are selected to capture the placement-grid overlay with surrounding before/after frames, the top shop, central board and bottom bench. They are intended for geometric cell-center and bench-anchor measurement, not action-label inference.
