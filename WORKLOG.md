@@ -681,3 +681,12 @@ For each future work session, append:
 - Runtime remains unconnected: `SingleStepAgentCoordinator`, `CaptureServiceAgentObservationSource`, and the Android capture/gesture adapters are not yet owned by a production service lifecycle. No production cloud endpoint/session configuration or device-verified shop/board calibration is present. Current capture output remains image + conservative HUD, with shop=0 and board=0.
 - No automatic action was enabled by this audit. The APK is a CI-verified debug build only; no real-device test is claimed.
 - Next engineering priorities: (1) add a deterministic, concurrency-safe publication-gate test covering pause vs late OCR completion; (2) define an explicit cancellation/unknown-outcome contract for in-flight gestures; (3) build a dry-run runtime owner that consumes fresh observations and cloud decisions without dispatching gestures; (4) complete endpoint deployment and device calibration before any live action.
+
+
+## Engineering checkpoint — 2026-12-29 (frame publication gate)
+
+- CI #586 completed successfully for parent HEAD `2f09b7f3cb6c1a806b9df73501465091042ee174`; uploaded `ChessCoach-debug` artifact ID `18128177913`, 52,564,426 bytes, artifact digest `sha256:5b1d6ef15565ed45493725df0b860e689c8ad452ce05c4a6be1a3e360f7225f5`.
+- Extracted the pause/publication monitor into Android-independent `AgentFramePublicationGate<T>`. The gate serializes enable/disable state, foreground validation, publication, automation revocation, and frame clearing under one monitor. `CaptureService` now delegates those transitions to this component.
+- Added JVM tests for late OCR completion after pause, foreground loss, and a latch-controlled concurrent publication-vs-pause ordering. The concurrency test uses latches rather than sleeps and verifies pause returns only after the in-flight publication has been cleared.
+- These tests are authored but await CI execution; no passing result is claimed yet. The Android runtime remains dry-run/unwired for cloud decisions, and no gesture automation is enabled.
+- Next: verify CI for this atomic source/test/worklog commit; then specify the in-flight gesture unknown-outcome contract and wire a decision-only runtime owner without gesture dispatch.

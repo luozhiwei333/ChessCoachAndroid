@@ -36,6 +36,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import com.chesscoach.automation.agent.AgentDiagnosticEvent
 import com.chesscoach.automation.agent.AgentDiagnosticJournal
+import com.chesscoach.automation.agent.CapturedAgentFrame
 import java.io.File
 import java.io.FileWriter
 import java.text.SimpleDateFormat
@@ -81,8 +82,13 @@ class CaptureService : Service() {
     }
 
     private val ocrBusy = AtomicBoolean(false)
-    // Serializes frame publication with user pause, projection revocation, and service teardown.
-    private val agentFramePublicationLock = Any()
+    // One gate serializes late OCR publication with user pause and capture teardown.
+    private val agentFramePublicationGate = AgentFramePublicationGate<CapturedAgentFrame>(
+        onStateChanged = { enabled -> recognitionEnabled = enabled },
+        onDisableAutomation = { ChessCoachAccessibilityService.setAutomationEnabled(false) },
+        onClear = { LatestAgentFrameStore.clear() },
+        onPublish = { frame -> LatestAgentFrameStore.publish(frame) }
+    )
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val agentDiagnosticJournal by lazy { AgentDiagnosticJournal(filesDir) }
     @Volatile private var agentNetworkMonitor: AgentNetworkMonitor? = null
@@ -613,28 +619,15 @@ class CaptureService : Service() {
                 val agentFrame = AgentFrameEncoder.encode(
                     sourceBitmap, agentHud, captureFrameId, capturedAtEpochMs = capturedAtEpochMs
                 )
-                val publicationResult = synchronized(agentFramePublicationLock) {
-                    // Recheck both user intent and foreground state inside the same lock
-                    // used by pause/revocation. An OCR job started before pause must not
-                    // republish a frame after LatestAgentFrameStore has been cleared.
-                    val foregroundStatus = ChessCoachAccessibilityService.foregroundStatusCode()
-                    val rejectionReason = when {
-                        !recognitionEnabled -> "recognition_paused"
-                        foregroundStatus != "target_game_foreground" -> foregroundStatus
-                        agentFrame == null -> if (agentHud.isLikelyGameScreen) {
-                            "agent_frame_encoder_rejected"
-                        } else {
-                            "hud_not_likely_game_screen"
-                        }
-                        else -> null
-                    }
-                    if (rejectionReason == null && agentFrame != null) {
-                        LatestAgentFrameStore.publish(agentFrame)
-                    } else {
-                        LatestAgentFrameStore.clear()
-                    }
-                    rejectionReason
+                // The gate reads foreground state while holding the same monitor used by pause.
+                // A late OCR result therefore cannot republish after pause has completed.
+                val gateRejection = agentFramePublicationGate.publish(agentFrame) {
+                    ChessCoachAccessibilityService.foregroundStatusCode()
                 }
+                val publicationResult = gateRejection ?: if (agentFrame == null) {
+                    if (agentHud.isLikelyGameScreen) "agent_frame_encoder_rejected"
+                    else "hud_not_likely_game_screen"
+                } else null
                 if (publicationResult == null && agentFrame != null) {
                     recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.SUCCEEDED, "frame_published")
                     log("AGENT_FRAME_READY frame=${agentFrame.observation.frame.frameId} size=${sourceBitmap.width}x${sourceBitmap.height} shop=0 board=0; image+HUD only")
@@ -1295,15 +1288,7 @@ class CaptureService : Service() {
     }
 
     private fun setRecognitionEnabled(enabled: Boolean, source: String) {
-        synchronized(agentFramePublicationLock) {
-            recognitionEnabled = enabled
-            if (!enabled) {
-                // Atomically close the gesture gate and clear the frame store. A frame
-                // finishing OCR concurrently cannot publish after this pause completes.
-                ChessCoachAccessibilityService.setAutomationEnabled(false)
-                LatestAgentFrameStore.clear()
-            }
-        }
+        agentFramePublicationGate.setEnabled(enabled)
         if (!enabled) {
             shopRowStabilityTracker.reset()
             boardUnitTemporalTracker.reset()
@@ -1320,11 +1305,7 @@ class CaptureService : Service() {
     }
 
     private fun releaseCapture(stopProjection: Boolean) {
-        synchronized(agentFramePublicationLock) {
-            recognitionEnabled = false
-            ChessCoachAccessibilityService.setAutomationEnabled(false)
-            LatestAgentFrameStore.clear()
-        }
+        agentFramePublicationGate.setEnabled(false)
         getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
             .putBoolean("recognition_enabled", false).apply()
         shopRowStabilityTracker.reset()
