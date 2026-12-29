@@ -634,3 +634,18 @@ For each future work session, append:
 - No production cloud endpoint/session configuration is present.
 - Live capture still emits image + conservative HUD only; shop/board evidence remains empty without verified device calibration and recognition.
 - No successful real-device JCC CN observation or post-action verification has been demonstrated.
+
+
+## Engineering acceleration — 2026-12-29 (OCR confidence provenance)
+
+### Change
+- Parser commit: `dbb2151db504725d6a7ccec4d3e3a6225ccbe601`.
+- Test commit: `d63dffa3d298f7edc52593c17424db180b8b3a2f`.
+- Fixed `HudObservationParser.parseStage`: it previously accepted OCR lines above the 0.85 threshold but then assigned every accepted stage a hard-coded confidence of 0.92. This overstated weaker OCR results and broke confidence provenance.
+- Stage observations now preserve the exact OCR engine confidence. Non-finite confidence values are rejected, and values must remain in the valid 0.85..1.0 range.
+- Added unit tests for exact confidence preservation (0.87 remains 0.87) and NaN rejection.
+- This is a safety/decision-quality correction: downstream gates now receive the actual OCR confidence rather than an inflated value.
+
+### Verification
+- Source and tests are committed. Await CI on the latest branch HEAD; no local Android build or device validation is claimed.
+- This change does not enable automated gestures or establish that the cloud runtime is connected.
