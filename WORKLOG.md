@@ -1077,3 +1077,10 @@ For each future work session, append:
 
 - Added a user-triggered one-shot screenshot test button that arms a flag in app settings; the accessibility service takes exactly one target-game screenshot on the next game accessibility event, without MediaProjection. It stores only dimensions and coarse dark-pixel metrics (not the screenshot or OCR text), then clears the armed flag. This provides a practical phone-side validation path without altering the active capture pipeline.
 - Re-arm refinement: the one-shot guard is released after each callback, so the user can run another manual sample later in the same accessibility-service session; it still cannot take repeated frames from a single arm operation.
+
+
+## 0.4.18 — fix AccessibilityService screenshot callback interface implementation (2026-12-29)
+
+- The 0.4.17 exact-head CI run exposed a Kotlin compile error at the screenshot callback declaration: Android defines `AccessibilityService.TakeScreenshotCallback` as an interface, not a constructible class.
+- Corrected the implementation to use the fully-qualified interface in the object expression (without constructor parentheses). The screenshot strategy, permission model, one-shot test behavior, and production MediaProjection path are unchanged.
+- Bumped app to 0.4.18 / versionCode 22 and updated CI package identity verification. Do not distribute until the exact-head workflow passes unit tests, APK build, persistent signing verification, and artifact upload.

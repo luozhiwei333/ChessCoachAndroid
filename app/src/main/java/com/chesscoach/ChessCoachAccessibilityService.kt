@@ -163,7 +163,7 @@ class ChessCoachAccessibilityService : AccessibilityService() {
         }
 
         val executor = Executor { command -> mainHandler.post(command) }
-        val screenshotCallback = object : TakeScreenshotCallback() {
+        val screenshotCallback = object : AccessibilityService.TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
                 var output: Bitmap? = null
                 var failure: Throwable? = null
