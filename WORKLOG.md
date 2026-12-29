@@ -1164,3 +1164,54 @@ For each future work session, append:
 - Added `BoardScanCoverageVerifier` and regression tests for explicit per-frame classification of all 28 board cells and 9 bench slots.
 - Coverage accepts only exact frame/calibration/game-build provenance, all expected unique indices, and confidence at or above the configured threshold. OCCLUDED, UNKNOWN, missing, duplicate, stale-frame, partial, or low-confidence cells fail closed.
 - This is a validation contract only. It is not wired to CaptureService and does not fabricate scan results or enable purchases. A calibrated per-cell ROI scanner and real on-frame EMPTY/OCCUPIED classifier are still required.
+
+## Project-cycle checkpoint — 2026-12-29 (video corpus, board coverage, exact-HEAD verification)
+
+### Repository / branch state
+- Canonical active development branch: `ppocrv6-android-experiment`.
+- HEAD at audit start: `db5598de4c3fcc3e1e508fdfd18e18c0db860141` — `Document explicit board scan coverage contract and live integration gap`.
+- GitHub branch tree, commit history and exact-HEAD CI were checked. The CI WORKLOG freshness check passed. A local working-tree status is not available through the GitHub API session; no uncommitted changes are claimed.
+- Separate historical/experimental branch heads: `video-frame-extract-20261229` at `d6bfc7a76f9b9299d1485ab1e9d78f461efe3221`, `ai-engine-foundation` at `cd4d931acfe5b4738d213d4e7dd3a93c33b96300`, `v8-integrated-test` at `22865bd36ac5954f161e882323a8f0f2a0352bae`, and `main` at `bf4f32ea4ec723e0c500f7a14ca9077dd66b560d`. These are not the active development HEAD.
+- No later code commit was found on the active branch at audit time. The latest two active-branch commits add the fail-closed 37-cell coverage verifier (`cfb1f2a8...`) and document its live integration gap (`db5598de...`).
+
+### User-uploaded 1.95 GB gameplay video — recovered and processed
+- Stored as a GitHub Release asset, not a normal repository-tree file:
+  - Release tag: `video-test-2026-12-29`
+  - Asset: `Screenrecording_20261229_140022_com.tencent.jkchess.mp4`
+  - Exact size: 1,951,853,732 bytes
+  - URL: `https://github.com/luozhiwei333/ChessCoachAndroid/releases/download/video-test-2026-12-29/Screenrecording_20261229_140022_com.tencent.jkchess.mp4`
+  - SHA-256 check passed in extraction workflow: `a8b1bbccc009645feb87d8008ad8e34e2e36fd4c72cf3b48a28a71bb48b3479b`.
+- Separate experimental branch `video-frame-extract-20261229` contains `.github/workflows/video-frame-extract.yml` (commit `d6bfc7a76f9b9299d1485ab1e9d78f461efe3221`). Actions run `52476263830` completed successfully; download, hash verification, FFmpeg sampling, contact-sheet generation and upload all succeeded.
+- Sampling configuration: one frame every 6 seconds, scaled to 480 px wide. Produced 21 contact sheets: 20 full sheets × 16 frames plus 2 frames in the last sheet = 322 sampled frames. Timestamp labels span 00:00 through 32:06.
+- Artifact: `jcc-match-contact-sheets`, ID `18125962901`, GitHub-reported size 10,859,596 bytes, SHA-256 `aa27b44453eb6c3c454e5b232f1452143e7e139098499be13d82a71705cb02aa`. GitHub expiry recorded as 2027-01-05 07:54:41Z; preserve/download before expiry if needed.
+- Contact sheets 001, 010 and 021 were visually inspected. They show opening/selection screens, the mobile shop row at the top, central board, lower bench, multiple board/theme scenes, and a final victory screen near 32:06. The recording is useful for mobile layout/perception analysis. These samples do not establish exact S19 patch/build, authoritative game rules, creator-artwork reuse rights, or frame-accurate action timing.
+- Six-second sampling is coarse navigation only; it cannot label exact purchase taps, drags, refreshes, unit moves or cause/effect transitions. Next: select meaningful intervals and extract dense short windows around shop/board/bench changes, preserving source timestamps and frame provenance.
+- The extraction runner deletes the downloaded MP4 and intermediate frame directory before upload; only contact sheets remain in the Actions artifact. The Release asset remains the source of truth.
+- The public gameplay metadata catalog is a separate metadata-only discovery pipeline. Its restrictions on third-party creator videos remain unchanged; this user-uploaded recording is not one of those public candidate entries.
+
+### Exact-HEAD CI — active development branch
+- Run `52554455821` for exact HEAD `db5598de4c3fcc3e1e508fdfd18e18c0db860141` completed successfully; job `build` / ID `162605087515` succeeded.
+- Successful steps: WORKLOG freshness check; visual asset fetcher Python tests (32); cloud gateway tests (9); PP-OCRv6 model download/verification; Gradle `testDebugUnitTest assembleDebug`; signing-certificate fingerprint and package identity checks; artifact upload.
+- Artifact: `ChessCoach-debug`, ID `18158107558`, size 52,631,635 bytes, ZIP SHA-256 `872cf5dd497fc9978c54a1a8104c02d74eb27db81b945f10aaa6c3ca69a24864`.
+- Earlier runs for `cfb1f2a8...` (`52554382209`) and `f131f499...` (`52554081675`) were cancelled by newer pushes, not test failures. The final exact-HEAD run passed.
+- This is a debug build of the existing app version. The 37-cell change is only a pure validation contract; do not present this APK as a usable auto-play build or ask the user to install/test it.
+
+### Current engineering truth and decisions
+- The 37-cell contract requires explicit OCCUPIED/EMPTY classification for all 28 board cells (7×4) and 9 bench slots, exact common frame ID, matching calibration ID/game build, unique complete indices and confidence ≥0.90. OCCLUDED/UNKNOWN/missing/duplicate/mismatched/low-confidence results reject coverage.
+- This verifier is not a scanner. CaptureService still does not produce per-cell classifications or calibrated FrameBoardEvidence; board CV remains diagnostic-only. The live complete-board gate remains false, so purchase confirmation remains unavailable/INCONCLUSIVE.
+- Shop evidence remains conditional on verified five-slot calibration, matching game build/geometry, rendered slot pixels, stable row and identity/price validation. Device-specific calibration still needs the eventual consolidated real-device report.
+- Accessibility readiness, state machine, cloud coordinator/provider and gesture executor are not yet wired into one lifecycle-owned end-to-end runtime. No production gateway deployment, Android endpoint or session-token issuer is established.
+- S19 CN 19.2d remains the target. PC TFT economy/probability tables are not admitted as JCC CN production rules.
+
+### Open blockers / next work
+1. Implement real mobile calibration for all 37 cells, tied to game build, aspect ratio, device verification and calibration ID.
+2. Implement per-cell visual quality/classification distinguishing OCCUPIED, EMPTY, OCCLUDED and UNKNOWN; use multi-frame stability and never infer EMPTY from a missed detection.
+3. Wire verified board evidence through CaptureService → FrameBoardEvidence → AgentFrameEncoder → GameObservation; only then can strict purchase verification become conclusive.
+4. Build a lifecycle-owned runtime orchestrator connecting capture, fresh-frame store, network monitor, readiness state machine, cloud decision provider, action executor, post-action observation and fail-closed verification. Cancel pending work and clear stale frames when consent, foreground, projection, accessibility, network or freshness is lost.
+5. Analyze the uploaded video using dense timestamped crops around meaningful decisions; six-second samples are not action labels.
+6. Resolve secure cloud deployment/session tokens, Mainland China reachability, quotas, latency and cost before live cloud use. Never embed provider API keys in APK or invent an endpoint.
+7. Keep user device testing paused until perception/runtime integration, exact-HEAD CI, signing and a consolidated one-session test plan are ready.
+
+### Audit outcome
+- Checked active branch HEAD/tree/history, WORKLOG, exact-HEAD CI and artifact, all branch heads, uploaded video Release asset, extraction workflow and contact-sheet artifact.
+- Previously unrecorded outcome: the 1.95 GB user video was already in a GitHub Release and a separate successful workflow produced the 322-frame/21-contact-sheet artifact. This checkpoint records provenance, hashes, limitations and next steps so a new conversation can resume without asking for another upload.
