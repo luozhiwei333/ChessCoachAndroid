@@ -81,6 +81,8 @@ class CaptureService : Service() {
     }
 
     private val ocrBusy = AtomicBoolean(false)
+    // Serializes frame publication with user pause, projection revocation, and service teardown.
+    private val agentFramePublicationLock = Any()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val agentDiagnosticJournal by lazy { AgentDiagnosticJournal(filesDir) }
     @Volatile private var agentNetworkMonitor: AgentNetworkMonitor? = null
@@ -611,23 +613,36 @@ class CaptureService : Service() {
                 val agentFrame = AgentFrameEncoder.encode(
                     sourceBitmap, agentHud, captureFrameId, capturedAtEpochMs = capturedAtEpochMs
                 )
-                val foregroundStatus = ChessCoachAccessibilityService.foregroundStatusCode()
-                if (agentFrame != null && foregroundStatus == "target_game_foreground") {
-                    LatestAgentFrameStore.publish(agentFrame)
+                val publicationResult = synchronized(agentFramePublicationLock) {
+                    // Recheck both user intent and foreground state inside the same lock
+                    // used by pause/revocation. An OCR job started before pause must not
+                    // republish a frame after LatestAgentFrameStore has been cleared.
+                    val foregroundStatus = ChessCoachAccessibilityService.foregroundStatusCode()
+                    val rejectionReason = when {
+                        !recognitionEnabled -> "recognition_paused"
+                        foregroundStatus != "target_game_foreground" -> foregroundStatus
+                        agentFrame == null -> if (agentHud.isLikelyGameScreen) {
+                            "agent_frame_encoder_rejected"
+                        } else {
+                            "hud_not_likely_game_screen"
+                        }
+                        else -> null
+                    }
+                    if (rejectionReason == null && agentFrame != null) {
+                        LatestAgentFrameStore.publish(agentFrame)
+                    } else {
+                        LatestAgentFrameStore.clear()
+                    }
+                    rejectionReason
+                }
+                if (publicationResult == null && agentFrame != null) {
                     recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.SUCCEEDED, "frame_published")
                     log("AGENT_FRAME_READY frame=${agentFrame.observation.frame.frameId} size=${sourceBitmap.width}x${sourceBitmap.height} shop=0 board=0; image+HUD only")
                 } else {
-                    LatestAgentFrameStore.clear()
-                    val rejectionReason = if (agentFrame == null) {
-                        if (agentHud.isLikelyGameScreen) "agent_frame_encoder_rejected"
-                        else "hud_not_likely_game_screen"
-                    } else {
-                        foregroundStatus
-                    }
                     recordAgentDiagnostic(
                         AgentDiagnosticEvent.Category.OBSERVATION,
                         AgentDiagnosticEvent.Outcome.REJECTED,
-                        rejectionReason
+                        publicationResult ?: "agent_frame_encoder_rejected"
                     )
                 }
 
@@ -642,9 +657,7 @@ class CaptureService : Service() {
                 )
             } catch (oom: OutOfMemoryError) {
                 // Do not continue allocating frames after a memory-pressure failure.
-                recognitionEnabled = false
-                getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
-                    .putBoolean("recognition_enabled", false).apply()
+                setRecognitionEnabled(false, "memory_pressure_oom")
                 recordAgentDiagnostic(
                     AgentDiagnosticEvent.Category.CAPTURE,
                     AgentDiagnosticEvent.Outcome.STOPPED,
@@ -1282,11 +1295,16 @@ class CaptureService : Service() {
     }
 
     private fun setRecognitionEnabled(enabled: Boolean, source: String) {
-        recognitionEnabled = enabled
+        synchronized(agentFramePublicationLock) {
+            recognitionEnabled = enabled
+            if (!enabled) {
+                // Atomically close the gesture gate and clear the frame store. A frame
+                // finishing OCR concurrently cannot publish after this pause completes.
+                ChessCoachAccessibilityService.setAutomationEnabled(false)
+                LatestAgentFrameStore.clear()
+            }
+        }
         if (!enabled) {
-            // Never leave a previously published frame available after the user pauses
-            // recognition or Android revokes the MediaProjection session.
-            LatestAgentFrameStore.clear()
             shopRowStabilityTracker.reset()
             boardUnitTemporalTracker.reset()
             frameChangeMonitor.reset()
@@ -1302,7 +1320,13 @@ class CaptureService : Service() {
     }
 
     private fun releaseCapture(stopProjection: Boolean) {
-        LatestAgentFrameStore.clear()
+        synchronized(agentFramePublicationLock) {
+            recognitionEnabled = false
+            ChessCoachAccessibilityService.setAutomationEnabled(false)
+            LatestAgentFrameStore.clear()
+        }
+        getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
+            .putBoolean("recognition_enabled", false).apply()
         shopRowStabilityTracker.reset()
         boardUnitTemporalTracker.reset()
         frameChangeMonitor.reset()
