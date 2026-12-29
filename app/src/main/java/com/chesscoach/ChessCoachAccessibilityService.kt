@@ -3,6 +3,10 @@ package com.chesscoach
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
+import android.os.Build
+import java.util.concurrent.Executor
 import android.os.Handler
 import android.os.Looper
 import android.content.ComponentName
@@ -33,6 +37,16 @@ class ChessCoachAccessibilityService : AccessibilityService() {
         private var instance: ChessCoachAccessibilityService? = null
 
         private val automationEnabled = AtomicBoolean(false)
+
+        /** Experimental still-image path; caller owns and must recycle a successful bitmap. */
+        fun captureGameScreenshot(callback: (Result<Bitmap>) -> Unit) {
+            val service = instance
+            if (service == null) {
+                callback(Result.failure(IllegalStateException("accessibility_service_disconnected")))
+                return
+            }
+            service.captureTargetGameScreenshot(callback)
+        }
 
         fun isConnected(): Boolean = instance != null
 
@@ -118,11 +132,81 @@ class ChessCoachAccessibilityService : AccessibilityService() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val gestureInFlight = AtomicBoolean(false)
+    private val screenshotInFlight = AtomicBoolean(false)
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
         if (GameUiTreeDiagnostics.isEnabled()) beginProbePolling()
+    }
+
+
+    /**
+     * Experimental screenshot API. It is intentionally not wired into CaptureService's
+     * production frame pipeline yet; MediaProjection remains the active capture source.
+     */
+    private fun captureTargetGameScreenshot(callback: (Result<Bitmap>) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            callback(Result.failure(UnsupportedOperationException("accessibility_screenshot_requires_api_30")))
+            return
+        }
+        if (!screenshotInFlight.compareAndSet(false, true)) {
+            callback(Result.failure(IllegalStateException("accessibility_screenshot_busy")))
+            return
+        }
+        if (getForegroundPackage() != TARGET_GAME_PACKAGE) {
+            screenshotInFlight.set(false)
+            callback(Result.failure(IllegalStateException("target_game_not_foreground")))
+            return
+        }
+
+        val executor = Executor { command -> mainHandler.post(command) }
+        val screenshotCallback = object : TakeScreenshotCallback() {
+            override fun onSuccess(screenshot: ScreenshotResult) {
+                var output: Bitmap? = null
+                var failure: Throwable? = null
+                val buffer = screenshot.hardwareBuffer
+                try {
+                    val hardwareBitmap = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
+                        ?: throw IllegalStateException("accessibility_screenshot_bitmap_unavailable")
+                    output = hardwareBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                        ?: throw IllegalStateException("accessibility_screenshot_copy_failed")
+                    if (hardwareBitmap !== output) hardwareBitmap.recycle()
+                } catch (error: Throwable) {
+                    failure = error
+                } finally {
+                    try { buffer.close() } catch (_: Exception) { }
+                    screenshotInFlight.set(false)
+                }
+                if (failure != null) callback(Result.failure(failure!!))
+                else callback(Result.success(output!!))
+            }
+
+            override fun onFailure(errorCode: Int) {
+                screenshotInFlight.set(false)
+                callback(Result.failure(IllegalStateException("accessibility_screenshot_error_$errorCode")))
+            }
+        }
+
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                val targetWindow = windows.firstOrNull { window ->
+                    window.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+                        try { window.root?.packageName?.toString() == TARGET_GAME_PACKAGE }
+                        catch (_: Exception) { false }
+                }
+                if (targetWindow != null) {
+                    takeScreenshotOfWindow(targetWindow.id, executor, screenshotCallback)
+                } else {
+                    takeScreenshot(DisplayManager.DEFAULT_DISPLAY, executor, screenshotCallback)
+                }
+            } else {
+                takeScreenshot(DisplayManager.DEFAULT_DISPLAY, executor, screenshotCallback)
+            }
+        } catch (error: Throwable) {
+            screenshotInFlight.set(false)
+            callback(Result.failure(error))
+        }
     }
 
     private fun beginProbePolling() {
