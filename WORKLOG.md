@@ -606,3 +606,9 @@ For each future work session, append:
 3. Wire a single owner for the agent runtime and coordinator into the capture lifecycle, with explicit cancellation/reset on pause, projection loss, app backgrounding, network loss, and service destruction. Do not enable any gesture until all state, calibration, and post-action verification gates are connected.
 4. Build a small high-resolution labeled frame set from the hosted match recording and benchmark HUD/board/shop recognition separately; keep uncertain fields unknown.
 5. Update the stale MainActivity capability copy only when the corresponding behavior exists and is verified.
+
+
+### CI handoff after foreground-window change
+- The source commit `bf7b0b4a95e0af8e49c97223852fa95f2dc35aa5` did start workflow run `52478990989` (#573), but that run was cancelled by the subsequent WORKLOG-only handoff commit because the workflow uses branch-level `cancel-in-progress: true`.
+- The earlier run #572 was for the prior documentation HEAD and its Gradle build step was also cancelled by the newer branch push. The latest HEAD therefore still requires a clean full CI run.
+- This WORKLOG-only follow-up is intended to trigger a fresh CI run against the current branch HEAD containing both the XML source change and its documentation. Verify that run to completion before distributing an APK.
