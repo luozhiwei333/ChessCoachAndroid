@@ -624,6 +624,18 @@ class CaptureService : Service() {
                     frameChangedRegions = frameChangedRegions,
                     frameId = captureFrameId
                 )
+            } catch (oom: OutOfMemoryError) {
+                // Do not continue allocating frames after a memory-pressure failure.
+                recognitionEnabled = false
+                getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
+                    .putBoolean("recognition_enabled", false).apply()
+                recordAgentDiagnostic(
+                    AgentDiagnosticEvent.Category.CAPTURE,
+                    AgentDiagnosticEvent.Outcome.STOPPED,
+                    "memory_pressure_oom"
+                )
+                log("MEMORY_GUARD recognition_paused_after_oom")
+                showOverlay("设备内存不足\\n识别已暂停，请重新启动")
             } catch (e: Exception) {
                 log("识别启动/推理异常：${e.message}")
                 showOverlay("教练运行中\\n画面识别暂不可用")
