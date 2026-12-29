@@ -30,7 +30,7 @@ object ShopRegionCalibrationFactory {
         val halfWidth = (gaps.minOrNull()!! * 0.42f).coerceAtMost(0.12f)
         // Cover the full measured spread plus a small OCR/tap margin, with a
         // conservative cap so calibration cannot expand into unrelated UI.
-        val halfHeight = (verticalSpread / 2f + 0.025f).coerceIn(0.045f, 0.09f)
+        val halfHeight = (verticalSpread / 2f + 0.025f).coerceIn(0.10f, 0.14f)
         val roiTop = (centerY - halfHeight - 0.02f).coerceAtLeast(0f)
         val roiBottom = (centerY + halfHeight + 0.02f).coerceAtMost(1f)
         if (centerY - halfHeight < roiTop || centerY + halfHeight > roiBottom) return null
