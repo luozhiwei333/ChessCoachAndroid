@@ -853,3 +853,27 @@ For each future work session, append:
 - Corrected the parser to strip the full prefix and retain the digest. This is a CI verification-script correction; app source and signing secrets are unchanged.
 - Workflow correction commit: `f60b39ef2e8ae71593cbdc78f54b1bb2a0b5d782`.
 - Follow-up WORKLOG checkpoint and CI run are required. No artifact was uploaded by run #604 because the verification gate failed. Do not install or uninstall anything until the next run passes and the artifact is independently checked.
+
+
+## Engineering continuation — 2026-12-29 (0.4.6 overlay/lifecycle hardening)
+
+- Starting audited branch HEAD: `7e83e2c636427eb9b2f2594243d3bc97e18ba544`; prior exact-head CI #606 completed successfully and produced the fixed-signing 0.4.5 artifact. This is the installed device-test baseline.
+- User-reported 0.4.5 behavior: app exited after switching away from the game via a payment-app notification; reopening the assistant resulted in two floating windows, one stuck; legacy text prompts remained visible despite no useful action. No Android crash stack trace was supplied, so the crash root cause is **not established**.
+- Implemented 0.4.6 / versionCode 10 changes:
+  - `CaptureService` ignores a null-intent system service recreation when no valid MediaProjection authorization payload exists, stopping that unusable service instance rather than continuing with partial state.
+  - A duplicate capture-start request is ignored while an existing projection and virtual display are active.
+  - Overlay render requests are serialized through a main-thread pending guard to prevent overlapping view creation/update work.
+  - Overlay cleanup preserves references whenever a view remains attached after a failed removal; detached views have references cleared. This reduces the risk of orphaned windows becoming impossible to manage.
+  - Removed legacy in-game advice text and the in-overlay structure-probe control. The floating surface now presents only recognition running/paused state and the separate recognition/minimize controls.
+  - Main screen wording now reflects automation-first development and explicitly states that cloud decisions, execution, and post-action verification are still under development; no automatic action capability is claimed.
+  - Removed the obsolete overlay font-size setting from the visible settings screen; transparency remains.
+- Commits:
+  - `1d01d15f056c8b6d694ac73b4aa9e96657009a1b` — overlay render serialization, status-only overlay, legacy prompt/probe removal.
+  - `bac627527e47b00955aec58ae30d15bfc77ba175` — automation-first main screen copy and obsolete text-size control removal.
+  - `2a46f08ecfc6daa88999a2a2e76d625543f78dec` — version 0.4.6 / versionCode 10.
+  - `42f4fafb2bda936b5ce4c0675bcf2d16ded1c56a` — duplicate projection-start guard and safer overlay reference cleanup.
+  - `15705730c459fd277d18aa35987579b5f20b52a7` — remaining legacy coach branding removed.
+- CI/APK status at this checkpoint: **pending** for the final WORKLOG checkpoint commit. No 0.4.6 artifact is confirmed yet. Do not ask the user to install until CI, unit tests, signing fingerprint, package identity, and artifact upload all pass.
+- Real-device status: the 0.4.5 user report is recorded as observed evidence. The 0.4.6 lifecycle and overlay changes are not yet device-verified. Switching away to another app is a normal Android lifecycle scenario; a crash stack trace or Android crash log will still be needed if the issue persists.
+- Remaining blockers: cloud decision provider and action executor are not yet wired into a verified live loop; no automatic game actions are enabled. The current diagnostic JSONL report records publication-gate rejection events but does not contain OCR counters; the earlier raw runtime log is still needed to prove local OCR outcome.
+- Next: verify source diff and final CI run; inspect all build/test/signing steps and confirm the APK artifact. Then guide the user through a short lifecycle/overlay smoke test before any longer game session.
