@@ -40,16 +40,14 @@ object BoardCalibrationVerifier {
         }
         if (draft.calibrationId.isBlank() || draft.gameBuild.isBlank() ||
             !draft.frameAspectRatio.isFinite() || draft.frameAspectRatio <= 1f ||
-            draft.boardAnchors.isEmpty() || draft.boardAnchors.size > 28 ||
-            draft.benchAnchors.size > 9 ||
-            draft.benchAnchors.map { it.benchIndex }.distinct().size != draft.benchAnchors.size ||
-            draft.benchAnchors.any { it.benchIndex !in 0..8 }
+            draft.boardAnchors.size != 28 || draft.benchAnchors.size != 9 ||
+            draft.benchAnchors.map { it.benchIndex }.toSet() != (0..8).toSet()
         ) return reject("invalid_draft_profile")
         val anchors = draft.boardAnchors.map { it.detectionCenter } +
             draft.benchAnchors.map { it.detectionCenter }
         if (anchors.isEmpty()) return reject("no_calibration_anchors")
         if (anchors.distinct().size != anchors.size ||
-            draft.boardAnchors.map { it.boardPosition }.distinct().size != draft.boardAnchors.size
+            draft.boardAnchors.map { it.boardPosition }.distinct().size != 28
         ) return reject("duplicate_draft_anchor")
         if (samples.any {
                 it.frameId.isBlank() || !it.frameFingerprint.matches(Regex("^[a-fA-F0-9]{64}$")) ||
