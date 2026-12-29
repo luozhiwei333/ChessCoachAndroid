@@ -8,27 +8,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BoardLayoutCalibrationCodecTest {
-    private fun profile(verified: Boolean = true) = BoardLayoutCalibration(
-        calibrationId = "device-profile-001",
-        gameBuild = "jcc-cn-s19-build-001",
-        frameAspectRatio = 1280f / 576f,
-        detectionToleranceX = 0.04f,
-        detectionToleranceY = 0.05f,
-        boardAnchors = listOf(
+    private fun profile(verified: Boolean = true): BoardLayoutCalibration {
+        val board = (0 until 28).map { index ->
+            val x = 0.12f + (index % 7) * 0.11f
+            val y = 0.35f + (index / 7) * 0.07f
             BoardLayoutCalibration.BoardAnchor(
-                NormalizedPoint(0.25f, 0.40f), NormalizedPoint(0.25f, 0.61f)
-            ),
-            BoardLayoutCalibration.BoardAnchor(
-                NormalizedPoint(0.50f, 0.40f), NormalizedPoint(0.50f, 0.61f)
+                NormalizedPoint(x + 0.005f, y + 0.005f),
+                NormalizedPoint(x, y)
             )
-        ),
-        benchAnchors = listOf(
-            BoardLayoutCalibration.BenchAnchor(NormalizedPoint(0.75f, 0.82f), 4)
-        ),
-        verifiedOnDevice = verified
-    )
+        }
+        val bench = (0 until 9).map { index ->
+            val x = 0.10f + index * 0.10f
+            BoardLayoutCalibration.BenchAnchor(
+                NormalizedPoint(x + 0.005f, 0.835f), index
+            )
+        }
+        return BoardLayoutCalibration(
+            calibrationId = "device-profile-001",
+            gameBuild = "jcc-cn-s19-build-001",
+            frameAspectRatio = 1280f / 576f,
+            detectionToleranceX = 0.04f,
+            detectionToleranceY = 0.05f,
+            boardAnchors = board,
+            benchAnchors = bench,
+            verifiedOnDevice = verified
+        )
+    }
 
-    @Test fun roundTripsProfileButDoesNotTrustVerifiedFlagByDefault() {
+    @Test fun roundTripsFull37CellProfileButDoesNotTrustVerifiedFlagByDefault() {
         val encoded = BoardLayoutCalibrationCodec.encode(profile())
         val untrusted = BoardLayoutCalibrationCodec.decode(encoded)!!
         assertFalse(untrusted.verifiedOnDevice)
@@ -38,11 +45,19 @@ class BoardLayoutCalibrationCodecTest {
         assertEquals(profile().benchAnchors, trusted.benchAnchors)
     }
 
-    @Test fun rejectsUnknownSchemaAndMalformedGeometry() {
+    @Test fun rejectsUnknownSchemaMalformedGeometryAndPartialProfiles() {
         assertNull(BoardLayoutCalibrationCodec.decode("""{"schemaVersion":99}"""))
         val invalid = BoardLayoutCalibrationCodec.encode(profile())
-            .replace("\"x\":0.25", "\"x\":1.5")
+            .replace("\"x\":0.12", "\"x\":1.5")
         assertNull(BoardLayoutCalibrationCodec.decode(invalid))
+        val partialBoard = BoardLayoutCalibrationCodec.encode(
+            profile().copy(boardAnchors = profile().boardAnchors.dropLast(1))
+        )
+        assertNull(BoardLayoutCalibrationCodec.decode(partialBoard))
+        val partialBench = BoardLayoutCalibrationCodec.encode(
+            profile().copy(benchAnchors = profile().benchAnchors.dropLast(1))
+        )
+        assertNull(BoardLayoutCalibrationCodec.decode(partialBench))
     }
 
     @Test fun unverifiedProfileStaysUnverifiedEvenWhenOptedIn() {
