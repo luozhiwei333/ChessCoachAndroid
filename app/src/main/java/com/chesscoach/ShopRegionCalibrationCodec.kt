@@ -20,13 +20,19 @@ object ShopRegionCalibrationFactory {
         if (ordered.any { !it.x.isFinite() || !it.y.isFinite() }) return null
         val gaps = ordered.zipWithNext { a, b -> b.x - a.x }
         if (gaps.any { it < 0.055f } || gaps.maxOrNull()!! / gaps.minOrNull()!! > 1.8f) return null
-        val yValues = ordered.map { it.y }
-        if (yValues.maxOrNull()!! - yValues.minOrNull()!! > 0.035f) return null
-        val centerY = yValues.average().toFloat()
+        val yValues = ordered.map { it.y }.sorted()
+        // Champion-name baselines can differ slightly between cards and font glyphs.
+        // Use the median rather than the mean so one imprecise tap cannot pull the
+        // calibrated row away from the other four marks.
+        val verticalSpread = yValues.last() - yValues.first()
+        if (verticalSpread > 0.09f) return null
+        val centerY = yValues[2]
         val halfWidth = (gaps.minOrNull()!! * 0.42f).coerceAtMost(0.12f)
-        val halfHeight = 0.045f
-        val roiTop = (centerY - 0.055f).coerceAtLeast(0f)
-        val roiBottom = (centerY + 0.055f).coerceAtMost(1f)
+        // Cover the full measured spread plus a small OCR/tap margin, with a
+        // conservative cap so calibration cannot expand into unrelated UI.
+        val halfHeight = (verticalSpread / 2f + 0.025f).coerceIn(0.045f, 0.09f)
+        val roiTop = (centerY - halfHeight - 0.02f).coerceAtLeast(0f)
+        val roiBottom = (centerY + halfHeight + 0.02f).coerceAtMost(1f)
         if (centerY - halfHeight < roiTop || centerY + halfHeight > roiBottom) return null
         val calibration = ShopRegionCalibration(
             calibrationId = calibrationId,
