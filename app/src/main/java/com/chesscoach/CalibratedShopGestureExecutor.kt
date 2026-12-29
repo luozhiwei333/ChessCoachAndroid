@@ -85,8 +85,8 @@ class CalibratedShopGestureExecutor(
             return report(ActionExecutionStatus.REJECTED, "stale_frame_at_dispatch")
         }
 
-        val result = withTimeoutOrNull(2_500L) {
-            suspendCancellableCoroutine { continuation ->
+        val result = withTimeoutOrNull<GestureDispatchResult>(2_500L) {
+            suspendCancellableCoroutine<GestureDispatchResult> { continuation ->
                 ChessCoachAccessibilityService.tap(point.x, point.y) { gesture ->
                     if (continuation.isActive) continuation.resume(gesture)
                 }
