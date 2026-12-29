@@ -534,3 +534,46 @@ For each future work session, append:
 ### Handoff note after checkpoint commit
 - The project-cycle checkpoint itself was committed to the same branch as a WORKLOG-only change. Re-read the branch ref on the next session before editing; the source code remains the exact CI-tested tree described above.
 - The confirmed CI run and APK artifact refer to source HEAD `fbdd55481fc44726d4c26e269b6851c9d7cbefa4`, not to a different source build. No source changes were made by the checkpoint update.
+
+
+## Project-cycle checkpoint — 2026-12-29 (recording dataset and handoff correction)
+
+### Remote repository / HEAD audit
+- Active branch rechecked: `ppocrv6-android-experiment`.
+- HEAD before this checkpoint: `1f7afbd0b841c1d9ef3ab279e072d46ef6707f06` (`Clarify verified source checkpoint and CI handoff`).
+- Its diff against parent `db24867c7d6b5c2783e30f3e9cae7ce084ddbb99` changes only `WORKLOG.md`; no Android source changes were found after the previously audited source tree `fbdd55481fc44726d4c26e269b6851c9d7cbefa4`.
+- GitHub branch API confirms the remote branch HEAD. The GitHub connector cannot inspect an unpushed local working tree, so local uncommitted changes remain outside this audit.
+
+### CI verification at current pre-checkpoint HEAD
+- Workflow run `52460014041` (run #571, Android APK Build) completed **success** for exact HEAD `1f7afbd0b841c1d9ef3ab279e072d46ef6707f06`.
+- Job `162286399984` completed successfully. Work-log freshness check, JDK/Gradle setup, visual asset fetcher tests, cloud agent gateway tests, PP-OCRv6 model download/integrity verification, Debug APK build, and APK upload all succeeded.
+- Confirmed artifact: `ChessCoach-debug`, artifact ID `18120135246`, size `52,564,294` bytes, SHA-256 `86d35f367f4e209965876709856ee6c714a7b735fe146d802198a47fa0c292c4`, expires `2027-03-29T05:54:08Z`.
+- This run verifies the exact documentation-only HEAD and produces an APK from unchanged Android source. It is not a new recognition/automation implementation and does not change the product acceptance status. It does not establish real-device recognition, cloud reachability, calibration, or successful game actions.
+- Workflow: https://github.com/luozhiwei333/ChessCoachAndroid/actions/runs/52460014041
+- Artifact: https://github.com/luozhiwei333/ChessCoachAndroid/actions/runs/52460014041/artifacts/18120135246
+
+### Real JCC CN match recording — extracted visual test material
+- User supplied one complete screen recording of a real `com.tencent.jkchess` match; the source video is hosted as a GitHub Release asset:
+  - Release: https://github.com/luozhiwei333/ChessCoachAndroid/releases/tag/video-test-2026-12-29
+  - Asset: `Screenrecording_20261229_140022_com.tencent.jkchess.mp4`
+  - Reported asset size: 1,861.43 MB.
+  - SHA-256: `a8b1bbccc009645feb87d8008ad8e34e2e36fd4c72cf3b48a28a71bb48b3479b`.
+- GitHub Actions run `52476263830` successfully downloaded the Release asset, extracted a frame every 6 seconds, generated 21 JPEG contact sheets, and uploaded artifact `jcc-match-contact-sheets` (artifact ID `18125962901`, 10,859,596 bytes; artifact expiry `2027-01-05T07:54:41Z`).
+- The artifact was downloaded and unpacked in the analysis runtime during the prior session. Contact sheets `contact-001.jpg` through `contact-021.jpg` were available; an overview montage was also created. The first and last sheets were visually inspected, and the full set was available for inspection. The last sampled sheet shows the end-game and a visible victory result at approximately 32:06. This is sampled visual evidence, not continuous playback or frame-by-frame action reconstruction.
+- Important sampling limitation: 6-second interval sampling can miss purchases, rerolls, drags, item transfers, and short-lived UI states between sampled frames. Contact-sheet thumbnails are not sufficient for fine OCR or reliable identification of every champion/item. Extract high-resolution individual frames or denser local time windows from the already-hosted original only when needed; do not ask the user to upload the 1.95 GB recording again.
+- **User clarification about match context:** this recording is a casual matchmaking game, not a ranked game. Its tempo is relatively slow and many players surrender. Any future review must account for early surrenders, opponent exits, lobby attrition, and matchmaking-level strength; do not evaluate its pacing using ranked-game assumptions or infer that slower leveling is inherently an error.
+- **Dataset use decision:** preserve this recording/extracted frames as a real JCC CN visual QA and recognition test source. They are not yet a labeled/training dataset: champion/item/augment/round labels, frame-level ground truth, confidence annotations, and rights/redistribution review are not complete. Do not claim that the Android app has recognized these frames merely because the assistant inspected them.
+- **No app recognition benchmark has yet been run against these extracted frames.** Next dataset task is to select representative high-resolution frames and create a small manually verified annotation set for screen state, round/stage, gold/level where legible, shop slots, own-board unit locations/identity, items, and augment choices. Keep unknown/ambiguous labels explicitly unknown.
+
+### Review correction / presentation integrity
+- A prior assistant response inserted generic web-search game imagery beside the match timeline. Those images were **not** extracted from the user's recording and must not be presented as evidence or as the user's game screen. User explicitly corrected this.
+- Only frames actually extracted from the user's recording may be shown as recording evidence. If an illustrative image is useful, label it clearly as a generic illustration and keep it visually separate from evidence.
+- The prior narrative population timeline and precise operational judgments were not adequately verified against readable source frames and are withdrawn. Do not reuse those claimed timestamps/population milestones as facts without rechecking original extracted frames.
+- Future match analysis must distinguish: directly observed facts, OCR/model hypotheses with confidence, and unknowns. Do not fabricate champion names, item identities, augment text, population, or action timing from small thumbnails.
+
+### Current product status and next priorities
+- No Android source code was changed in this cycle. The recording and contact sheets provide a potential real-world QA corpus, not a completed recognition feature.
+- Preserve the existing release gate: reliable recognition on actual JCC CN frames plus at least one permitted safe action confirmed by a fresh post-action frame before calling the app a usable automation MVP.
+- First engineering priority remains the P0 foreground/frame publication path and trusted real-time observation pipeline in the previous checkpoint. In parallel, create a small high-quality annotated subset from the recording to reproduce and measure recognition errors.
+- Keep match-mode context in strategy evaluation: casual matchmaking and ranked games must be treated as separate evaluation contexts; early surrenders and player attrition are part of this sample's observed environment, not proof of an optimal ranked strategy.
+- No additional unrecorded Android implementation or real-device test result was verified in this audit.
