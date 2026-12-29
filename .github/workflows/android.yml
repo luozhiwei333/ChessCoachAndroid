@@ -85,8 +85,8 @@ jobs:
           EXPECTED_DIGEST="0937ce0288d28f5eafa810390b2548c6f78d796851ba8a12c79b7d26985df1a5"
           test "$ACTUAL_DIGEST" = "$EXPECTED_DIGEST" || { echo "::error::APK signing certificate fingerprint mismatch"; exit 1; }
           BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -Fq "package: name='com.chesscoach' versionCode='13' versionName='0.4.9'"
-          echo "Verified package com.chesscoach, version 0.4.9 (13), persistent signing certificate."
+          printf '%s\n' "$BADGING" | grep -Fq "package: name='com.chesscoach' versionCode='14' versionName='0.4.10'"
+          echo "Verified package com.chesscoach, version 0.4.10 (14), persistent signing certificate."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
