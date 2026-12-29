@@ -458,3 +458,27 @@ For each future work session, append:
 - The current WORKLOG checkpoint will trigger the authoritative workflow for the new source changes. Inspect the final run, Gradle test/build results, and artifact before distributing a new APK.
 - If the new log reports `hud_not_likely_game_screen`, inspect HUD parser stage/screen heuristics and OCR evidence next. If it reports `accessibility_service_disconnected` or `foreground_window_unavailable`, fix accessibility service enablement/window detection. If it reports `other_app_foreground`, verify the user was actually in the game at that moment.
 - Do not weaken the foreground safety gate or enable gestures based solely on MediaProjection frames. No automatic action is enabled by this change.
+
+
+## Session update — 2026-12-29 (runtime crash / memory-pressure mitigation)
+
+### User report
+- User reports the app suddenly crashes after running for some time. Screen recording is unavailable while the app is active; do not require a recording.
+- The supplied JSONL is an agent event journal, not Android logcat/crash stacktrace, so it cannot identify the exception or crash line.
+
+### Source audit
+- CaptureService processes 1280px-bounded frames and can allocate a 2x bitmap (4x pixel area) for PP-OCRv6 retry and ML Kit fallback.
+- Each frame also allocates a full pixel IntArray for board CV analysis. The OCR and image pipeline therefore has significant transient heap pressure on mobile devices.
+- This is a plausible failure path, not a confirmed root cause. Native OCR/OpenCV failures, service lifecycle faults, and device-specific process kills remain possible.
+
+### Implemented mitigation
+- Added a managed-heap headroom guard before 2x bitmap allocation. When estimated available heap is below 64 MiB, the enlarged bitmap is skipped and OCR falls back to the source bitmap.
+- If the 2x bitmap allocation itself throws OutOfMemoryError, the upscale is skipped rather than continuing with a large allocation.
+- Added a terminal OutOfMemoryError handler around the per-frame OCR pipeline: recognition is disabled, the setting is persisted as paused, a privacy-safe `memory_pressure_oom` diagnostic is recorded, and the overlay reports that recognition was paused.
+- Existing finally cleanup still recycles source/enlarged bitmaps and releases the OCR busy gate.
+- This is a defensive mitigation, not proof that memory pressure caused the reported crash. It does not catch native process aborts or Android low-memory process kills.
+
+### Verification required
+- Source commits: `b43b27a495a96fa7ead60ff5b8b4ecea346715d0`, `4691078ddf0f6b4c8e27bf10182cdd796dd21301`, `7a64ad6dba8669a1cfdb106e704b6191b6c56c3e`.
+- Run the full Gradle unit-test and debug APK CI against the final WORKLOG HEAD before distributing a new APK.
+- On-device follow-up should collect Android crash stacktrace/logcat if the process still exits. The app's event journal alone cannot capture fatal native crashes or LMK kills.
