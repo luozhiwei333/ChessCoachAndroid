@@ -119,6 +119,8 @@ class CaptureService : Service() {
     @Volatile private var augmentCatalogWarningLogged = false
     private var lastOcrTime = 0L
     private var frameCount = 0
+    private val capturePipelineMetrics = CapturePipelineMetrics()
+    private var lastCaptureMetricsLogAt = 0L
     private var recognizerCreated = false
 
     private val notificationManager by lazy {
@@ -345,18 +347,23 @@ class CaptureService : Service() {
                 val image = try {
                     reader.acquireLatestImage()
                 } catch (e: Exception) {
+                    capturePipelineMetrics.recordAcquireFailure()
                     log("读取画面失败：${e.message}")
                     null
                 }
                 if (image != null) {
                     frameCount++
+                    capturePipelineMetrics.recordImageReceived(System.currentTimeMillis(), image.width, image.height)
                     if (!recognitionEnabled) {
+                        capturePipelineMetrics.recordPausedDrop()
                         image.close()
                     } else if (image.width <= image.height) {
+                        capturePipelineMetrics.recordPortraitDrop()
                         // 金铲铲实战画面为横屏；竖屏通常是主程序、桌面或授权页面。
                         image.close()
                         if (frameCount % 60 == 0) log("跳过竖屏画面，等待横屏游戏")
                     } else {
+                        capturePipelineMetrics.recordLandscapeEligible()
                         val capturedAtEpochMs = System.currentTimeMillis()
                         val now = SystemClock.elapsedRealtime()
                         val elapsed = now - lastOcrTime
@@ -365,13 +372,16 @@ class CaptureService : Service() {
                         val changedRegions = if (changed) frameChangeMonitor.changedRegionNames() else emptySet()
                         val shouldRunOcr = lastOcrTime == 0L || (changed && elapsed >= 1200L) || elapsed >= 5000L
                         if (shouldRunOcr && ocrBusy.compareAndSet(false, true)) {
+                            capturePipelineMetrics.recordOcrScheduled()
                             lastOcrTime = now
                             if (changed) log("画面关键区域发生变化，触发识别 regions=${changedRegions.joinToString(",")}")
                             processImage(image, changedRegions.toSet(), capturedAtEpochMs)
                         } else {
+                            capturePipelineMetrics.recordOcrSkipped()
                             image.close()
                         }
                     }
+                    maybeLogCaptureMetrics()
                     if (frameCount == 1) {
                         showOverlay("教练运行中\\n屏幕采集正常\\n正在检测画面…")
                         updateNotification("屏幕采集运行中")
@@ -449,6 +459,7 @@ class CaptureService : Service() {
         }
 
         if (sourceBitmap == null) {
+            capturePipelineMetrics.recordBitmapFailure()
             ocrBusy.set(false)
             return
         }
@@ -1308,6 +1319,18 @@ class CaptureService : Service() {
         }
     }
 
+    private fun maybeLogCaptureMetrics() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastCaptureMetricsLogAt >= CAPTURE_METRICS_LOG_INTERVAL_MS) {
+            lastCaptureMetricsLogAt = now
+            logCaptureMetrics("periodic")
+        }
+    }
+
+    private fun logCaptureMetrics(reason: String) {
+        log("CAPTURE_PIPELINE_METRICS reason=$reason " + capturePipelineMetrics.snapshot().toLogFields(System.currentTimeMillis()))
+    }
+
     private fun setRecognitionEnabled(enabled: Boolean, source: String) {
         agentFramePublicationGate.setEnabled(enabled)
         if (!enabled) {
@@ -1318,6 +1341,7 @@ class CaptureService : Service() {
         getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
             .putBoolean("recognition_enabled", enabled).apply()
         log(source + if (enabled) "开启对局识别" else "暂停对局识别")
+        if (!enabled) logCaptureMetrics("recognition_paused")
         recordAgentDiagnostic(
             AgentDiagnosticEvent.Category.CAPTURE,
             if (enabled) AgentDiagnosticEvent.Outcome.STARTED else AgentDiagnosticEvent.Outcome.STOPPED,
@@ -1326,6 +1350,7 @@ class CaptureService : Service() {
     }
 
     private fun releaseCapture(stopProjection: Boolean) {
+        logCaptureMetrics("capture_release")
         agentFramePublicationGate.setEnabled(false)
         getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
             .putBoolean("recognition_enabled", false).apply()
@@ -1430,4 +1455,8 @@ class CaptureService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        private const val CAPTURE_METRICS_LOG_INTERVAL_MS = 15_000L
+    }
 }

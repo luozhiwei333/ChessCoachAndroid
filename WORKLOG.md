@@ -738,3 +738,13 @@ For each future work session, append:
 - CI run #593 (run ID 52491156068) checked out the exact source HEAD but failed at the repository's WORKLOG freshness guard before JDK/Gradle setup. The guard reported the three source paths because the version/polling lifecycle follow-up commits landed after the preceding log update. This is a documentation-order failure, not yet a compile/test result.
 - This WORKLOG-only handoff records the final source HEAD and CI failure. A new CI run must execute the actual unit tests and APK build. No APK is available yet; no physical-device validation is claimed.
 - Next: verify the fresh CI run to completion; if compilation or tests fail, fix and rerun before sharing an APK. Then run the 0.4.1 build on the user's vivo Android 16 device and inspect schema-v2 probe-session telemetry.
+
+
+## Engineering continuation — 2026-12-29 (MediaProjection ingress diagnostics, build 0.4.2)
+
+- Added bounded, local-only MediaProjection/ImageReader ingress counters: acquired frames, acquisition failures, frames discarded while recognition is paused, portrait frames, landscape-eligible frames, OCR scheduling/skips, bitmap conversion failures, last frame timestamp/age, and last frame dimensions.
+- Metrics are emitted periodically (at most once every 15 seconds while frames arrive), on user pause, and during capture teardown. No screenshot pixels, OCR text, or account data are added to this telemetry.
+- Added JVM tests for counter separation, last-frame freshness, dimensions, and empty-session behavior.
+- Bumped app version to 0.4.2 / versionCode 6 so it upgrades the installed 0.4.1 build.
+- CI/test/APK status: pending for this exact commit. No physical-device validation is claimed. The user can continue using 0.4.1 until a 0.4.2 artifact is verified.
+- Next: run the complete CI pipeline; fix any failures; then use the metrics to distinguish projection/reader delivery failure from pause/orientation/OCR scheduling problems on the vivo Android 16 device.
