@@ -885,3 +885,12 @@ For each future work session, append:
 - Source version was bumped to 0.4.6 / versionCode 10, so the APK identity assertion in `.github/workflows/android.yml` was updated from 0.4.5 (9) to 0.4.6 (10). Without this correction, a correctly built 0.4.6 APK would fail the old identity gate.
 - Workflow correction commit: `b898d57d03bf0f30a92823665d63ae999a8ca6e5`.
 - This WORKLOG commit is the final source/config checkpoint for the 0.4.6 build. The exact-head workflow run must still complete successfully before any artifact is distributed.
+
+
+### 0.4.6 asynchronous teardown race guard
+
+- Follow-up code review identified an additional lifecycle race worth guarding: `MediaProjection.Callback.onStop()` can be delivered asynchronously while service teardown is in progress. Without an explicit destroyed state, a late callback could update status or attempt to render the overlay after `onDestroy()` had begun.
+- Added a volatile service-destroyed flag, set it before capture release. Late projection-stop callbacks, overlay rendering, and status updates now return without recreating UI after teardown begins.
+- Commit: `d146ca7d7d1a8ea2695baf817a6e9c42b122419c`.
+- This is a defensive lifecycle correction based on source-level race analysis; it is not proof of the user's reported crash root cause. Device verification remains required.
+- The earlier 0.4.6 CI run for the pre-race-guard checkpoint was still running when this correction was pushed and may be cancelled by workflow concurrency. The final checkpoint build must be checked independently.
