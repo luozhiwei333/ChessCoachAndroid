@@ -975,3 +975,12 @@ For each future work session, append:
 - The overlay must be validated on the actual vivo device: confirm it opens above the game without switching foreground apps, that touch coordinates align with the displayed frozen frame, that save persists, and that dismiss/hide/service teardown remove the overlay cleanly. This is not yet device-verified.
 - Version bumped to 0.4.11 / versionCode 15; CI APK identity assertion updated. Build, JVM tests, signing, package identity and artifact upload are pending exact-head CI. Do not ask the user to install until the exact-head workflow succeeds.
 - No cloud decision loop or automatic game actions are claimed by this change.
+
+
+## 0.4.11 follow-up — calibrate purchase target centers, not champion-name baselines (2026-12-29)
+
+- User clarified that normal shop purchase taps target the middle of each card; the prior forced name-center instruction was an unnatural workaround for the overly narrow vertical band.
+- Updated in-game calibration instructions to mark each card's normal purchase-center area from left to right.
+- Expanded the OCR candidate vertical half-band around each marked card center to 0.10–0.14 normalized screen height. The median marked Y remains the baseline; excessive cross-row spread remains rejected. This allows OCR text inside the card to be offset from the user's purchase tap target.
+- User also reported transient black rendering in the last two shop slots. This is not yet root-caused. Do not label these slots empty or trust OCR from dark frames. Follow-up engineering should record per-slot frame luminance/contrast and frame freshness, compare repeated consecutive frames, and only accept a slot after stable non-black evidence. This follow-up is not claimed fixed by the present calibration changes.
+- The current 0.4.11 CI run for the earlier commit must be superseded by the latest exact-head run after these follow-up commits; install only the artifact from a successful exact-head run.
