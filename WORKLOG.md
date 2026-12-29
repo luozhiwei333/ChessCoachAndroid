@@ -728,3 +728,13 @@ For each future work session, append:
 - Added an 800 ms active-window polling fallback while the probe is enabled. It first checks `rootInActiveWindow`, then checks visible application windows for the allowlisted official JCC package. Existing package allowlist and metadata-only default remain in force.
 - Event-triggered and polled captures are distinguished in each snapshot. No screenshot, private app file, process memory, or network upload is introduced.
 - Verification pending for this exact commit: run Android unit tests and assembleDebug; no physical-device validation is claimed. A zero-node/SurfaceView-only result will be treated as evidence that accessibility exposes little game UI, and the next step will prioritize the existing MediaProjection/OCR path rather than repeat the same probe.
+
+
+## Engineering continuation — 2026-12-29 (probe polling lifecycle and build 0.4.1)
+
+- Source commits: `a3ff8ebdf288ad70fa3f98878f414e8b1b3728a5`, `a64986f12967be2df709b6d0fd12e7d110cf13c3`, and final versioned source commit `311fbb84774f6a5cc9004099b390a2575df6dada`.
+- Added an explicit polling lifecycle: periodic active-window polling is scheduled only while the user-started probe is enabled, and is cancelled on pause. This avoids polling continuously in the background and ensures a probe started from the floating panel begins its own polling loop.
+- Bumped Android app version to 0.4.1 / versionCode 5 so it upgrades over the user's installed 0.4.0 / versionCode 4.
+- CI run #593 (run ID 52491156068) checked out the exact source HEAD but failed at the repository's WORKLOG freshness guard before JDK/Gradle setup. The guard reported the three source paths because the version/polling lifecycle follow-up commits landed after the preceding log update. This is a documentation-order failure, not yet a compile/test result.
+- This WORKLOG-only handoff records the final source HEAD and CI failure. A new CI run must execute the actual unit tests and APK build. No APK is available yet; no physical-device validation is claimed.
+- Next: verify the fresh CI run to completion; if compilation or tests fail, fix and rerun before sharing an APK. Then run the 0.4.1 build on the user's vivo Android 16 device and inspect schema-v2 probe-session telemetry.
