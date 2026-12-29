@@ -719,3 +719,12 @@ For each future work session, append:
 - SAF authorization is limited to the folder explicitly selected by the user. No broad storage permission or private game-process memory access is claimed.
 - Android still requires system confirmation for overlay, accessibility, and MediaProjection; the app cannot replace those OS consent surfaces with an in-app switch.
 - Verification pending: CI build and unit tests for this exact commit; no device validation yet.
+
+
+## Engineering continuation — 2026-12-29 (probe session telemetry and active polling)
+
+- Reworked the accessibility probe report to preserve the actual capture session rather than treating export-time foreground/probe flags as evidence about the earlier in-game session.
+- Schema v2 records probe start/stop/duration, accessibility event count, event-capture successes, periodic foreground-poll attempts/successes, maximum node count, last successful capture time/source, and the last bounded failure reason. The last valid snapshot is retained when the user pauses and later switches back to the coach app.
+- Added an 800 ms active-window polling fallback while the probe is enabled. It first checks `rootInActiveWindow`, then checks visible application windows for the allowlisted official JCC package. Existing package allowlist and metadata-only default remain in force.
+- Event-triggered and polled captures are distinguished in each snapshot. No screenshot, private app file, process memory, or network upload is introduced.
+- Verification pending for this exact commit: run Android unit tests and assembleDebug; no physical-device validation is claimed. A zero-node/SurfaceView-only result will be treated as evidence that accessibility exposes little game UI, and the next step will prioritize the existing MediaProjection/OCR path rather than repeat the same probe.

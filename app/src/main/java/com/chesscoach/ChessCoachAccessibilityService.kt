@@ -95,13 +95,47 @@ class ChessCoachAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        mainHandler.postDelayed(probePoll, 800L)
+    }
+
+    private val probePoll = object : Runnable {
+        override fun run() {
+            if (!GameUiTreeDiagnostics.isEnabled()) return
+            GameUiTreeDiagnostics.recordForegroundPollAttempt()
+            val root = try {
+                val active = rootInActiveWindow
+                if (active?.packageName?.toString() == TARGET_GAME_PACKAGE) active
+                else windows
+                    .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+                    .sortedByDescending { it.layer }
+                    .firstNotNullOfOrNull { window ->
+                        try {
+                            window.root?.takeIf { it.packageName?.toString() == TARGET_GAME_PACKAGE }
+                        } catch (_: Exception) { null }
+                    }
+            } catch (_: Exception) { null }
+            if (root == null) {
+                GameUiTreeDiagnostics.recordFailure("foreground_poll", "target_root_unavailable")
+            } else {
+                GameUiTreeDiagnostics.capture(root, "foreground_poll")
+            }
+            if (GameUiTreeDiagnostics.isEnabled()) mainHandler.postDelayed(this, 800L)
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!GameUiTreeDiagnostics.isEnabled()) return
-        val root = try { rootInActiveWindow } catch (_: Exception) { null } ?: return
-        if (root.packageName?.toString() != TARGET_GAME_PACKAGE) return
-        GameUiTreeDiagnostics.capture(root)
+        GameUiTreeDiagnostics.recordAccessibilityEvent()
+        val root = try { rootInActiveWindow } catch (_: Exception) { null }
+        if (root == null) {
+            GameUiTreeDiagnostics.recordFailure("accessibility_event", "active_root_unavailable")
+            return
+        }
+        if (root.packageName?.toString() != TARGET_GAME_PACKAGE) {
+            GameUiTreeDiagnostics.recordFailure("accessibility_event", "active_root_not_target_package")
+            return
+        }
+        GameUiTreeDiagnostics.capture(root, "accessibility_event")
     }
 
     override fun onInterrupt() {
@@ -112,6 +146,7 @@ class ChessCoachAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         automationEnabled.set(false)
         gestureInFlight.set(false)
+        mainHandler.removeCallbacks(probePoll)
         if (instance === this) instance = null
         super.onDestroy()
     }
