@@ -39,8 +39,7 @@ data class BoardLayoutCalibration(
             !detectionToleranceX.isFinite() || !detectionToleranceY.isFinite() ||
             detectionToleranceX !in 0.001f..0.12f ||
             detectionToleranceY !in 0.001f..0.12f ||
-            boardAnchors.isEmpty() || boardAnchors.size > 28 ||
-            benchAnchors.size > 9
+            boardAnchors.size != 28 || benchAnchors.size != 9
         ) return false
 
         val detectionPoints = boardAnchors.map { it.detectionCenter } +
@@ -53,7 +52,7 @@ data class BoardLayoutCalibration(
         if (detectionPoints.distinct().size != detectionPoints.size) return false
         if (boardAnchors.map { it.boardPosition }.distinct().size != boardAnchors.size) return false
         if (benchAnchors.map { it.benchIndex }.distinct().size != benchAnchors.size) return false
-        if (benchAnchors.any { it.benchIndex !in 0..8 }) return false
+        if (benchAnchors.map { it.benchIndex }.toSet() != (0..8).toSet()) return false
         return true
     }
 }
