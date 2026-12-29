@@ -37,6 +37,20 @@ class ChessCoachAccessibilityService : AccessibilityService() {
         fun isTargetGameForeground(): Boolean =
             instance?.getForegroundPackage() == TARGET_GAME_PACKAGE
 
+        /**
+         * Privacy-safe foreground diagnosis. Never returns or logs the actual package name.
+         */
+        fun foregroundStatusCode(): String {
+            val service = instance ?: return "accessibility_service_disconnected"
+            val foregroundPackage = service.getForegroundPackage()
+                ?: return "foreground_window_unavailable"
+            return if (foregroundPackage == TARGET_GAME_PACKAGE) {
+                "target_game_foreground"
+            } else {
+                "other_app_foreground"
+            }
+        }
+
         /** Explicit user opt-in is required for any gesture to be dispatched. */
         fun setAutomationEnabled(enabled: Boolean) {
             automationEnabled.set(enabled)
