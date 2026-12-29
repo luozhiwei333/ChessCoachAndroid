@@ -39,7 +39,7 @@ class ShopCalibrationOverlay(
 
     fun show(): Boolean {
         if (root?.isAttachedToWindow == true) return true
-        val sample = LatestCapturePreview.obtainCopy() ?: run {
+        val sample = LatestCapturePreview.obtainCopy(5_000L) ?: run {
             Toast.makeText(context, "没有新鲜的游戏画面。请回到金铲铲对局、展开商店并开启识别后再试。", Toast.LENGTH_LONG).show()
             return false
         }
