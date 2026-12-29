@@ -19,7 +19,8 @@ class SingleStepAgentCoordinatorTest {
                     boardPosition = null
                 )
             },
-            emptyList()
+            emptyList(),
+            true
         )
         return CapturedAgentFrame(observation, CloudFramePayload(frameId, "image/jpeg", "AA==", 1280, 576))
     }

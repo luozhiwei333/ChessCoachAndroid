@@ -1136,3 +1136,6 @@ For each future work session, append:
 
 
 - 0.4.22 CI follow-up: the first exact-head run compiled production code but exposed two coordinator tests whose synthetic frames still contained empty board observations. Updated those fixtures to model the newly required frame-bound owned-champion increase. The implementation rule is unchanged; rerun exact-head CI before considering the build distributable.
+
+
+- Verification hardening follow-up: added an explicit `boardEvidenceComplete` bit to the observation contract. It defaults to false and is serialized to the gateway. A list of detected portraits alone cannot prove that an absent unit was not simply missed; purchase confirmation now requires full calibrated board+bench coverage for both frames. The current capture adapter deliberately does not set this flag because complete mobile board/bench coverage is not implemented yet. Tests cover incomplete-coverage rejection and the first-purchase empty-to-owned transition when coverage is explicitly complete.

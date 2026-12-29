@@ -8,7 +8,8 @@ class ActionResultVerifierTest {
         frame: String,
         gold: Int,
         shopIds: List<String?> = listOf("a", "b", "c", "d", "e"),
-        ownedIds: List<String> = listOf("owned")
+        ownedIds: List<String> = listOf("owned"),
+        boardComplete: Boolean = true
     ) = GameObservation(
         FrameDescriptor(1280, 576, 0, if (frame == "f1") 1000L else 2000L, frame),
         GameScreenState.IN_GAME,
@@ -31,7 +32,8 @@ class ActionResultVerifierTest {
                 boardPosition = null
             )
         },
-        emptyList()
+        emptyList(),
+        boardComplete
     )
 
     private fun buyReport() = ActionExecutionReport(
@@ -70,12 +72,24 @@ class ActionResultVerifierTest {
     }
 
     @Test fun incompleteOwnedUnitEvidenceCannotConfirmPurchase() {
-        val before = obs("f1", 10, ownedIds = emptyList())
-        val after = obs("f2", 9, ownedIds = listOf("a"))
+        val before = obs("f1", 10, ownedIds = listOf("owned"), boardComplete = false)
+        val after = obs("f2", 9, ownedIds = listOf("owned", "a"), boardComplete = false)
         assertEquals(
             VerificationStatus.INCONCLUSIVE,
             ActionResultVerifier.verify(buyAction(), buyReport(), before, after).status
         )
+    }
+
+    @Test fun incompleteBoardCoverageCannotConfirmEvenWhenPortraitListLooksPlausible() {
+        val before = obs("f1", 10, boardComplete = false)
+        val after = obs("f2", 9, ownedIds = listOf("owned", "a"), boardComplete = false)
+        assertEquals(VerificationStatus.INCONCLUSIVE, ActionResultVerifier.verify(buyAction(), buyReport(), before, after).status)
+    }
+
+    @Test fun completeEmptyBoardCanConfirmFirstPurchase() {
+        val before = obs("f1", 10, ownedIds = emptyList(), boardComplete = true)
+        val after = obs("f2", 9, ownedIds = listOf("a"), boardComplete = true)
+        assertEquals(VerificationStatus.CONFIRMED, ActionResultVerifier.verify(buyAction(), buyReport(), before, after).status)
     }
 
     @Test fun lowConfidencePurchaseEvidenceCannotConfirmAction() {

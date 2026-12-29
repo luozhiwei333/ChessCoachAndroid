@@ -79,7 +79,13 @@ data class GameObservation(
     val experience: RecognizedValue<Int>?,
     val shop: List<ShopSlotObservation>,
     val board: List<BoardUnitObservation>,
-    val augmentChoices: List<RecognizedValue<String>?>
+    val augmentChoices: List<RecognizedValue<String>?>,
+    /**
+     * True only when the complete board AND bench observation region was
+     * calibrated and scanned for this exact frame, including empty positions.
+     * Partial portrait detections must never set this flag.
+     */
+    val boardEvidenceComplete: Boolean = false
 ) {
     init {
         require(shop.map { it.slot }.distinct().size == shop.size)

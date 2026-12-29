@@ -111,6 +111,7 @@ class HttpsCloudDecisionProvider(
                 })
             }
         })
+        put("boardEvidenceComplete", observation.boardEvidenceComplete)
         put("board", JSONArray().apply {
             observation.board.forEach { unit ->
                 put(JSONObject().apply {

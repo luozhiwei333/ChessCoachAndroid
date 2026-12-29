@@ -139,7 +139,9 @@ object ActionResultVerifier {
                     // signal: the purchased champion's observed owned-unit count
                     // must increase. Empty/partial board evidence stays inconclusive.
                     fun reliableOwnedChampionCounts(observation: GameObservation): Map<String, Int>? {
-                        if (observation.board.isEmpty()) return null
+                        // A list of detected portraits is only partial evidence.
+                        // Require explicit full board+bench coverage for this frame.
+                        if (!observation.boardEvidenceComplete) return null
                         val ids = observation.board.map { unit ->
                             val champion = unit.championId ?: return null
                             val id = champion.value ?: return null
