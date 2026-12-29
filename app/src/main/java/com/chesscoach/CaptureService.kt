@@ -589,13 +589,24 @@ class CaptureService : Service() {
                 val agentFrame = AgentFrameEncoder.encode(
                     sourceBitmap, agentHud, captureFrameId, capturedAtEpochMs = capturedAtEpochMs
                 )
-                if (agentFrame != null && ChessCoachAccessibilityService.isTargetGameForeground()) {
+                val foregroundStatus = ChessCoachAccessibilityService.foregroundStatusCode()
+                if (agentFrame != null && foregroundStatus == "target_game_foreground") {
                     LatestAgentFrameStore.publish(agentFrame)
                     recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.SUCCEEDED, "frame_published")
                     log("AGENT_FRAME_READY frame=${agentFrame.observation.frame.frameId} size=${sourceBitmap.width}x${sourceBitmap.height} shop=0 board=0; image+HUD only")
                 } else {
                     LatestAgentFrameStore.clear()
-                    recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.REJECTED, if (agentFrame == null) "frame_encoding_failed" else "target_not_foreground")
+                    val rejectionReason = if (agentFrame == null) {
+                        if (agentHud.isLikelyGameScreen) "agent_frame_encoder_rejected"
+                        else "hud_not_likely_game_screen"
+                    } else {
+                        foregroundStatus
+                    }
+                    recordAgentDiagnostic(
+                        AgentDiagnosticEvent.Category.OBSERVATION,
+                        AgentDiagnosticEvent.Outcome.REJECTED,
+                        rejectionReason
+                    )
                 }
 
                 handleOcrResult(
