@@ -32,6 +32,45 @@ class AgentFrameBridgeTest {
         assertTrue(observation.gold?.frameId == "capture-frame")
     }
 
+    @Test fun verifiedShopEvidenceCanConfirmGameScreenWithoutHudStageText() {
+        val points = listOf(0.22f, 0.36f, 0.50f, 0.64f, 0.78f).map {
+            com.chesscoach.automation.agent.NormalizedPoint(it, 0.38f)
+        }
+        val calibration = ShopRegionCalibrationFactory.fromTapPoints(
+            points, "1.15.36", 1280, 576, "shop-test"
+        )!!
+        val row = ShopChampionDiagnostics.RowHypothesis(
+            candidates = points.mapIndexed { index, point ->
+                ShopChampionDiagnostics.Candidate(
+                    "unit_$index", "测试弈子", 2, point.x, point.y, 0.96f, "测试弈子"
+                )
+            },
+            normalizedCenterY = 0.38f,
+            verticalBand = "top",
+            spacingCoefficientOfVariation = 0f
+        )
+        val validation = calibration.validate(row, "shop-frame", 1280, 576, "1.15.36")
+        val evidence = FrameShopEvidence.fromValidation("shop-frame", calibration, validation)
+        assertTrue(evidence != null)
+        val unknownHud = HudObservation(
+            stage = ObservedValue(null, 0f, ObservationSource.OCR, 1_700_000_000_000L),
+            gold = ObservedValue(null, 0f, ObservationSource.OCR, 1_700_000_000_000L),
+            health = ObservedValue(null, 0f, ObservationSource.OCR, 1_700_000_000_000L),
+            level = ObservedValue(null, 0f, ObservationSource.OCR, 1_700_000_000_000L),
+            experience = ObservedValue(null, 0f, ObservationSource.OCR, 1_700_000_000_000L),
+            isLikelyGameScreen = false,
+            recognizedLineCount = 5
+        )
+        val observation = HudAgentObservationAdapter.convert(
+            unknownHud, 1280, 576, "shop-frame", 1_700_000_000_000L,
+            shopEvidence = evidence,
+            expectedCalibrationId = "shop-test",
+            expectedGameBuild = "1.15.36"
+        )
+        assertEquals(com.chesscoach.automation.agent.GameScreenState.IN_GAME, observation.screenState)
+        assertEquals(5, observation.shop.size)
+    }
+
     @Test fun calibratedBoardEvidenceIsBoundToExactFrameAndBuild() {
         val calibration = BoardLayoutCalibration(
             calibrationId = "device-layout-v1",
