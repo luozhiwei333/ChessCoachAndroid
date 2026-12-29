@@ -1,0 +1,93 @@
+package com.chesscoach
+
+import com.chesscoach.automation.agent.ActionExecutionReport
+import com.chesscoach.automation.agent.ActionExecutionStatus
+import com.chesscoach.automation.agent.AgentActionExecutor
+import com.chesscoach.automation.agent.FrameDescriptor
+import com.chesscoach.automation.agent.GameActionType
+import com.chesscoach.automation.agent.PlannedGameAction
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+
+/**
+ * Narrow Android gesture adapter for a shop purchase.
+ *
+ * It intentionally requires an explicitly device-verified five-slot calibration.
+ * Coordinates are normalized to the active display and are never guessed from a
+ * generic aspect ratio. The coordinator remains responsible for fresh-frame
+ * observation and post-gesture game-state verification.
+ */
+data class VerifiedShopGestureCalibration(
+    val calibrationId: String,
+    val gameBuild: String,
+    val frameAspectRatio: Float,
+    val slotCenters: List<com.chesscoach.automation.agent.NormalizedPoint>,
+    val verifiedOnDevice: Boolean
+) {
+    init {
+        require(calibrationId.isNotBlank())
+        require(gameBuild.isNotBlank())
+        require(frameAspectRatio.isFinite() && frameAspectRatio > 1f)
+        require(slotCenters.size == 5)
+    }
+}
+
+class CalibratedShopGestureExecutor(
+    private val calibration: VerifiedShopGestureCalibration,
+    private val currentTimeMs: () -> Long = System::currentTimeMillis,
+    private val maxFrameAgeMs: Long = 1_500L
+) : AgentActionExecutor {
+
+    override suspend fun execute(
+        action: PlannedGameAction,
+        frame: FrameDescriptor
+    ): ActionExecutionReport {
+        fun report(status: ActionExecutionStatus, evidence: String) = ActionExecutionReport(
+            actionId = action.actionId,
+            status = status,
+            beforeFrameId = frame.frameId,
+            afterFrameId = null,
+            evidence = evidence
+        )
+
+        if (action.type != GameActionType.BUY_SHOP_SLOT) {
+            return report(ActionExecutionStatus.REJECTED, "unsupported_action")
+        }
+        if (!calibration.verifiedOnDevice) {
+            return report(ActionExecutionStatus.REJECTED, "shop_calibration_not_device_verified")
+        }
+        if (frame.frameId != action.basedOnFrameId) {
+            return report(ActionExecutionStatus.REJECTED, "frame_provenance_mismatch")
+        }
+        val age = currentTimeMs() - frame.capturedAtEpochMs
+        if (age < 0L || age > maxFrameAgeMs) {
+            return report(ActionExecutionStatus.REJECTED, "stale_frame_before_dispatch")
+        }
+        val slot = action.targetIndex
+            ?: return report(ActionExecutionStatus.REJECTED, "missing_shop_slot")
+        val point = calibration.slotCenters.getOrNull(slot)
+            ?: return report(ActionExecutionStatus.REJECTED, "invalid_shop_slot")
+        if (kotlin.math.abs(frame.width.toFloat() / frame.height - calibration.frameAspectRatio) > 0.04f) {
+            return report(ActionExecutionStatus.REJECTED, "shop_calibration_aspect_mismatch")
+        }
+        if (!ChessCoachAccessibilityService.isAutomationEnabled() ||
+            !ChessCoachAccessibilityService.isTargetGameForeground()
+        ) {
+            return report(ActionExecutionStatus.REJECTED, "automation_or_foreground_gate_closed")
+        }
+        if (currentTimeMs() - frame.capturedAtEpochMs !in 0L..maxFrameAgeMs) {
+            return report(ActionExecutionStatus.REJECTED, "stale_frame_at_dispatch")
+        }
+
+        val result = suspendCancellableCoroutine { continuation ->
+            ChessCoachAccessibilityService.tap(point.x, point.y) { gesture ->
+                if (continuation.isActive) continuation.resume(gesture)
+            }
+        }
+        return if (result.acceptedByAndroid && result.completedByAndroid) {
+            report(ActionExecutionStatus.EXECUTED, "android_gesture_completed_game_effect_unverified")
+        } else {
+            report(ActionExecutionStatus.REJECTED, "android_gesture_rejected")
+        }
+    }
+}
