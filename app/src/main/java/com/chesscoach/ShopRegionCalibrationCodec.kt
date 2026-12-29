@@ -90,27 +90,35 @@ object ShopRegionCalibrationCodec {
             .toString()
     }
 
-    fun decode(json: String, allowVerifiedProfile: Boolean = false): ShopRegionCalibration? = try {
-        val root = JSONObject(json)
-        if (root.getInt("schemaVersion") != SCHEMA_VERSION) return null
-        val centers = root.getJSONArray("slotCentersX")
-        if (centers.length() != 5) return null
-        val value = ShopRegionCalibration(
-            calibrationId = root.getString("calibrationId"),
-            gameBuild = root.getString("gameBuild"),
-            screenAspectRatio = root.getDouble("screenAspectRatio").toFloat(),
-            roiLeft = root.getDouble("roiLeft").toFloat(),
-            roiTop = root.getDouble("roiTop").toFloat(),
-            roiRight = root.getDouble("roiRight").toFloat(),
-            roiBottom = root.getDouble("roiBottom").toFloat(),
-            slotCentersX = (0 until centers.length()).map { centers.getDouble(it).toFloat() },
-            slotCenterY = root.getDouble("slotCenterY").toFloat(),
-            slotHalfWidth = root.getDouble("slotHalfWidth").toFloat(),
-            slotHalfHeight = root.getDouble("slotHalfHeight").toFloat(),
-            verifiedOnDevice = root.getBoolean("verifiedOnDevice") && allowVerifiedProfile
-        )
-        value.takeIf { ShopRegionCalibrationFactory.isGeometricallyValid(it) }
-    } catch (_: Exception) {
-        null
+    fun decode(json: String, allowVerifiedProfile: Boolean = false): ShopRegionCalibration? {
+        return try {
+            val root = JSONObject(json)
+            if (root.getInt("schemaVersion") != SCHEMA_VERSION) {
+                null
+            } else {
+                val centers = root.getJSONArray("slotCentersX")
+                if (centers.length() != 5) {
+                    null
+                } else {
+                    val value = ShopRegionCalibration(
+                        calibrationId = root.getString("calibrationId"),
+                        gameBuild = root.getString("gameBuild"),
+                        screenAspectRatio = root.getDouble("screenAspectRatio").toFloat(),
+                        roiLeft = root.getDouble("roiLeft").toFloat(),
+                        roiTop = root.getDouble("roiTop").toFloat(),
+                        roiRight = root.getDouble("roiRight").toFloat(),
+                        roiBottom = root.getDouble("roiBottom").toFloat(),
+                        slotCentersX = (0 until centers.length()).map { centers.getDouble(it).toFloat() },
+                        slotCenterY = root.getDouble("slotCenterY").toFloat(),
+                        slotHalfWidth = root.getDouble("slotHalfWidth").toFloat(),
+                        slotHalfHeight = root.getDouble("slotHalfHeight").toFloat(),
+                        verifiedOnDevice = root.getBoolean("verifiedOnDevice") && allowVerifiedProfile
+                    )
+                    value.takeIf { ShopRegionCalibrationFactory.isGeometricallyValid(it) }
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 }
