@@ -1,0 +1,67 @@
+name: Extract native-resolution JCC calibration windows
+
+on:
+  push:
+    branches:
+      - video-frame-extract-20261229
+    paths:
+      - .github/workflows/video-hires-windows.yml
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Download and verify the uploaded recording
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL='https://github.com/luozhiwei333/ChessCoachAndroid/releases/download/video-test-2026-12-29/Screenrecording_20261229_140022_com.tencent.jkchess.mp4'
+          curl -fL --retry 3 --retry-delay 5 --connect-timeout 30 "$URL" -o match.mp4
+          echo 'a8b1bbccc009645feb87d8008ad8e34e2e36fd4c72cf3b48a28a71bb48b3479b  match.mp4' | sha256sum -c -
+      - name: Probe source and extract native-resolution calibration windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          mkdir -p hires
+          ffprobe -v error -select_streams v:0 \
+            -show_entries stream=width,height,r_frame_rate,avg_frame_rate,duration \
+            -show_entries format=duration,size -of json match.mp4 > hires/source-video-metadata.json
+          extract_window() {
+            local label="$1" start="$2" duration="$3"
+            mkdir -p "hires/$label"
+            ffmpeg -hide_banner -loglevel error -ss "$start" -i match.mp4 -t "$duration" \
+              -vf "fps=2" -q:v 2 "hires/$label/frame-%02d.jpg"
+          }
+          extract_window "11m07-11m13" "00:11:07" 6
+          extract_window "11m24-11m30" "00:11:24" 6
+          extract_window "18m23-18m30" "00:18:23" 7
+          extract_window "29m38-29m44" "00:29:38" 6
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("hires")
+          meta=json.loads((p/"source-video-metadata.json").read_text())
+          records=[]
+          starts={"11m07-11m13":667,"11m24-11m30":684,"18m23-18m30":1103,"29m38-29m44":1778}
+          for folder,start in starts.items():
+              for i,f in enumerate(sorted((p/folder).glob("*.jpg"))):
+                  records.append({"file":str(f),"source_timestamp_seconds":start+i*0.5,
+                                  "source_timestamp_mm_ss":f"{int((start+i*0.5)//60):02d}:{int((start+i*0.5)%60):02d}"})
+          (p/"frame-index.json").write_text(json.dumps({"source":meta,"frames":records},ensure_ascii=False,indent=2))
+          print("Native-resolution frames:",len(records))
+          print("Source video:",meta)
+          PY
+      - name: Upload native-resolution windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: jcc-native-calibration-windows
+          path: hires/
+          if-no-files-found: error
+          retention-days: 14
