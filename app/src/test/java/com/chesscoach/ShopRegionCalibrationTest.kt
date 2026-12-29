@@ -203,3 +203,4 @@ class ShopRegionCalibrationTest {
         )
         assertFalse(upperCalibration.matchesCandidateRowGeometry(displaced))
     }
+}

@@ -1100,6 +1100,6 @@ For each future work session, append:
 
 ## 0.4.20 — repair mobile shop geometry regression test scope (2026-12-29)
 
-- The 0.4.19 CI run compiled the production Android sources and APK assembly, but failed while compiling JVM tests: three new calibrated upper-shop tests had been placed after the test class closing brace, so their fixture helper `row()` was out of scope.
-- Moved the three regression tests back inside `ShopRegionCalibrationTest`; no production filtering behavior was changed in this repair.
+- The first 0.4.20 CI run compiled production Android Kotlin sources, then failed JVM test compilation because the `ShopRegionCalibrationTest` class closing brace was missing after the three new upper-shop regression tests.
+- Restored the final class brace. No production filtering behavior was changed in this syntax-only repair.
 - Bumped app to 0.4.20 / versionCode 24 and updated CI package identity verification. The exact-head CI must pass unit tests, APK build, persistent signing verification and artifact upload before distribution.
