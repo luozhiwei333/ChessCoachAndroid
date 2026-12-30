@@ -46,6 +46,7 @@ object BoardFrameScanAssembler {
         assessments: List<BoardCellVisualAssessment>,
         minimumConfidence: Float = 0.90f
     ): Result {
+        val validMinimumConfidence = minimumConfidence.isFinite() && minimumConfidence in 0f..1f
         val validGeometry = geometry?.takeIf {
             it.isValidFor(width, height, gameBuild)
         }
@@ -54,7 +55,7 @@ object BoardFrameScanAssembler {
             repeat(9) { add(BoardScanRegion.BENCH to it) }
         }
         val grouped = assessments.groupBy { it.region to it.index }
-        val cells = if (validGeometry == null || frameId.isBlank()) {
+        val cells = if (validGeometry == null || frameId.isBlank() || !validMinimumConfidence) {
             emptyList()
         } else expected.map { key ->
             val matches = grouped[key].orEmpty()
