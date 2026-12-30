@@ -1626,3 +1626,13 @@ For each future work session, append:
 - Audited `CaptureService`: it currently does not reference `BoardGridGeometrySecureStore`, `BoardCellScanPipeline`, or a live board calibration profile. The screenshot path already has the full-resolution `sourceBitmap` and an existing pixel buffer used for board-unit candidate diagnostics; avoid creating a second capture service or implying that this diagnostic detector is a trusted 37-cell mapper.
 - Corrected stale statements in `docs/BOARD_CALIBRATION_PROFILE.md`: geometry Keystore persistence is implemented, but still lacks target-device verification; empty-appearance profile persistence and the live calibration/capture workflow remain outstanding.
 - No production behavior was changed in this documentation reconciliation. Next engineering milestone remains the real calibration acquisition workflow, followed by authenticated empty-profile persistence and same-frame CaptureService scan integration. Keep all board cells UNKNOWN and actions gated until the complete evidence chain is real and verified.
+
+
+## Session update — 2026-12-30 (authenticated empty-board appearance persistence)
+
+- Added schema-versioned BoardCellEmptyAppearanceProfileCodec for all 37 cell references, including per-cell normalized ROI, 48-value RGB descriptor, and threshold.
+- Ordinary JSON decoding always yields an untrusted profile. The authenticated decoder is internal and restores trust only at the Keystore-store boundary.
+- Added BoardCellEmptyAppearanceSecureStore using a dedicated Android Keystore HMAC-SHA256 key and exact-JSON MAC verification. Save/load bind the profile to the verified geometry calibration ID, game build, capture dimensions/aspect ratio, and full 28+9 reference set. Missing keys/MAC, tampering, malformed data, or mismatch fail closed.
+- Cache key includes capture width/height, game build, and geometry calibration ID; authenticated load validates the binding before returning a profile.
+- Added codec tests for trust downgrade, authenticated restoration boundary, malformed/incomplete references, descriptor length, and duplicate cell identity.
+- This commit adds production persistence primitives only. The profile acquisition workflow, multi-frame freshness validation, UI, CaptureService integration, and target-device Keystore verification remain outstanding. No live scan or automatic-action readiness is claimed.

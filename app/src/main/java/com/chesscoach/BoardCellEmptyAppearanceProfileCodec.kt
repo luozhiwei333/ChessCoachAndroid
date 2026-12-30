@@ -42,7 +42,8 @@ object BoardCellEmptyAppearanceProfileCodec {
     private fun decodeInternal(
         json: String,
         authenticated: Boolean
-    ): BoardCellEmptyAppearanceProfile? = try {
+    ): BoardCellEmptyAppearanceProfile? {
+        return try {
         val root = JSONObject(json)
         if (root.getInt("schemaVersion") != SCHEMA_VERSION) return null
         val array = root.getJSONArray("references")
@@ -76,7 +77,8 @@ object BoardCellEmptyAppearanceProfileCodec {
         ) else BoardCellEmptyAppearanceProfile.fromUntrustedStorage(
             calibrationId, gameBuild, aspectRatio, frameId, references
         )
-    } catch (_: Exception) {
-        null
+        } catch (_: Exception) {
+            null
+        }
     }
 }
