@@ -55,7 +55,7 @@ The arrays above are abbreviated for illustration only: production decoding requ
 - Implemented: process-local five-frame capture history bound to ImageReader frame IDs, monotonic callback timestamps, original dimensions, installed game build and preview SHA-256; an in-game overlay lets the user label all 37 board/bench centers in each of three independent frames, verifies ordered-index stability, and saves the result through the Android Keystore HMAC store.
 - Not yet implemented/validated: target-device calibration accuracy and Keystore behavior, production positive unit-to-cell mapping, champion identity, validated occlusion detection, and agent action gating. The manual 37-point-per-frame workflow is intentionally conservative and has not been tested on the target phone. The CaptureService does publish HUD/shop frames to `LatestAgentFrameStore`, and the network monitor is instantiated, but the `SingleStepAgentCoordinator` and `CalibratedShopGestureExecutor` are not wired into a single runtime owner; board evidence is not supplied to the frame encoder.
 - No real-device geometry profile is bundled. Synthetic test fixtures are not device calibration.
-- Next: validate the new in-game three-frame 37-anchor workflow on a real device, then build the explicitly labeled empty-board appearance acquisition flow. Keep unvalidated scan results out of the agent action path.
+- Next: validate the in-game three-frame 37-anchor and empty-appearance workflows on a real device. Keep unvalidated scan results out of the agent action path.
 
 
 ## Device-local authenticated persistence foundation
@@ -78,7 +78,7 @@ CaptureService now calls this pipeline on the exact MediaProjection-derived bitm
 
 The active CaptureService now reuses the pixel buffer already produced for BoardUnitVision and invokes BoardCellScanPipeline on the same captured frame when both authenticated geometry and empty-appearance profiles are available. The frame ID is shared with the downstream OCR/shop observation path. The service records only a reason code and aggregate cell-state counts when the scan status changes.
 
-This is diagnostic-only. No positive unit-to-cell evidence or validated occlusion evidence is supplied, so occupied/changed cells remain UNKNOWN and complete coverage is not expected during ordinary gameplay. The scan is not passed to AgentFrameEncoder, LatestAgentFrameStore, the coordinator, or any action executor. Missing or mismatched profiles remain fail-closed. The manual geometry UI is implemented but not yet device-validated; empty-appearance acquisition, target-device Keystore validation, and positive occupancy mapping are still outstanding.
+This is diagnostic-only. No positive unit-to-cell evidence or validated occlusion evidence is supplied, so occupied/changed cells remain UNKNOWN and complete coverage is not expected during ordinary gameplay. The scan is not passed to AgentFrameEncoder, LatestAgentFrameStore, the coordinator, or any action executor. Missing or mismatched profiles remain fail-closed. The manual geometry UI and empty-appearance acquisition overlay are implemented but not yet device-validated; target-device Keystore validation and positive occupancy mapping are still outstanding.
 
 
 ## Capture-bound calibration frame history

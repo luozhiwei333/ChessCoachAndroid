@@ -1883,3 +1883,30 @@ For each future work session, append:
 
 ### Next
 - Run exact-HEAD CI for this correction, then implement the empty-board appearance acquisition overlay with fresh capture-session-bound frames, explicit all-37-empty confirmation, stable per-cell descriptors, geometry-derived non-overlapping ROIs, and Keystore-backed save. Keep scan output diagnostic-only.
+
+
+## Session update — 2026-12-31 (in-game empty-appearance acquisition overlay)
+
+### Exact prior checkpoint
+- Exact-HEAD workflow run 52805512573 passed for commit d0b7e22668d8e265b887d5ffe6f2d1209f09b13e.
+- All steps passed: work-log freshness, visual asset tests, cloud gateway tests, PP-OCRv6 model verification, Android unit tests/build, persistent APK signing and identity verification, and artifact upload.
+- Artifact ChessCoach-debug, ID 18264231699, size 52,686,377 bytes, SHA-256 2976d52e19f4c255ac0d50726787be3d4179311e9a10cdf5cce0d27971323541. CI evidence only.
+
+### Implemented
+- Added geometry-derived conservative sampling ROI generation for all 37 board/bench cells. It uses nearest-center spacing, clamps to normalized frame bounds, and rejects malformed, duplicate, too-small, or overlapping regions.
+- Added a floating in-game empty-appearance calibration overlay. It requires a currently trusted geometry profile for the installed game build, three recent frames from one active MediaProjection session, unique frame IDs, monotonic capture timestamps, matching source dimensions/build, and fresh frame age.
+- The operator must inspect all three original captured previews and explicitly confirm that all 28 board cells and 9 bench slots are empty in every frame. The overlay draws the generated sampling regions and refuses save until all three frames have been visited and confirmation is checked.
+- The overlay converts owned preview bitmaps into synchronous frame samples, invokes the existing per-cell temporal stability verifier, and saves only through BoardCellEmptyAppearanceSecureStore (Android Keystore HMAC). No profile is saved if any cell descriptor is unstable or metadata is stale/mismatched.
+- Added unit tests for 37 valid, centered, pairwise non-overlapping geometry-derived ROIs and rejection of malformed/duplicate geometry.
+- Integrated a separate 空棋盘校准 floating-assistant control. It shares the existing board-calibration pause/lifecycle gate; hide, recognition pause, capture release and service destruction dismiss the overlay.
+- The resulting profile remains diagnostic-only. It is not wired into AgentFrameEncoder, cloud strategy or action execution.
+
+### Remaining verification/risk
+- History stores 640px preview bitmaps while CaptureService classifies the current source bitmap at its processing resolution. Descriptors are normalized 4×4 RGB averages, but cross-resolution consistency and thresholds still need synthetic scale tests and eventual target-device validation.
+- The operator's empty-state confirmation is a human assertion, not a visual proof. Hidden units, animations, overlays, or effects can contaminate the profile; temporal stability only rejects changes across the three frames.
+- No real-device geometry/empty profile or target-device Keystore verification exists. Do not enable action use of these diagnostic scan results.
+
+### Next
+- Run exact-HEAD CI and resolve compile/unit-test failures before further feature work.
+- Add scale-consistency tests for preview-derived descriptors versus runtime-resolution frames; if they fail, bind acquisition and classification to a common deterministic sampling resolution.
+- Continue only after CI; then assess diagnostic coverage and implement positive unit-to-cell evidence separately.

@@ -67,6 +67,7 @@ class CaptureService : Service() {
     private var compactBadge: TextView? = null
     private var shopCalibrationOverlay: ShopCalibrationOverlay? = null
     private var boardGeometryCalibrationOverlay: BoardGeometryCalibrationOverlay? = null
+    private var boardEmptyAppearanceCalibrationOverlay: BoardEmptyAppearanceCalibrationOverlay? = null
     @Volatile private var shopCalibrationActive = false
     @Volatile private var boardCalibrationActive = false
     @Volatile private var lastShopQualityDiagnosticReason: String? = null
@@ -327,6 +328,8 @@ class CaptureService : Service() {
             shopCalibrationOverlay = null
             boardGeometryCalibrationOverlay?.dismiss()
             boardGeometryCalibrationOverlay = null
+            boardEmptyAppearanceCalibrationOverlay?.dismiss()
+            boardEmptyAppearanceCalibrationOverlay = null
             shopCalibrationActive = false
             boardCalibrationActive = false
             releaseCapture(true)
@@ -1301,6 +1304,9 @@ class CaptureService : Service() {
             shopCalibrationOverlay = null
             boardGeometryCalibrationOverlay?.dismiss()
             boardGeometryCalibrationOverlay = null
+            boardEmptyAppearanceCalibrationOverlay?.dismiss()
+            boardEmptyAppearanceCalibrationOverlay = null
+            boardCalibrationActive = false
             try {
                 overlay?.let { if (it.isAttachedToWindow) windowManager?.removeView(it) }
                 compactBadge?.let { if (it.isAttachedToWindow) windowManager?.removeView(it) }
@@ -1427,7 +1433,11 @@ class CaptureService : Service() {
                     }
                     boardCalibrationRow.addView(
                         overlayButton("棋盘格位校准") { openBoardGeometryCalibrationOverlay() },
-                        LinearLayout.LayoutParams(-1, dp(36))
+                        LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(5) }
+                    )
+                    boardCalibrationRow.addView(
+                        overlayButton("空棋盘校准") { openBoardEmptyAppearanceCalibrationOverlay() },
+                        LinearLayout.LayoutParams(0, dp(36), 1f)
                     )
                     panel.addView(boardCalibrationRow)
                     overlay = panel
@@ -1578,6 +1588,8 @@ class CaptureService : Service() {
                 shopCalibrationOverlay?.dismiss()
                 shopCalibrationOverlay = null
                 shopCalibrationActive = false
+                boardEmptyAppearanceCalibrationOverlay?.dismiss()
+                boardEmptyAppearanceCalibrationOverlay = null
                 boardGeometryCalibrationOverlay?.dismiss()
                 val wm = windowManager ?: (getSystemService(WINDOW_SERVICE) as WindowManager).also {
                     windowManager = it
@@ -1620,6 +1632,66 @@ class CaptureService : Service() {
         }
     }
 
+
+    private fun openBoardEmptyAppearanceCalibrationOverlay() {
+        if (!recognitionEnabled) {
+            android.widget.Toast.makeText(this, "请先在悬浮窗开启识别，再进行空棋盘校准。", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        if (ChessCoachAccessibilityService.foregroundStatusCode() != "target_game_foreground") {
+            android.widget.Toast.makeText(this, "请先切回金铲铲真实对局，再进行空棋盘校准。", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        mainHandler.post {
+            if (serviceDestroyed || !overlayEnabled) return@post
+            try {
+                shopCalibrationOverlay?.dismiss()
+                shopCalibrationOverlay = null
+                shopCalibrationActive = false
+                boardGeometryCalibrationOverlay?.dismiss()
+                boardGeometryCalibrationOverlay = null
+                boardEmptyAppearanceCalibrationOverlay?.dismiss()
+                val wm = windowManager ?: (getSystemService(WINDOW_SERVICE) as WindowManager).also {
+                    windowManager = it
+                }
+                val calibration = BoardEmptyAppearanceCalibrationOverlay(
+                    context = this,
+                    windowManager = wm,
+                    onDismissed = {
+                        boardCalibrationActive = false
+                        boardEmptyAppearanceCalibrationOverlay = null
+                        log("游戏内空棋盘外观校准悬浮层已关闭")
+                    },
+                    onCalibrationSaved = {
+                        lastBoardScanDiagnosticReason = null
+                        recordAgentDiagnostic(
+                            AgentDiagnosticEvent.Category.CAPTURE,
+                            AgentDiagnosticEvent.Outcome.SUCCEEDED,
+                            "board_empty_appearance_calibration_saved"
+                        )
+                    }
+                )
+                boardCalibrationActive = true
+                if (calibration.show()) {
+                    boardEmptyAppearanceCalibrationOverlay = calibration
+                    recordAgentDiagnostic(
+                        AgentDiagnosticEvent.Category.CAPTURE,
+                        AgentDiagnosticEvent.Outcome.STARTED,
+                        "board_empty_appearance_calibration_opened"
+                    )
+                    log("游戏内空棋盘外观校准已打开；等待三帧人工确认和稳定性验证")
+                } else {
+                    boardCalibrationActive = false
+                }
+            } catch (error: Exception) {
+                boardCalibrationActive = false
+                boardEmptyAppearanceCalibrationOverlay = null
+                log("打开空棋盘外观校准失败：" + (error.message ?: "unknown"))
+                android.widget.Toast.makeText(this, "打开空棋盘校准失败。", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private fun openShopCalibrationOverlay() {
         if (!recognitionEnabled) {
             android.widget.Toast.makeText(this, "请先在悬浮窗开启识别，再进行商店校准。", android.widget.Toast.LENGTH_LONG).show()
@@ -1638,6 +1710,8 @@ class CaptureService : Service() {
             try {
                 boardGeometryCalibrationOverlay?.dismiss()
                 boardGeometryCalibrationOverlay = null
+                boardEmptyAppearanceCalibrationOverlay?.dismiss()
+                boardEmptyAppearanceCalibrationOverlay = null
                 boardCalibrationActive = false
                 val wm = windowManager ?: (getSystemService(WINDOW_SERVICE) as WindowManager).also { windowManager = it }
                 shopCalibrationOverlay?.dismiss()
@@ -1775,6 +1849,8 @@ class CaptureService : Service() {
         shopCalibrationOverlay = null
         boardGeometryCalibrationOverlay?.dismiss()
         boardGeometryCalibrationOverlay = null
+        boardEmptyAppearanceCalibrationOverlay?.dismiss()
+        boardEmptyAppearanceCalibrationOverlay = null
         shopCalibrationActive = false
         boardCalibrationActive = false
         try {
@@ -1824,6 +1900,8 @@ class CaptureService : Service() {
         shopCalibrationOverlay = null
         boardGeometryCalibrationOverlay?.dismiss()
         boardGeometryCalibrationOverlay = null
+        boardEmptyAppearanceCalibrationOverlay?.dismiss()
+        boardEmptyAppearanceCalibrationOverlay = null
         releaseCapture(true)
 
         if (recognizerCreated) {
