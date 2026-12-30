@@ -8,7 +8,7 @@ import org.json.JSONObject
 object BoardGridGeometryCodec {
     private const val SCHEMA_VERSION = 1
 
-    fun decode(json: String, allowVerifiedProfile: Boolean = false): BoardGridGeometryCalibration? {
+    fun decode(json: String): BoardGridGeometryCalibration? {
         return try {
             val root = JSONObject(json)
             if (root.getInt("schemaVersion") != SCHEMA_VERSION) return null
@@ -17,7 +17,6 @@ object BoardGridGeometryCodec {
             if (boardJson.length() != 28 || benchJson.length() != 9) return null
             val board = (0 until boardJson.length()).map { point(boardJson.getJSONObject(it)) }
             val bench = (0 until benchJson.length()).map { point(benchJson.getJSONObject(it)) }
-            val requestedVerified = root.getBoolean("verifiedOnDevice")
             val calibration = BoardGridGeometryCalibration(
                 calibrationId = root.getString("calibrationId"),
                 gameBuild = root.getString("gameBuild"),
@@ -26,7 +25,7 @@ object BoardGridGeometryCodec {
                 detectionToleranceY = root.getDouble("detectionToleranceY").toFloat(),
                 boardCellCenters = board,
                 benchSlotCenters = bench,
-                verifiedOnDevice = requestedVerified && allowVerifiedProfile
+                verifiedOnDevice = false
             )
             if (calibration.hasValidGeometry()) calibration else null
         } catch (_: Exception) {
