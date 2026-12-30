@@ -75,3 +75,22 @@ The overlay toggles within half-second intervals: 11:27.0 is positive but 11:27.
 ## Calibration-model boundary to resolve before live integration
 
 The current experimental `BoardAnchor` contains both `detectionCenter` and `boardPosition`; the unit adapter currently compares a detected green-health-bar center to `detectionCenter`, while the calibration verifier requires all 37 configured centers to be reproduced in every verification frame. These meanings are not yet proven compatible with real match occupancy: a real board is sparse, units have different health-bar vertical offsets, and a frame cannot contain 37 occupied units. Before connecting this path to live observations, separate (a) static board-cell/bench geometry landmarks from (b) per-frame unit detections and occupancy classification. The 37-cell coverage verifier remains a per-frame OCCUPIED/EMPTY/UNKNOWN/OCCLUDED contract, not a requirement to have 37 units on screen.
+
+
+## Full-video theme and phase sweep from the 1-fps timeline
+
+Downloaded and reviewed the 121 contact sheets from dense Artifact `18160810197` (1,933 one-second samples). The following intervals are useful targets for the next native-resolution extraction; labels below are coarse contact-sheet observations, not final own/opponent ground truth.
+
+| Source interval | Dense contact sheet | Coarse visual label | Why it matters |
+|---|---|---|---|
+| 07:28–07:43 | `dense-029.jpg` | Green/forest arena; mostly battle/transition, then pink shop scene | Background/theme variation and potential board-switch/scouting negative |
+| 08:32–08:47 | `dense-033.jpg` | Purple arena; battle and player-list UI | Strong non-pink background negative |
+| 10:08–10:23 | `dense-039.jpg` | Pink shop/transition followed by icy-blue arena; augment/modal appears | Theme transition, modal occlusion, and screen-state classification |
+| 21:04–21:19 | `dense-080.jpg` | Special circular carousel/selection arena | Must be classified as a special phase, not forced into the normal 7×4 board geometry |
+| 27:28–27:43 | `dense-104.jpg` | Icy-blue arena with dense combat | Combat-phase and effects/occlusion samples |
+| 28:32–28:47 | `dense-108.jpg` | Pink own-board-looking scene, 9/9; shop cards open/close | High-occupancy board and shop/modal overlay examples |
+| 29:20–29:35 | `dense-111.jpg` | Icy-blue arena transitions through dark/loading frames into pink shop | Board identity, transition detection, and phase boundaries |
+
+The dense timeline confirms that one match recording contains multiple board themes and special layouts. The detector must not assume one background palette or interpret every centered arena as the user's own board. Before board-unit analysis, a screen-state gate must distinguish own board, opponent/scouting board, carousel/special selection, combat, shop/modal, loading and unknown. Until this is validated, opponent/special-phase frames must not enter the trusted own-board observation path.
+
+A follow-up native-resolution extraction was queued on the video-processing branch with six additional 16-second windows (07:28, 08:32, 10:08, 21:04, 27:28, 29:20), alongside the four previously extracted calibration windows. Workflow run: `52664281571`; its artifact is not yet available at the time of this note.
