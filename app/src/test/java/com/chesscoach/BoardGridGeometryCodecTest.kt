@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.json.JSONObject
 import org.junit.Test
 
 class BoardGridGeometryCodecTest {
@@ -26,14 +27,16 @@ class BoardGridGeometryCodecTest {
         )
     }
 
-    @Test fun roundTripsStaticGeometryButDoesNotTrustVerifiedFlagByDefault() {
+    @Test fun roundTripsStaticGeometryButNeverRestoresPersistedTrust() {
         val encoded = BoardGridGeometryCodec.encode(calibration())
         val untrusted = BoardGridGeometryCodec.decode(encoded)!!
         assertFalse(untrusted.verifiedOnDevice)
-        val trusted = BoardGridGeometryCodec.decode(encoded, allowVerifiedProfile = true)!!
-        assertTrue(trusted.verifiedOnDevice)
-        assertEquals(calibration().boardCellCenters, trusted.boardCellCenters)
-        assertEquals(calibration().benchSlotCenters, trusted.benchSlotCenters)
+        assertEquals(calibration().boardCellCenters, untrusted.boardCellCenters)
+        assertEquals(calibration().benchSlotCenters, untrusted.benchSlotCenters)
+        val forgedVerified = JSONObject(encoded).put("verifiedOnDevice", true).toString()
+        val explicitUnverified = JSONObject(encoded).put("verifiedOnDevice", false).toString()
+        assertFalse(BoardGridGeometryCodec.decode(forgedVerified)!!.verifiedOnDevice)
+        assertFalse(BoardGridGeometryCodec.decode(explicitUnverified)!!.verifiedOnDevice)
     }
 
     @Test fun rejectsUnknownSchemaPartialAndDuplicateGeometry() {
