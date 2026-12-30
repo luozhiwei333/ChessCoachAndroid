@@ -55,7 +55,7 @@ class UnitGroundPointCalibrationVerifierTest {
 
     @Test fun rejectsInsufficientFrameSpanAndMissingBenchLabels() {
         val short = draft().copy(samples = draft().samples.map {
-            it.copy(capturedAtElapsedRealtimeMs = 10_000L)
+            it.copy(capturedAtElapsedRealtimeMs = 10_000L + it.frameId.substringAfterLast("-").toLong() * 100L)
         })
         assertEquals("insufficient_frame_time_span",
             UnitGroundPointCalibrationVerifier.verify(short, geometry).reason)

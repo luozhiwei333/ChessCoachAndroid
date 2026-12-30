@@ -1937,3 +1937,9 @@ For each future work session, append:
 - Added JVM tests for successful offset derivation and rejection of insufficient temporal span, missing bench labels, large residuals, wrong geometry identity, and duplicate labels.
 - This is a calibration verifier only. It does not fabricate calibration samples, persist a profile, detect health bars more accurately, or authorize occupancy evidence. The actual user-facing labeling/Keystore path and target-device validation remain outstanding.
 - Next: exact-HEAD CI; then connect manually labeled capture samples to this verifier and secure store before any positive occupancy evidence is emitted.
+
+
+### CI correction — ground-point verifier fixture
+- Exact-HEAD run 52808937411 reached Android unit tests; compile and APK assembly succeeded, but one new test failed because its "short time span" fixture assigned the exact same timestamp to all three distinct frames. The verifier correctly rejected the non-monotonic/equal timestamps before evaluating the minimum span.
+- Corrected the fixture to use strictly increasing timestamps only 100 ms apart, so it now tests the intended `insufficient_frame_time_span` rejection instead of the earlier monotonicity guard.
+- No production logic was weakened. Re-run exact-HEAD CI before proceeding.
