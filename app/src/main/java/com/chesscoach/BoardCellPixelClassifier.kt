@@ -1,5 +1,6 @@
 package com.chesscoach
 
+import java.util.Collections
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -49,8 +50,18 @@ class BoardCellEmptyAppearanceProfile private constructor(
     val frameAspectRatio: Float,
     val calibrationFrameId: String,
     val verifiedOnDevice: Boolean,
-    val references: List<BoardCellEmptyReference>
+    references: List<BoardCellEmptyReference>
 ) {
+    // Copy and wrap both collection levels: callers must not be able to mutate
+    // trusted calibration evidence after the profile has passed validation.
+    val references: List<BoardCellEmptyReference> = Collections.unmodifiableList(
+        references.map { reference ->
+            reference.copy(
+                rgbGridDescriptor = Collections.unmodifiableList(reference.rgbGridDescriptor.toList())
+            )
+        }
+    )
+
     fun isValid(): Boolean {
         if (!verifiedOnDevice || calibrationId.isBlank() || gameBuild.isBlank() ||
             calibrationFrameId.isBlank() || !frameAspectRatio.isFinite() || frameAspectRatio <= 1f ||
