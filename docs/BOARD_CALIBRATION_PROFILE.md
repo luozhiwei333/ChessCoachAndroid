@@ -53,3 +53,10 @@ The arrays above are abbreviated for illustration only: production decoding requ
 - Not implemented: real-device coordinate acquisition, stable-frame/freshness collector, calibration UI and explicit user confirmation, Keystore-authenticated persistence, CaptureService integration, live 37-cell scanning, and agent action gating. The CaptureService does publish HUD/shop frames to `LatestAgentFrameStore`, and the network monitor is instantiated, but the `SingleStepAgentCoordinator` and `CalibratedShopGestureExecutor` are not wired into a single runtime owner; board evidence is not supplied to the frame encoder.
 - No real-device geometry profile is bundled. Synthetic test fixtures are not device calibration.
 - Next: build the acquisition flow around actual target-device frames; bind each sample to capture-session/frame freshness and exact game build; add explicit user confirmation and Keystore-backed integrity; then connect the scanner to CaptureService with fail-closed UNKNOWN behavior for missing, stale, mismatched or ambiguous calibration. Keep unvalidated scan results out of the agent action path.
+
+
+## Device-local authenticated persistence foundation
+
+`BoardGridGeometrySecureStore` provides an Android Keystore HMAC-SHA256 persistence boundary for a verified 28+9 geometry profile. Save requires the profile to validate against active width, height, and exact game build. Load authenticates the exact JSON before restoring the in-memory verified flag, then revalidates dimensions, aspect ratio, and build. Missing/invalid MAC or key, malformed data, and mismatched runtime dimensions/build return no trusted profile.
+
+This is persistence infrastructure only. No production calibration UI, stable-frame collector, real-device geometry sample, empty-appearance profile store, or CaptureService board scanner is connected yet. Synthetic unit tests do not establish game-layout accuracy.

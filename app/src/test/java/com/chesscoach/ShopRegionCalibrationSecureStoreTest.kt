@@ -8,11 +8,11 @@ class ShopRegionCalibrationSecureStoreTest {
     @Test fun hmacRejectsPayloadAndSignatureTampering() {
         val key = SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "HmacSHA256")
         val payload = """{"calibrationId":"device-profile","slotCentersX":[0.1,0.3,0.5,0.7,0.9]}"""
-        val signature = ShopRegionCalibrationMac.sign(payload, key)!!
-        assertTrue(ShopRegionCalibrationMac.verify(payload, signature, key))
-        assertFalse(ShopRegionCalibrationMac.verify(payload + " ", signature, key))
+        val signature = DeviceProfileMac.sign(payload, key)!!
+        assertTrue(DeviceProfileMac.verify(payload, signature, key))
+        assertFalse(DeviceProfileMac.verify(payload + " ", signature, key))
         val altered = signature.clone().also { it[0] = (it[0].toInt() xor 1).toByte() }
-        assertFalse(ShopRegionCalibrationMac.verify(payload, altered, key))
+        assertFalse(DeviceProfileMac.verify(payload, altered, key))
     }
 
     @Test fun authenticatedDecodeAloneCanRestoreTrust() {

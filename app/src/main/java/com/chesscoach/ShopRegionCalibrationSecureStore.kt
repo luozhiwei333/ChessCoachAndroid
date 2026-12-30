@@ -23,7 +23,7 @@ object ShopRegionCalibrationSecureStore {
         if (!profile.verifiedOnDevice || !ShopRegionCalibrationFactory.isGeometricallyValid(profile)) return false
         val json = try { ShopRegionCalibrationCodec.encode(profile) } catch (_: Exception) { return false }
         val key = getOrCreateKey() ?: return false
-        val mac = ShopRegionCalibrationMac.sign(json, key) ?: return false
+        val mac = DeviceProfileMac.sign(json, key) ?: return false
         val ok = try {
             context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putString(PROFILE, json).putString(SIGNATURE, Base64.encodeToString(mac, Base64.NO_WRAP)).commit()
@@ -41,7 +41,7 @@ object ShopRegionCalibrationSecureStore {
         val result = if (json != null && !encoded.isNullOrBlank()) {
             val key = existingKey()
             val signature = try { Base64.decode(encoded, Base64.NO_WRAP) } catch (_: IllegalArgumentException) { null }
-            if (key != null && signature != null && ShopRegionCalibrationMac.verify(json, signature, key))
+            if (key != null && signature != null && DeviceProfileMac.verify(json, signature, key))
                 ShopRegionCalibrationCodec.decodeAuthenticated(json)?.takeIf { it.verifiedOnDevice }
             else null
         } else null
@@ -74,14 +74,3 @@ object ShopRegionCalibrationSecureStore {
     }
 }
 
-/** Pure HMAC helper for tamper tests without Android Keystore. */
-internal object ShopRegionCalibrationMac {
-    fun sign(payload: String, key: SecretKey): ByteArray? = try {
-        Mac.getInstance("HmacSHA256").run { init(key); doFinal(payload.toByteArray(Charsets.UTF_8)) }
-    } catch (_: Exception) { null }
-
-    fun verify(payload: String, signature: ByteArray, key: SecretKey): Boolean {
-        val expected = sign(payload, key) ?: return false
-        return signature.size == expected.size && MessageDigest.isEqual(expected, signature)
-    }
-}

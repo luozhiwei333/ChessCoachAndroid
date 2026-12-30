@@ -1586,3 +1586,14 @@ For each future work session, append:
 - Legacy profiles without MAC are intentionally rejected and must be recalibrated once.
 - Added `docs/SHOP_CALIBRATION_INTEGRITY.md`.
 - Pending exact-HEAD CI and real-device Keystore verification; do not claim hardware verification until tested.
+
+
+## Session update — 2026-12-30 (board geometry secure persistence foundation)
+
+- Added `BoardGridGeometrySecureStore`, using an Android Keystore HMAC-SHA256 key distinct from the shop calibration key.
+- Save requires a verified geometry that matches active capture dimensions and exact game build. Load authenticates exact serialized JSON, then restores in-memory verified state and rechecks dimensions/build/aspect ratio.
+- Missing or invalid MAC/key, malformed JSON, and stale dimensions/build fail closed.
+- Extracted constant-time HMAC helper as shared `DeviceProfileMac` and reused it for shop and board profile persistence.
+- Updated board calibration documentation: persistence foundation only; calibration UI, stable-frame collector, real-device geometry samples, empty-appearance profile persistence, and CaptureService scanning remain unimplemented.
+- Keystore path is not hardware-verified until tested on the user's phone.
+- Previous exact-HEAD shop Keystore change passed CI: run 52691200363, commit 67902f28ef51c795432d7408fa75b5c7c5bdb690; Debug APK artifact 18214869106 (52,660,123 bytes).
