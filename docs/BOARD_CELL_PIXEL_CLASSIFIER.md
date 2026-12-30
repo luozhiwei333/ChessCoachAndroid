@@ -35,3 +35,17 @@ These tests verify code semantics only. They do not establish accuracy on real J
 - Both positive-unit and occlusion evidence must carry the same calibration ID as the trusted empty-reference profile.
 - Pixel buffer size validation uses 64-bit dimension multiplication to avoid integer overflow in malformed frame metadata.
 - Synthetic tests use distinct cell ROIs and cover duplicate ROI rejection, stale evidence rejection, and calibration mismatch rejection.
+
+
+## Explicit empty-frame profile creation
+
+The profile constructor is now private. A profile can only be created through `fromExplicitlyLabeledEmptyFrame`, which requires:
+
+- A complete frame with a nonblank frame ID and exact pixel-buffer dimensions.
+- A verified device geometry calibration matching the frame dimensions and game build.
+- An explicit operator confirmation that all 37 board/bench cells are empty in that frame.
+- Exactly 37 valid, cell-specific ROIs in board-then-bench order.
+- ROI centers consistent with the corresponding calibrated cell centers.
+- No duplicate or overlapping ROIs.
+
+The factory only creates a calibration profile; it does not persist or activate one, infer that an unlabeled frame is empty, or connect the classifier to CaptureService.
