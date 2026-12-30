@@ -1512,3 +1512,17 @@ For each future work session, append:
 - Added regression coverage for equality, hash stability, destructuring, and copy behavior.
 - Important integration finding: current `CaptureService` and `MainActivity` do not reference `BoardGridGeometryCalibration` or `BoardGridGeometryCodec`. This geometry/classifier path is still isolated from live capture; no real-device board calibration or automated board actions are claimed.
 - Next: run CI for this compatibility change, then design the actual user-confirmed board calibration and persistence flow before connecting per-frame scanning to CaptureService. Persisted verification flags must not be treated as proof without a trusted re-verification path.
+
+
+## Current work session — 2026-12-30 (continued)
+
+### CI and artifact confirmation
+- Workflow run 52688873487 for HEAD 414859d58aae9d2b484de53345c536a7f606b23f completed with conclusion success.
+- Debug APK build and signing/app-identity verification succeeded; artifact ChessCoach-debug (ID 18214697568, 52,654,067 bytes) was uploaded and is not expired at time of check.
+- This is build/CI verification only, not real-device verification.
+
+### Trusted calibration JSON boundary hardening (implementation in progress)
+- Removed the caller-controlled allowVerifiedProfile trust override from board geometry decoding; all JSON-decoded board profiles are forced unverified, regardless of the serialized flag.
+- Applied the same rule to shop calibration decoding. User-tap factory creation remains the trusted in-memory path; JSON restoration no longer grants trust.
+- Updated tests to assert normal and forged verifiedOnDevice=true JSON cannot restore trusted state.
+- Pending: run targeted tests/CI, inspect all call sites, and record final commit/run status. No real-device calibration or capture integration is claimed.
