@@ -1429,3 +1429,16 @@ For each future work session, append:
 - CI discovery for the test commit returned no push workflow run at the time of this checkpoint. The change is implemented but not yet CI-verified; do not claim the new test passed.
 - Scope remains limited to the pure assembly boundary. No pixel classifier, device calibration, CaptureService integration, or live agent action path was added.
 - Next: locate/trigger exact-HEAD Android CI for the code commits, inspect results, then continue pixel-backed classifier design with conservative UNKNOWN/OCCLUDED outcomes.
+
+
+## Session update — 2026-12-30 (threshold hardening CI and pixel classifier prototype)
+
+- Recovered the active branch from GitHub rather than relying on chat context. Starting branch HEAD was `4fcd15fa125098cc4bad5440974635c83adcc92b`.
+- Exact-HEAD Android workflow run `52682452857` (run 816) completed successfully for that HEAD. WORKLOG freshness, visual asset tests, cloud agent gateway tests, PP-OCRv6 model verification, Gradle unit tests, Debug APK build, signing/package identity verification, and artifact upload all passed.
+- Confirmed artifact `ChessCoach-debug`, ID `18212608474`, size 52,647,842 bytes, expires 2027-03-30T04:53:53Z. It belongs to HEAD `4fcd15fa125098cc4bad5440974635c83adcc92b`. It is a CI validation build, not real-device verified and not a full automation release.
+- Added `BoardCellPixelClassifier.kt` (commit `196edec8402581135904ddeec8c69d69d5a58f20`): 4×4 RGB patch descriptors; requires a complete device-verified, build/aspect-pinned 37-cell empty-reference profile; EMPTY only on per-cell reference match; OCCUPIED only from one unique same-frame/same-calibration positive unit mapping; explicit high-confidence occlusion can emit OCCLUDED; changed pixels alone remain UNKNOWN; ambiguous/conflicting evidence fails closed.
+- Added `BoardCellPixelClassifierTest.kt` (commit `74fb3708f2ec42a7bcca6f30053c45df7980453f`) covering descriptor bounds, exact empty-reference match, changed-patch UNKNOWN, positive mapped OCCUPIED, duplicate evidence, occlusion, conflicting evidence, untrusted/mismatched profile, and invalid frame/threshold.
+- Added `docs/BOARD_CELL_PIXEL_CLASSIFIER.md` (commit `f653e45eb851de1174f3c0c72d080944405ea6f3`) documenting semantics and trust boundary.
+- The classifier is a standalone pixel-backed primitive, not wired into CaptureService. No production empty-reference profile, validated mobile positive-unit mapper output, or occlusion detector currently exists. Synthetic tests cannot establish real JCC CN S19 accuracy. Do not publish its results to the agent runtime until those sources are calibrated and real-frame validated.
+- CI for the three classifier/documentation commits is pending; this WORKLOG checkpoint will trigger the exact-HEAD workflow. Do not claim the classifier compiles or its tests pass until that run completes successfully.
+- Next: inspect exact-HEAD CI and repair any failures; review the classifier for correctness/performance; then design a safe capture-time profile acquisition and labeled validation protocol. Do not connect unverified classification to automated actions.
