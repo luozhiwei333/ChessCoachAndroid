@@ -27,10 +27,11 @@ object UnitGroundPointProfileCodec {
     }
 
     /** Trust is restored only after the caller has successfully verified the Keystore MAC. */
-    fun decodeAuthenticated(json: String): UnitGroundPointProfile? = try {
-        val value = JSONObject(json)
-        if (value.getInt("schemaVersion") != SCHEMA_VERSION) return null
-        val profile = UnitGroundPointProfile(
+    fun decodeAuthenticated(json: String): UnitGroundPointProfile? {
+        return try {
+            val value = JSONObject(json)
+            if (value.getInt("schemaVersion") != SCHEMA_VERSION) return null
+            val profile = UnitGroundPointProfile(
             calibrationId = value.getString("calibrationId"),
             gameBuild = value.getString("gameBuild"),
             frameAspectRatio = value.getDouble("frameAspectRatio").toFloat(),
@@ -40,15 +41,16 @@ object UnitGroundPointProfileCodec {
             toleranceY = value.getDouble("toleranceY").toFloat(),
             verifiedOnDevice = true
         )
-        profile.takeIf {
-            it.calibrationId.isNotBlank() && it.gameBuild.isNotBlank() &&
-                it.frameAspectRatio.isFinite() && it.frameAspectRatio > 1f &&
-                it.boardOffsetY.isFinite() && it.boardOffsetY in 0f..0.35f &&
-                it.benchOffsetY.isFinite() && it.benchOffsetY in 0f..0.20f &&
-                it.toleranceX.isFinite() && it.toleranceX in 0.001f..0.08f &&
-                it.toleranceY.isFinite() && it.toleranceY in 0.001f..0.08f
+            profile.takeIf {
+                it.calibrationId.isNotBlank() && it.gameBuild.isNotBlank() &&
+                    it.frameAspectRatio.isFinite() && it.frameAspectRatio > 1f &&
+                    it.boardOffsetY.isFinite() && it.boardOffsetY in 0f..0.35f &&
+                    it.benchOffsetY.isFinite() && it.benchOffsetY in 0f..0.20f &&
+                    it.toleranceX.isFinite() && it.toleranceX in 0.001f..0.08f &&
+                    it.toleranceY.isFinite() && it.toleranceY in 0.001f..0.08f
+            }
+        } catch (_: Exception) {
+            null
         }
-    } catch (_: Exception) {
-        null
     }
 }
