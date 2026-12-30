@@ -1491,3 +1491,15 @@ For each future work session, append:
 - Commits: source `0fea2c22404ac3aa70a81f11617fdef9777bad8b`; tests `7ac00fda897054e0b54fe4f5f942972bccb3403e`; documentation commit is recorded in GitHub history.
 - This is a profile-integrity hardening change only. It does not create a real-device calibration, add calibration persistence/UI, connect the classifier to CaptureService, or enable board actions. Exact-HEAD CI is required before claiming the new test passes.
 - Next: verify this exact HEAD in CI, then continue toward a user-confirmed calibration acquisition path using real target-device frames. Keep unvalidated scan output out of the agent action path.
+
+
+## Session update — 2026-12-30 (immutable verified board geometry)
+
+- Rechecked exact-HEAD CI run 52687504817 (Run 836) for commit `7477952fc4e31116bf578aac4ccf4e21125fb0ca`: all jobs succeeded, including Gradle tests, Debug APK build, signing/package identity verification, and artifact upload.
+- Confirmed artifact `ChessCoach-debug`, ID `18214657896`, size 52,653,725 bytes, expires 2027-03-30T05:32:30Z. This artifact corresponds to the immutable empty-profile change and is not real-device verified.
+- Continued the trust-boundary review and found that `BoardGridGeometryCalibration` exposed caller-owned mutable coordinate lists. A verified geometry could therefore be changed after validation by mutating the original list or a list obtained from the object.
+- Changed geometry calibration to defensively copy the 28 board and 9 bench coordinates and expose unmodifiable lists. Preserved the named/default `copy` API used by existing code.
+- Added a regression test that mutates the original input lists and attempts to mutate both exposed lists; the verified geometry must remain unchanged and valid. Updated the board classifier documentation.
+- Commits: geometry source `70f1733cf70e846264253602d8ca9cea4fb46ead`; geometry test `c6385cc272862051ea36a4d5ca76134381e854c9`; documentation commit is recorded in GitHub history.
+- This is a trust-boundary hardening change only. It does not create production calibration data or connect occupancy classification to CaptureService/agent actions. Exact-HEAD CI is pending.
+- Next: verify this exact HEAD in CI; review serialization trust/restore paths and ensure persisted geometry cannot silently regain device-verified status without an explicit trusted restoration decision.
