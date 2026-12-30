@@ -1371,3 +1371,14 @@ For each future work session, append:
 - Fixed the test to use a valid normalized point with a NaN confidence, which reaches the mapper's intended invalid-candidate rejection branch. Test fix commit: 5bda444b4e1e34dbf9cbf89e56ce9d7383e17224.
 - The failed run produced no verified APK artifact. The fix requires a fresh exact-HEAD CI run; no pass is claimed yet.
 - Parallel workstreams remain: (1) CI/test repair and runtime integration audit; (2) video-backed cross-theme screen/hex-topology analysis; (3) same-frame 37-cell scanner design. No unverified geometry or health-bar offset is authorized for runtime actions.
+
+
+## Session update — 2026-12-30 (runtime integration audit)
+
+- Audited the active-branch `CaptureService.kt` and the agent coordinator contracts after the mapper test repair.
+- `CaptureService` invokes `BoardUnitVision.detect`, temporal tracking, and `BoardVisionAnalyzer.analyze` only for diagnostic logging (`BOARD_CV_META`). This output is not converted into 37 per-cell `OCCUPIED`/`EMPTY`/`UNKNOWN`/`OCCLUDED` evidence.
+- `BoardScanCoverageVerifier` and its tests exist as a pure validator, but no producer or CaptureService call site was found. Its current tests use synthetic complete scans; they do not validate live visual classification.
+- `SingleStepAgentCoordinator` is a one-action, injected coordinator with fresh post-action verification, but the active `CaptureService` contains no coordinator invocation or concrete `AgentObservationSource`/`AgentActionExecutor` adapter. Therefore the Android runtime is not yet running the full observe→cloud decision→execute→verify loop.
+- This is an integration boundary finding, not a code failure. Do not wire current sparse mint-green candidates directly into complete scan evidence: the video audit already showed the detector misses many visible units, and a missing candidate cannot establish an empty cell.
+- The repaired test commit `5bda444b4e1e34dbf9cbf89e56ce9d7383e17224` has a fresh Android workflow run `52681482182` in progress on the subsequent WORKLOG checkpoint; wait for its exact result before claiming CI green.
+- Next parallel tasks: keep validating the mapper/CI, design an explicit per-cell evidence producer with conservative UNKNOWN/OCCLUDED defaults and same-frame provenance, and specify concrete capture/executor adapters only after the producer can supply trusted `GameObservation` evidence.
