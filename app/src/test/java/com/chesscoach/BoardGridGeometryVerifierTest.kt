@@ -127,13 +127,9 @@ class BoardGridGeometryVerifierTest {
         assertTrue(result.accepted)
     }
 
-    @Test fun rejectsDuplicateFramesContentAndUnstableLandmarks() {
+    @Test fun rejectsDuplicateFrameIdsAndUnstableLandmarks() {
         assertEquals("duplicate_frame_id", BoardGridGeometryVerifier.verify(
             calibration(), listOf(sample("f1"), sample("f1"), sample("f3"))
-        ).reason)
-        val duplicateContent = sample("f2").copy(frameFingerprint = sample("f1").frameFingerprint)
-        assertEquals("duplicate_frame_content", BoardGridGeometryVerifier.verify(
-            calibration(), listOf(sample("f1"), duplicateContent, sample("f3"))
         ).reason)
         val shifted = sample("f2").copy(
             detectedBoardCellCenters = sample("f2").detectedBoardCellCenters.mapIndexed { i, p ->
@@ -143,6 +139,19 @@ class BoardGridGeometryVerifierTest {
         assertFalse(BoardGridGeometryVerifier.verify(
             calibration(), listOf(sample("f1"), shifted, sample("f3"))
         ).accepted)
+    }
+
+    @Test fun rejectsCellIndexReorderingEvenWhenTheAnchorSetIsUnchanged() {
+        val reordered = sample("f2").copy(
+            detectedBoardCellCenters = sample("f2").detectedBoardCellCenters.toMutableList().apply {
+                val first = this[0]
+                this[0] = this[1]
+                this[1] = first
+            }
+        )
+        assertEquals("geometry_not_stable_across_frames", BoardGridGeometryVerifier.verify(
+            calibration(), listOf(sample("f1"), reordered, sample("f3"))
+        ).reason)
     }
 
     @Test fun rejectsWrongBuildAspectAndAlreadyVerifiedDraft() {

@@ -1759,3 +1759,13 @@ For each future work session, append:
 - Hardened capture-history lifecycle: clear immediately when source dimensions or game build change (before frame-throttle evaluation), clear on CaptureService capture release, select the newest requested N frames rather than allowing an older retained frame to invalidate a fresh trailing set, and recycle any partial bitmap copies if snapshot copying fails.
 - Updated the capture-history documentation. These changes do not claim a calibration UI or verified geometry; the history remains bounded/process-local.
 - Exact next action: run CI on the corrected HEAD; inspect the full unit-test/build/signing/artifact outcome before further implementation.
+
+
+## Session update — 2026-12-31 (geometry ordering regression)
+
+- CI run `52801325847` for `8050582456e169536e940a6d878000125f2e2bf7` compiled and assembled the APK, but unit tests failed: the old test still expected identical image fingerprints to be rejected after the deliberate policy change allowing independent static frames with identical pixels.
+- Removed the obsolete assertion and retained the positive regression that identical pixels with distinct frame IDs/timestamps are accepted.
+- Source review found a deeper calibration issue: the verifier performed unordered set matching, so swapping two cell indices in a sample could still pass. Changed verification to compare each detected board/bench point against the corresponding semantic index, and added a regression test for swapped cell indices.
+- Bounded the requested recent-frame age to the store's 15-second maximum even if a caller passes a larger duration.
+- Updated geometry documentation to describe ordered-index validation.
+- Next: rerun exact-HEAD CI; only after success continue with the explicit 37-anchor, three-frame in-game calibration overlay.

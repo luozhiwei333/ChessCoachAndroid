@@ -183,22 +183,15 @@ object BoardGridGeometryVerifier {
             if (!detected.all(::valid) || detected.distinct().size != 37) {
                 return reject("invalid_detected_geometry")
             }
-            val unmatched = detected.toMutableList()
-            for (anchor in anchors) {
-                val matchIndex = unmatched.indices
-                    .filter { index ->
-                        val point = unmatched[index]
-                        abs(point.x - anchor.x) <= draft.detectionToleranceX &&
-                            abs(point.y - anchor.y) <= draft.detectionToleranceY
-                    }
-                    .minByOrNull { index ->
-                        val point = unmatched[index]
-                        abs(point.x - anchor.x) / draft.detectionToleranceX +
-                            abs(point.y - anchor.y) / draft.detectionToleranceY
-                    } ?: return reject("geometry_not_stable_across_frames")
-                unmatched.removeAt(matchIndex)
+            // Preserve the semantic index of each cell/bench slot. Set-wise matching
+            // would allow two cells to be swapped while still passing calibration.
+            for (index in anchors.indices) {
+                val anchor = anchors[index]
+                val point = detected[index]
+                if (abs(point.x - anchor.x) > draft.detectionToleranceX ||
+                    abs(point.y - anchor.y) > draft.detectionToleranceY
+                ) return reject("geometry_not_stable_across_frames")
             }
-            if (unmatched.isNotEmpty()) return reject("ambiguous_geometry_assignment")
         }
         return VerificationResult(draft.copy(verifiedOnDevice = true), "verified_geometry")
     }

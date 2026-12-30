@@ -118,12 +118,13 @@ object LatestCapturePreview {
             return emptyList()
         }
         val now = SystemClock.elapsedRealtime()
+        val safeMaxAgeMs = minOf(MAX_AGE_MS, maxAgeMs)
         // Use the newest requested number of frames; an older fifth entry must not
         // invalidate three recent, otherwise-valid samples.
         val selected = frames.toList().takeLast(minimumFrames)
         if (selected.size < minimumFrames ||
             selected.any { it.previewBitmap.isRecycled ||
-                !CaptureFrameFreshness.isFresh(it.capturedAtElapsedRealtimeMs, now, maxAgeMs) } ||
+                !CaptureFrameFreshness.isFresh(it.capturedAtElapsedRealtimeMs, now, safeMaxAgeMs) } ||
             selected.map { it.frameId }.distinct().size != selected.size ||
             selected.zipWithNext().any { (a, b) ->
                 b.capturedAtElapsedRealtimeMs <= a.capturedAtElapsedRealtimeMs
