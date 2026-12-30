@@ -342,6 +342,7 @@ class CaptureService : Service() {
             projection = newProjection
             val newCaptureSessionId = UUID.randomUUID().toString()
             captureSessionId = newCaptureSessionId
+            LatestCapturePreview.beginCaptureSession(newCaptureSessionId)
 
             newProjection.registerCallback(
                 object : MediaProjection.Callback() {
@@ -586,7 +587,8 @@ class CaptureService : Service() {
                         ChessCoachAccessibilityService.TARGET_GAME_PACKAGE, 0
                     ).versionName.orEmpty()
                 } catch (_: Exception) { "" }
-                if (projection != null && captureSessionId == frameCaptureSessionId &&
+                if (projection != null &&
+                    CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId) &&
                     initialForegroundStatus == "target_game_foreground" && boardGameBuild.isNotBlank()
                 ) {
                     LatestCapturePreview.updateIfDue(
@@ -1762,14 +1764,19 @@ class CaptureService : Service() {
         shopRowStabilityTracker.reset()
         boardUnitTemporalTracker.reset()
         frameChangeMonitor.reset()
+        val endingCaptureSessionId = captureSessionId
         captureSessionId = null
+        if (endingCaptureSessionId != null) {
+            LatestCapturePreview.endCaptureSession(endingCaptureSessionId)
+        } else {
+            LatestCapturePreview.clear()
+        }
         shopCalibrationOverlay?.dismiss()
         shopCalibrationOverlay = null
         boardGeometryCalibrationOverlay?.dismiss()
         boardGeometryCalibrationOverlay = null
         shopCalibrationActive = false
         boardCalibrationActive = false
-        LatestCapturePreview.clear()
         try {
             virtualDisplay?.release()
         } catch (_: Exception) {

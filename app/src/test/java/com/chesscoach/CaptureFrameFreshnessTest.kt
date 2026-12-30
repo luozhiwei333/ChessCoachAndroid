@@ -21,3 +21,13 @@ class CaptureFrameFreshnessTest {
         assertFalse(CaptureFrameFreshness.isFresh(100L, 100L, 0L))
     }
 }
+
+
+class CaptureSessionPolicyTest {
+    @Test fun acceptsOnlyTheCurrentNonBlankCaptureSession() {
+        org.junit.Assert.assertTrue(CaptureSessionPolicy.isCurrent("session-a", "session-a"))
+        org.junit.Assert.assertFalse(CaptureSessionPolicy.isCurrent("session-a", "session-b"))
+        org.junit.Assert.assertFalse(CaptureSessionPolicy.isCurrent("", "session-a"))
+        org.junit.Assert.assertFalse(CaptureSessionPolicy.isCurrent("session-a", null))
+    }
+}

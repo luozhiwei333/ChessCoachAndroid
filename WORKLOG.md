@@ -1848,3 +1848,21 @@ For each future work session, append:
 ### Next
 - Run exact-HEAD CI and inspect all tests/build/signing/artifact.
 - Then proceed with the user-confirmed empty-appearance capture UI, ensuring three-frame pixel stability and per-frame explicit empty-state confirmation.
+
+
+## Session update — 2026-12-31 (atomic capture-session history lifecycle)
+
+### Prior checkpoint CI
+- Exact-HEAD workflow `52804178020` passed for commit `e694483126829eac7d5ff7a5d45b5cc23892e023`.
+- All workflow steps passed, including Android unit tests/build, persistent APK signature and package identity checks, and upload.
+- Artifact `ChessCoach-debug`, ID `18264140314`, size 52,686,219 bytes, SHA-256 `b057f9dc603cb6ca293a4c7c05f3e0ea2be51a828abe28990147607c4a4ff147`. CI evidence only.
+
+### Race hardening
+- A second-order race remained: a coroutine could pass the service's active-session check, then the capture session could be released/cleared before that coroutine appended its frame.
+- Added an explicit synchronized `beginCaptureSession` / `endCaptureSession` contract to `LatestCapturePreview`. Frame insertion now requires the supplied session ID to match the history's active session under the same lock; end-session invalidates and clears atomically.
+- CaptureService begins history before creating the ImageReader, ends it before releasing capture resources, and retains the service-level session guard. A dimension/build change clears frame contents while preserving the active session token.
+- Added unit tests for current, superseded, blank and absent session IDs.
+
+### Next
+- Run exact-HEAD CI and inspect all steps/artifact.
+- Then build the explicit empty-appearance acquisition overlay; require the operator to confirm all cells are empty in each of the three captured frames and let the existing per-cell stability verifier reject unstable visual samples.

@@ -57,11 +57,15 @@ object LatestCapturePreview {
     ) {
         if (source.isRecycled || source.width <= source.height ||
             capturedAtElapsedMs <= 0L || frameId.isBlank() ||
-            captureSessionId.isBlank() || gameBuild.isBlank()
+            !CaptureSessionPolicy.isCurrent(captureSessionId, activeCaptureSessionId) || gameBuild.isBlank()
         ) return
         if (sourceWidth != 0 && (sourceWidth != source.width || sourceHeight != source.height ||
-                activeCaptureSessionId != captureSessionId || activeGameBuild != gameBuild)
-        ) clearInternal()
+                activeGameBuild != gameBuild)
+        ) {
+            val session = activeCaptureSessionId
+            clearInternal()
+            activeCaptureSessionId = session
+        }
         if (capturedAtElapsedMs - lastUpdateElapsedMs < 1_200L) return
         val scale = min(1f, MAX_WIDTH.toFloat() / source.width)
         val width = (source.width * scale).toInt().coerceAtLeast(1)
@@ -86,7 +90,6 @@ object LatestCapturePreview {
         while (frames.size > MAX_FRAMES) frames.removeFirst().previewBitmap.recycle()
         sourceWidth = source.width
         sourceHeight = source.height
-        activeCaptureSessionId = captureSessionId
         activeGameBuild = gameBuild
         lastUpdateElapsedMs = capturedAtElapsedMs
     }
@@ -149,6 +152,18 @@ object LatestCapturePreview {
             copies.add(frame.copy(previewBitmap = bitmapCopy))
         }
         return copies
+    }
+
+    @Synchronized
+    internal fun beginCaptureSession(sessionId: String) {
+        if (sessionId.isBlank()) return
+        clearInternal()
+        activeCaptureSessionId = sessionId
+    }
+
+    @Synchronized
+    internal fun endCaptureSession(sessionId: String) {
+        if (CaptureSessionPolicy.isCurrent(sessionId, activeCaptureSessionId)) clearInternal()
     }
 
     @Synchronized
@@ -358,6 +373,13 @@ private class ShopCalibrationPreviewView(context: android.content.Context) : Vie
     }
 }
 
+
+/** Exact active MediaProjection session check for asynchronous frame work. */
+internal object CaptureSessionPolicy {
+    fun isCurrent(frameSessionId: String, activeSessionId: String?): Boolean =
+        frameSessionId.isNotBlank() && !activeSessionId.isNullOrBlank() &&
+            frameSessionId == activeSessionId
+}
 
 /** Monotonic-clock freshness policy for captured calibration frames. */
 internal object CaptureFrameFreshness {
