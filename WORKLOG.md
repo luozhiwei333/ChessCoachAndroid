@@ -1636,3 +1636,14 @@ For each future work session, append:
 - Cache key includes capture width/height, game build, and geometry calibration ID; authenticated load validates the binding before returning a profile.
 - Added codec tests for trust downgrade, authenticated restoration boundary, malformed/incomplete references, descriptor length, and duplicate cell identity.
 - This commit adds production persistence primitives only. The profile acquisition workflow, multi-frame freshness validation, UI, CaptureService integration, and target-device Keystore verification remain outstanding. No live scan or automatic-action readiness is claimed.
+
+
+## Session update — 2026-12-30 (multi-frame empty appearance acquisition primitive)
+
+- Added `BoardCellEmptyFrameSample` and `BoardCellEmptyAppearanceProfile.fromStableExplicitlyLabeledEmptyFrames`.
+- Acquisition requires explicit operator confirmation, 3–10 distinct frame IDs and content fingerprints, monotonic elapsed-realtime timestamps spanning at least 1.2 seconds by default, exact capture dimensions/game build, and a matching trusted 37-cell geometry.
+- Every cell's 48-component RGB descriptor is measured independently in every sample; unstable cells reject the entire profile. Accepted descriptors are averaged across samples. Pixel arrays are consumed synchronously and not retained.
+- Added tests for valid stable acquisition, missing operator confirmation, duplicate frames/content, insufficient duration, timestamp order, build/dimension mismatch, per-cell visual instability, and untrusted geometry.
+- This is a pure tested acquisition primitive only. No capture/UI integration, real-game empty-state verification, threshold tuning on device, or Android Keystore hardware test is claimed.
+- Starting HEAD: e463f2b4d12de960cea2d806a58db7dc68d2ac4b. CI run 52700434866 passed and confirmed APK artifact 18219113577 before this change.
+- Next: run full CI on this commit; then build the actual user-confirmed calibration UI/capture workflow and wire its resulting profiles into secure stores and diagnostic-only live scans.

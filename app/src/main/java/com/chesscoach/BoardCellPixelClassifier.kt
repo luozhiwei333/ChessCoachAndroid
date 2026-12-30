@@ -40,6 +40,17 @@ data class BoardCellEmptyReference(
             maximumMeanDifference.isFinite() && maximumMeanDifference in 0.001f..0.25f
 }
 
+/** A single fresh frame used to establish stable, explicitly labeled empty-cell appearance. */
+data class BoardCellEmptyFrameSample(
+    val frameId: String,
+    val frameFingerprint: String,
+    val capturedAtElapsedRealtimeMs: Long,
+    val width: Int,
+    val height: Int,
+    val gameBuild: String,
+    val argb: IntArray
+)
+
 /**
  * A complete, explicitly trusted empty-board appearance profile. The profile is
  * intentionally not generated from unlabelled gameplay frames.
@@ -139,6 +150,86 @@ class BoardCellEmptyAppearanceProfile private constructor(
             return BoardCellEmptyAppearanceProfile(
                 trustedGeometry.calibrationId, gameBuild, width.toFloat() / height,
                 frameId, true, references
+            ).takeIf { it.isValid() }
+        }
+
+        /**
+         * Builds an empty-appearance profile only after an operator labels the board
+         * empty and at least three independent, fresh frames remain visually stable.
+         * Frame pixels are consumed synchronously and are not retained.
+         */
+        fun fromStableExplicitlyLabeledEmptyFrames(
+            samples: List<BoardCellEmptyFrameSample>,
+            width: Int,
+            height: Int,
+            gameBuild: String,
+            geometry: BoardGridGeometryCalibration?,
+            cellRois: List<BoardCellPixelRoi>,
+            operatorConfirmedAllCellsEmpty: Boolean,
+            minimumStableDurationMs: Long = 1_200L,
+            stabilityMeanDifference: Float = 0.035f,
+            maximumMeanDifference: Float = 0.10f
+        ): BoardCellEmptyAppearanceProfile? {
+            if (!operatorConfirmedAllCellsEmpty || samples.size !in 3..10 ||
+                width <= 0 || height <= 0 || gameBuild.isBlank() ||
+                minimumStableDurationMs !in 500L..10_000L ||
+                !stabilityMeanDifference.isFinite() || stabilityMeanDifference !in 0.001f..0.15f ||
+                !maximumMeanDifference.isFinite() || maximumMeanDifference !in 0.001f..0.25f ||
+                cellRois.size != 37 || cellRois.any { !it.isValid() } ||
+                cellRois.distinct().size != 37
+            ) return null
+            val trustedGeometry = geometry?.takeIf { it.isValidFor(width, height, gameBuild) }
+                ?: return null
+            val first = samples.first()
+            val last = samples.last()
+            if (samples.any { sample ->
+                    sample.frameId.isBlank() ||
+                        !sample.frameFingerprint.matches(Regex("^[a-fA-F0-9]{64}$")) ||
+                        sample.capturedAtElapsedRealtimeMs < 0L ||
+                        sample.width != width || sample.height != height ||
+                        sample.gameBuild != gameBuild ||
+                        sample.argb.size.toLong() != width.toLong() * height.toLong()
+                } || samples.map { it.frameId }.distinct().size != samples.size ||
+                samples.map { it.frameFingerprint }.distinct().size != samples.size ||
+                samples.zipWithNext().any { (a, b) ->
+                    b.capturedAtElapsedRealtimeMs <= a.capturedAtElapsedRealtimeMs
+                } ||
+                last.capturedAtElapsedRealtimeMs - first.capturedAtElapsedRealtimeMs < minimumStableDurationMs
+            ) return null
+
+            val centers = trustedGeometry.boardCellCenters + trustedGeometry.benchSlotCenters
+            if (cellRois.indices.any { index ->
+                    val roi = cellRois[index]
+                    val centerX = (roi.left + roi.right) / 2f
+                    val centerY = (roi.top + roi.bottom) / 2f
+                    kotlin.math.abs(centerX - centers[index].x) > trustedGeometry.detectionToleranceX ||
+                        kotlin.math.abs(centerY - centers[index].y) > trustedGeometry.detectionToleranceY
+                }
+            ) return null
+
+            val references = ArrayList<BoardCellEmptyReference>(37)
+            for (index in 0 until 37) {
+                val roi = cellRois[index]
+                val descriptors = samples.map { sample ->
+                    BoardCellPixelClassifier.describePatch(width, height, sample.argb, roi)
+                        ?: return null
+                }
+                val mean = List(BoardCellPixelClassifier.DESCRIPTOR_SIZE) { component ->
+                    descriptors.sumOf { it[component].toDouble() }.div(descriptors.size).toFloat()
+                }
+                val stable = descriptors.all { descriptor ->
+                    descriptor.indices.sumOf { component ->
+                        kotlin.math.abs(descriptor[component] - mean[component]).toDouble()
+                    }.div(descriptor.size) <= stabilityMeanDifference.toDouble()
+                }
+                if (!stable) return null
+                val region = if (index < 28) BoardScanRegion.BOARD else BoardScanRegion.BENCH
+                val localIndex = if (index < 28) index else index - 28
+                references += BoardCellEmptyReference(region, localIndex, roi, mean, maximumMeanDifference)
+            }
+            return BoardCellEmptyAppearanceProfile(
+                trustedGeometry.calibrationId, gameBuild, width.toFloat() / height,
+                "stable-${first.frameId}-${last.frameId}", true, references
             ).takeIf { it.isValid() }
         }
 

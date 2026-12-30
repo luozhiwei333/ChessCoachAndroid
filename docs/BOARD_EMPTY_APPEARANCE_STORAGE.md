@@ -5,3 +5,9 @@ The 37-cell empty-appearance profile is serialized as schema version 1 JSON. The
 The secure store binds the profile to the authenticated geometry calibration ID, game build, frame dimensions/aspect ratio, and the full set of 28 board plus 9 bench references. It fails closed on missing keys, malformed MACs, modified JSON, geometry/build mismatch, or invalid descriptors. The cache key includes frame dimensions, build, and geometry calibration ID so a profile cannot be reused across a changed capture configuration.
 
 This is production persistence code with JVM codec tests. It is not yet connected to a user-facing calibration workflow or CaptureService, and its Android Keystore behavior has not yet been verified on the target handset.
+
+## Multi-frame empty appearance acquisition
+
+- `BoardCellEmptyAppearanceProfile.fromStableExplicitlyLabeledEmptyFrames` requires explicit operator confirmation plus 3–10 distinct frame IDs and content fingerprints, monotonic capture timestamps spanning at least 1.2 seconds by default, exact dimensions/build, and a trusted matching geometry profile.
+- It computes each cell's 48-value RGB descriptor in every frame, rejects any cell whose per-frame descriptor deviates too far from that cell's temporal mean, and stores the averaged descriptor only after all 37 ROIs pass.
+- Input pixel arrays are consumed synchronously and are not retained. This is a tested acquisition primitive, not yet a UI workflow or CaptureService integration. Real-game empty-state labeling and threshold validation remain open.
