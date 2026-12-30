@@ -12,7 +12,12 @@ data class BoardCellVisualAssessment(
     val confidence: Float
 ) {
     init {
-        require(index >= 0)
+        require(
+            when (region) {
+                BoardScanRegion.BOARD -> index in 0 until 28
+                BoardScanRegion.BENCH -> index in 0 until 9
+            }
+        ) { "Cell index is outside the selected scan region" }
         require(frameId.isNotBlank())
         require(confidence.isFinite() && confidence in 0f..1f)
     }
