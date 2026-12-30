@@ -46,6 +46,33 @@ class BoardGridGeometryVerifierTest {
         detectedBenchSlotCenters = bench.map { NormalizedPoint(it.x + 0.001f, it.y + 0.001f) }
     )
 
+    @Test fun verifiedGeometryDefensivelyFreezesInputAndExposedCoordinates() {
+        val board = calibration().boardCellCenters.toMutableList()
+        val bench = calibration().benchSlotCenters.toMutableList()
+        val frozen = BoardGridGeometryCalibration(
+            calibrationId = "immutable-geometry",
+            gameBuild = "jcc-cn-s19-test-build",
+            frameAspectRatio = 1600f / 720f,
+            detectionToleranceX = 0.025f,
+            detectionToleranceY = 0.025f,
+            boardCellCenters = board,
+            benchSlotCenters = bench,
+            verifiedOnDevice = true
+        )
+        val original = frozen.boardCellCenters.first()
+        board[0] = NormalizedPoint(0.99f, 0.99f)
+        bench.clear()
+        assertEquals(original, frozen.boardCellCenters.first())
+        assertEquals(9, frozen.benchSlotCenters.size)
+        assertTrue(runCatching {
+            (frozen.boardCellCenters as MutableList<NormalizedPoint>)[0] = NormalizedPoint(0.99f, 0.99f)
+        }.isFailure)
+        assertTrue(runCatching {
+            (frozen.benchSlotCenters as MutableList<NormalizedPoint>).clear()
+        }.isFailure)
+        assertTrue(frozen.isValidFor(1600, 720, "jcc-cn-s19-test-build"))
+    }
+
     @Test fun verifiesStaticGeometryWithoutRequiringOccupiedUnits() {
         val result = BoardGridGeometryVerifier.verify(
             calibration(), listOf(sample("f1"), sample("f2"), sample("f3"))
