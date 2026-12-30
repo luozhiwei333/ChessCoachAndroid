@@ -119,26 +119,14 @@ class BoardCalibrationVerifierTest {
         assertEquals("invalid_draft_profile", result.reason)
     }
 
-    @Test fun rejectsOutOfRangeBoardAndDetectionAnchors() {
-        val profile = draft()
-        val badBoardTarget = profile.copy(
-            boardAnchors = profile.boardAnchors.mapIndexed { index, anchor ->
-                if (index == 0) anchor.copy(boardPosition = NormalizedPoint(1.2f, 0.5f))
-                else anchor
-            }
-        )
-        assertEquals("invalid_anchor_geometry", BoardCalibrationVerifier.verify(
-            badBoardTarget, listOf(sample("f1"), sample("f2"), sample("f3"))
-        ).reason)
-        val badDetection = profile.copy(
-            benchAnchors = profile.benchAnchors.mapIndexed { index, anchor ->
-                if (index == 0) anchor.copy(detectionCenter = NormalizedPoint(-0.1f, 0.8f))
-                else anchor
-            }
-        )
-        assertEquals("invalid_anchor_geometry", BoardCalibrationVerifier.verify(
-            badDetection, listOf(sample("f1"), sample("f2"), sample("f3"))
-        ).reason)
+    @Test fun normalizedAnchorPointRejectsOutOfRangeCoordinates() {
+        var rejected = false
+        try {
+            NormalizedPoint(1.2f, 0.5f)
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue(rejected)
     }
 
     @Test fun refusesToReverifyAlreadyTrustedProfile() {
