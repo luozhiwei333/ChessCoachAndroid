@@ -1479,3 +1479,15 @@ For each future work session, append:
 - These edge-case changes are committed but require a new exact-HEAD CI run. No claim is made yet that the new tests compile or pass.
 - Runtime review reconfirmed that CaptureService currently has a reduced sourceBitmap pixel path for diagnostic BoardUnitVision/OCR, but does not own or load a verified BoardGridGeometryCalibration or BoardCellEmptyAppearanceProfile. The pixel classifier and BoardFrameScanAssembler remain disconnected from CaptureService. No production 37-cell profile, validated mobile unit-to-cell mapper, or occlusion detector exists. Therefore no occupancy result is trusted by the live agent and no automated board action is enabled by this work.
 - Next: verify exact-HEAD CI for these fixes; then design the capture-time calibration and labeled validation path against actual device frames. Keep all scan output diagnostic-only until real device geometry, empty references, unit mapping, and occlusion evidence have been validated together.
+
+
+## Session update — 2026-12-30 (immutable board calibration profile snapshot)
+
+- Starting branch HEAD before this change: `929fc573a4268a1eda3f4bd6883b7258dd1d4115`; exact-HEAD Android CI run 52686476919 (run 828) was rechecked and completed successfully, with Debug APK build, signing/package identity verification, and artifact upload all successful.
+- Confirmed run 828 artifact `ChessCoach-debug`, ID `18214346773`, size 52,653,768 bytes, expires 2027-03-30T05:24:35Z. It belongs to the prior CI-tested HEAD, not the changes below, and is not real-device verified.
+- Hardened `BoardCellEmptyAppearanceProfile` against post-validation mutation: it now defensively copies the 37 cell references and each nested RGB descriptor, then exposes unmodifiable collection views.
+- Added a regression test that attempts to mutate both the outer references list and an inner descriptor, then verifies the profile remains valid and still classifies its original empty frame.
+- Updated `docs/BOARD_CELL_PIXEL_CLASSIFIER.md` with the immutable snapshot trust boundary.
+- Commits: source `0fea2c22404ac3aa70a81f11617fdef9777bad8b`; tests `7ac00fda897054e0b54fe4f5f942972bccb3403e`; documentation commit is recorded in GitHub history.
+- This is a profile-integrity hardening change only. It does not create a real-device calibration, add calibration persistence/UI, connect the classifier to CaptureService, or enable board actions. Exact-HEAD CI is required before claiming the new test passes.
+- Next: verify this exact HEAD in CI, then continue toward a user-confirmed calibration acquisition path using real target-device frames. Keep unvalidated scan output out of the agent action path.
