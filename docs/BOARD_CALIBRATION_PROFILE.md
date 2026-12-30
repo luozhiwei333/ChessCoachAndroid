@@ -19,7 +19,7 @@ This document describes the current `BoardGridGeometryCalibration` path. It stor
 
 A draft can be promoted in memory only through `BoardGridGeometryVerifier.verify`. The verifier requires at least three independent frame samples (configurable minimum 3..10), unique frame IDs and SHA-256-shaped frame fingerprints, matching game build and aspect ratio, a visible grid overlay, exactly 28 detected board centers and 9 detected bench centers per frame, valid unique coordinates, and a one-to-one match of all 37 configured centers within tolerance.
 
-The verifier is a pure algorithm. It does not itself collect screenshots, establish that a fingerprint came from a fresh MediaProjection frame, present user confirmation, persist trusted state, or authenticate stored data. Do not treat a serialized boolean or a caller-provided sample as a complete production trust chain. Secure device-local persistence (for example, an Android Keystore-backed MAC over the canonical profile and binding metadata) remains unimplemented.
+The verifier is a pure algorithm. It does not itself collect screenshots, establish that a fingerprint came from a fresh MediaProjection frame, or present user confirmation. Do not treat a serialized boolean or a caller-provided sample as a complete production trust chain. Android Keystore-backed authenticated persistence is implemented separately in `BoardGridGeometrySecureStore`, but it has not yet been verified on the target phone.
 
 ## JSON shape
 
@@ -49,8 +49,8 @@ The arrays above are abbreviated for illustration only: production decoding requ
 
 ## Implementation status and next stage
 
-- Implemented: immutable geometry value, strict JSON geometry validation, decode-always-untrusted boundary, multi-frame pure verifier, and unit tests.
-- Not implemented: real-device coordinate acquisition, stable-frame/freshness collector, calibration UI and explicit user confirmation, Keystore-authenticated persistence, CaptureService integration, live 37-cell scanning, and agent action gating. The CaptureService does publish HUD/shop frames to `LatestAgentFrameStore`, and the network monitor is instantiated, but the `SingleStepAgentCoordinator` and `CalibratedShopGestureExecutor` are not wired into a single runtime owner; board evidence is not supplied to the frame encoder.
+- Implemented: immutable geometry value, strict JSON geometry validation, decode-always-untrusted boundary, multi-frame pure verifier, Android Keystore HMAC persistence, and unit tests.
+- Not implemented: real-device coordinate acquisition, stable-frame/freshness collector, calibration UI and explicit user confirmation, CaptureService integration, production empty-appearance profile codec/Keystore persistence, live 37-cell scanning, and agent action gating. The CaptureService does publish HUD/shop frames to `LatestAgentFrameStore`, and the network monitor is instantiated, but the `SingleStepAgentCoordinator` and `CalibratedShopGestureExecutor` are not wired into a single runtime owner; board evidence is not supplied to the frame encoder.
 - No real-device geometry profile is bundled. Synthetic test fixtures are not device calibration.
 - Next: build the acquisition flow around actual target-device frames; bind each sample to capture-session/frame freshness and exact game build; add explicit user confirmation and Keystore-backed integrity; then connect the scanner to CaptureService with fail-closed UNKNOWN behavior for missing, stale, mismatched or ambiguous calibration. Keep unvalidated scan results out of the agent action path.
 

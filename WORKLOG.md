@@ -1616,3 +1616,13 @@ For each future work session, append:
 - The failure was isolated to `untrustedGeometryProducesNoAddressableCellResults`: its helper default attempted to create an explicitly labelled empty profile from the same untrusted geometry and force-unwrapped the expected null before invoking the pipeline.
 - Corrected the test to pass a separately created valid empty profile while supplying untrusted active geometry. This now exercises the intended production rejection path rather than failing during fixture setup.
 - No production code change was needed for this failure. Rerun full `testDebugUnitTest assembleDebug` on the corrected HEAD.
+
+
+## Session update — 2026-12-30 (board calibration status reconciliation)
+
+- Re-read the active branch work log, current source, tests, and calibration documentation before continuing.
+- Confirmed branch HEAD: `5a2e1c9a6fefb4f7203659455597326259cf5daf`.
+- Confirmed exact-HEAD workflow run `52692592598` completed with conclusion `success`; the preceding run `52692278149` failed only in the untrusted-geometry test fixture and was corrected before the successful run.
+- Audited `CaptureService`: it currently does not reference `BoardGridGeometrySecureStore`, `BoardCellScanPipeline`, or a live board calibration profile. The screenshot path already has the full-resolution `sourceBitmap` and an existing pixel buffer used for board-unit candidate diagnostics; avoid creating a second capture service or implying that this diagnostic detector is a trusted 37-cell mapper.
+- Corrected stale statements in `docs/BOARD_CALIBRATION_PROFILE.md`: geometry Keystore persistence is implemented, but still lacks target-device verification; empty-appearance profile persistence and the live calibration/capture workflow remain outstanding.
+- No production behavior was changed in this documentation reconciliation. Next engineering milestone remains the real calibration acquisition workflow, followed by authenticated empty-profile persistence and same-frame CaptureService scan integration. Keep all board cells UNKNOWN and actions gated until the complete evidence chain is real and verified.
