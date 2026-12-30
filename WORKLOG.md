@@ -1919,3 +1919,12 @@ For each future work session, append:
 - This test does not establish real-game or target-device color stability. The profile remains diagnostic-only; positive unit mapping and validated occlusion production are still absent.
 - Strategy architecture direction from the user-provided discussion: prioritize deterministic rules/simulation and data-guided search; reserve neural/multimodal inference for perception and genuinely ambiguous decisions. Reinforcement learning remains an optional later experiment, not a prerequisite.
 - Next: run exact-HEAD CI; inspect capture-history ownership/session lifecycle and diagnostic scan coverage before considering any observation/action-path integration.
+
+
+## Session update — 2026-12-31 (calibration overlay pause lifecycle audit)
+- Exact HEAD before this correction: `314096cd097c66010806e802aca7e19746d26668`; workflow run 52807029553 passed all steps and uploaded artifact `ChessCoach-debug` ID `18265065116`, size 52,695,440 bytes, SHA-256 `c076c945affc9aeb767099795b5ebfa33bf6bd0ecc78a01f047473d6565e0e9c`.
+- Reviewed both user-provided gameplay videos. The first demonstrates a desktop visual agent observing and acting through a mirrored iPhone session; the second demonstrates replay/history-based lineup, item, and positioning analysis. These are reference workflows, not proof of the hidden agent's internal implementation.
+- Strategy architecture direction: keep game rules and search deterministic where possible; use historical match/replay data for offline evaluation; reserve multimodal models for visual interpretation and ambiguous strategic context. RL is optional and should not delay the observe-decide-act-verify loop.
+- Lifecycle audit found that pausing recognition dismissed shop and geometry calibration overlays but omitted the newly added empty-appearance calibration overlay. The pause path now dismisses it too and resets the shared board-calibration-active gate, preventing a calibration surface from remaining above the game after recognition is paused.
+- Empty-appearance scan output remains diagnostic-only. No real-device profile, production board-to-unit mapper, or verified occlusion producer exists; no board evidence is published to the agent yet.
+- Next: exact-HEAD CI, then continue the actual observation/action integration audit and prioritize the smallest safe end-to-end increment.

@@ -1817,6 +1817,9 @@ class CaptureService : Service() {
                 shopCalibrationOverlay = null
                 boardGeometryCalibrationOverlay?.dismiss()
                 boardGeometryCalibrationOverlay = null
+                boardEmptyAppearanceCalibrationOverlay?.dismiss()
+                boardEmptyAppearanceCalibrationOverlay = null
+                boardCalibrationActive = false
             }
         }
         getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
