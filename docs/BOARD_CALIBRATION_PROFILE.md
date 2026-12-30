@@ -62,7 +62,7 @@ The arrays above are abbreviated for illustration only: production decoding requ
 
 `BoardGridGeometrySecureStore` provides an Android Keystore HMAC-SHA256 persistence boundary for a verified 28+9 geometry profile. Save requires the profile to validate against active width, height, and exact game build. Load authenticates the exact JSON before restoring the in-memory verified flag, then revalidates dimensions, aspect ratio, and build. Missing/invalid MAC or key, malformed data, and mismatched runtime dimensions/build return no trusted profile.
 
-This remains persistence infrastructure rather than a production calibration workflow. Both geometry and empty-appearance secure stores are now loaded by CaptureService for the same-frame diagnostic scan described below. No production calibration UI, real-device geometry sample, or target-device Keystore verification exists yet. Synthetic unit tests do not establish game-layout accuracy.
+This remains persistence infrastructure paired with a manual in-game geometry acquisition workflow. Both geometry and empty-appearance secure stores are loaded by CaptureService for the same-frame diagnostic scan described below. The geometry overlay is implemented but has not yet produced a real-device sample; empty-appearance acquisition UI and target-device Keystore verification remain outstanding. Synthetic unit tests do not establish game-layout accuracy.
 
 
 ## Same-frame scan composition
@@ -71,21 +71,21 @@ This remains persistence infrastructure rather than a production calibration wor
 
 If geometry is trusted but the profile or external evidence is missing, stale, mismatched, ambiguous, or low-confidence, the pipeline emits 37 UNKNOWN cells and incomplete coverage. If geometry itself is not trusted, it emits no addressable cell results. It never carries observations forward from a previous frame.
 
-CaptureService now calls this pipeline on the exact MediaProjection-derived bitmap/pixel buffer used by the current OCR pass, but only for diagnostics. The empty-profile codec and Android Keystore HMAC store are implemented. No production geometry/empty-profile acquisition UI, real-device calibration, positive unit-to-cell mapper, validated occlusion detector, or champion identity feed exists. The scan is not published to AgentFrameEncoder or any action path. Do not feed results into automatic actions until real-device calibration and visual accuracy have been validated.
+CaptureService now calls this pipeline on the exact MediaProjection-derived bitmap/pixel buffer used by the current OCR pass, but only for diagnostics. The empty-profile codec and Android Keystore HMAC store are implemented. The manual geometry acquisition overlay is implemented; empty-appearance acquisition UI, real-device calibration, positive unit-to-cell mapper, validated occlusion detector, and champion identity feed remain unavailable. The scan is not published to AgentFrameEncoder or any action path. Do not feed results into automatic actions until real-device calibration and visual accuracy have been validated.
 
 
 ## CaptureService diagnostic scan integration
 
 The active CaptureService now reuses the pixel buffer already produced for BoardUnitVision and invokes BoardCellScanPipeline on the same captured frame when both authenticated geometry and empty-appearance profiles are available. The frame ID is shared with the downstream OCR/shop observation path. The service records only a reason code and aggregate cell-state counts when the scan status changes.
 
-This is diagnostic-only. No positive unit-to-cell evidence or validated occlusion evidence is supplied, so occupied/changed cells remain UNKNOWN and complete coverage is not expected during ordinary gameplay. The scan is not passed to AgentFrameEncoder, LatestAgentFrameStore, the coordinator, or any action executor. Missing or mismatched profiles remain fail-closed. Real coordinate acquisition, UI, device Keystore validation, and positive occupancy mapping are still outstanding.
+This is diagnostic-only. No positive unit-to-cell evidence or validated occlusion evidence is supplied, so occupied/changed cells remain UNKNOWN and complete coverage is not expected during ordinary gameplay. The scan is not passed to AgentFrameEncoder, LatestAgentFrameStore, the coordinator, or any action executor. Missing or mismatched profiles remain fail-closed. The manual geometry UI is implemented but not yet device-validated; empty-appearance acquisition, target-device Keystore validation, and positive occupancy mapping are still outstanding.
 
 
 ## Capture-bound calibration frame history
 
 `LatestCapturePreview` now retains a bounded process-local history of up to five independently acquired landscape MediaProjection frames, rather than only the latest preview. Each snapshot carries the unique frame ID assigned in the ImageReader callback, monotonic callback timestamp, original capture dimensions, exact installed game build, a SHA-256 fingerprint of its downscaled preview pixels, and an owned preview bitmap copy. History is reset when capture dimensions or game build change. A consumer can request the newest three (or another requested count of at least three) recent frames; older retained frames are not allowed to make a fresh trailing sample set fail. The request fails closed if any selected frame is stale, recycled, out of order, duplicated by ID, or from a different capture context. History is cleared when capture is released or when source dimensions/game build change. Returned bitmap copies are owned by the caller and must be recycled.
 
-This history is a capture-provenance primitive, not a completed calibration flow. It is process-local and is lost when CaptureService/app process stops. It does not infer the 37 landmarks, does not verify board-layout stability, and does not persist calibration. A later UI must obtain these snapshots while capture is running and require explicit user labeling; it must not synthesize detector outputs from the selected points.
+This history is a capture-provenance primitive consumed by the in-game geometry overlay described below. It is process-local and is lost when CaptureService/app process stops. It does not infer the 37 landmarks or verify board-layout stability; the overlay requires the user to label each landmark separately on all three captured frames and then runs the ordered-index verifier. It must not synthesize detector outputs from selected points.
 
 
 ## Geometry index-preservation validation

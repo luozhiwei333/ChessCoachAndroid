@@ -1802,3 +1802,12 @@ For each future work session, append:
 ### Next
 - Run exact-HEAD CI, inspect test/build/signing/artifact results.
 - Then implement the user-confirmed empty-board appearance capture using the same three-frame provenance model and geometry ROI; preserve the no-action fail-closed boundary.
+
+
+## Session update — 2026-12-31 (geometry overlay interpolation and work-log freshness)
+
+- Commit `3039b88da8093eb18fea931e992ad4322bf630b1` added the three-frame 37-anchor in-game overlay, service lifecycle gating, and initial documentation/work-log status.
+- Source review caught Kotlin string interpolation escaped by the code-generation transport in the new overlay. Commit `702204e62d5f22adc49ce9bd1f31aeb49e7d41a9` corrected all nine occurrences so build labels, progress, diagnostic reasons, generated calibration IDs, and bench marker labels resolve at runtime.
+- Exact-HEAD workflow `52802753753` stopped at the work-log freshness guard because the interpolation-only source correction was not yet recorded in WORKLOG. No compilation or unit tests ran for that commit. The preceding workflow for `3039b88` was cancelled when the correction commit was pushed.
+- Reconciled older `BOARD_CALIBRATION_PROFILE.md` paragraphs that still claimed no geometry UI existed. The manual overlay is implemented; it is not yet tested on the target phone.
+- Next action: commit this log/docs-only correction, run exact-HEAD CI, inspect Kotlin compilation, all unit tests, signing checks and APK artifact. Fix any actual code/test failures before extending the calibration workflow.
