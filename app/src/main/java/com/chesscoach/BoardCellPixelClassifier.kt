@@ -1,0 +1,264 @@
+package com.chesscoach
+
+import kotlin.math.ceil
+import kotlin.math.floor
+
+/**
+ * Normalized rectangular pixel region used only by the calibrated cell appearance
+ * classifier. This is a conservative crop, not the board-cell polygon itself.
+ */
+data class BoardCellPixelRoi(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float
+) {
+    fun isValid(): Boolean =
+        left.isFinite() && top.isFinite() && right.isFinite() && bottom.isFinite() &&
+            left >= 0f && top >= 0f && right <= 1f && bottom <= 1f &&
+            right - left >= 0.005f && bottom - top >= 0.005f
+}
+
+/** Per-cell known-empty appearance sampled from an explicitly labeled calibration frame. */
+data class BoardCellEmptyReference(
+    val region: BoardScanRegion,
+    val index: Int,
+    val roi: BoardCellPixelRoi,
+    val rgbGridDescriptor: List<Float>,
+    val maximumMeanDifference: Float
+) {
+    fun isValid(): Boolean =
+        index >= 0 &&
+            when (region) {
+                BoardScanRegion.BOARD -> index < 28
+                BoardScanRegion.BENCH -> index < 9
+            } &&
+            roi.isValid() &&
+            rgbGridDescriptor.size == BoardCellPixelClassifier.DESCRIPTOR_SIZE &&
+            rgbGridDescriptor.all { it.isFinite() && it in 0f..1f } &&
+            maximumMeanDifference.isFinite() && maximumMeanDifference in 0.001f..0.25f
+}
+
+/**
+ * A complete, explicitly trusted empty-board appearance profile. The profile is
+ * intentionally not generated from unlabelled gameplay frames.
+ */
+data class BoardCellEmptyAppearanceProfile(
+    val calibrationId: String,
+    val gameBuild: String,
+    val frameAspectRatio: Float,
+    val verifiedOnDevice: Boolean,
+    val references: List<BoardCellEmptyReference>
+) {
+    fun isValid(): Boolean {
+        if (!verifiedOnDevice || calibrationId.isBlank() || gameBuild.isBlank() ||
+            !frameAspectRatio.isFinite() || frameAspectRatio <= 1f ||
+            references.size != 37 || references.any { !it.isValid() }
+        ) return false
+        val keys = references.map { it.region to it.index }
+        val expected = buildSet {
+            repeat(28) { add(BoardScanRegion.BOARD to it) }
+            repeat(9) { add(BoardScanRegion.BENCH to it) }
+        }
+        return keys.toSet() == expected && keys.distinct().size == 37
+    }
+}
+
+/**
+ * Positive unit evidence must come from a separately calibrated detector/mapper.
+ * A raw green health-bar candidate is not sufficient evidence for this type.
+ */
+data class BoardCellPositiveEvidence(
+    val region: BoardScanRegion,
+    val index: Int,
+    val frameId: String,
+    val calibrationId: String,
+    val confidence: Float
+) {
+    fun isValid(): Boolean =
+        frameId.isNotBlank() && calibrationId.isNotBlank() &&
+            confidence.isFinite() && confidence in 0f..1f &&
+            when (region) {
+                BoardScanRegion.BOARD -> index in 0 until 28
+                BoardScanRegion.BENCH -> index in 0 until 9
+            }
+}
+
+/** Explicit same-frame occlusion evidence from a separately validated occlusion detector. */
+data class BoardCellOcclusionEvidence(
+    val region: BoardScanRegion,
+    val index: Int,
+    val frameId: String,
+    val confidence: Float
+) {
+    fun isValid(): Boolean =
+        frameId.isNotBlank() && confidence.isFinite() && confidence in 0f..1f &&
+            when (region) {
+                BoardScanRegion.BOARD -> index in 0 until 28
+                BoardScanRegion.BENCH -> index in 0 until 9
+            }
+}
+
+/**
+ * Pixel-backed, fail-closed per-cell classifier.
+ *
+ * EMPTY is emitted only when a cell patch matches its own trusted empty reference.
+ * OCCUPIED requires one unique, same-frame, same-calibration positive unit mapping.
+ * A changed patch alone is UNKNOWN, never OCCUPIED. Ambiguity and conflicting
+ * evidence are UNKNOWN; explicit high-confidence occlusion is OCCLUDED.
+ *
+ * This primitive is not wired to CaptureService. No production profile currently
+ * exists, and synthetic tests do not establish real-game accuracy.
+ */
+object BoardCellPixelClassifier {
+    const val DESCRIPTOR_SIZE = 48
+    private const val GRID_SIDE = 4
+
+    data class Result(
+        val assessments: List<BoardCellVisualAssessment>,
+        val accepted: Boolean,
+        val reason: String
+    )
+
+    fun describePatch(
+        width: Int,
+        height: Int,
+        argb: IntArray,
+        roi: BoardCellPixelRoi
+    ): List<Float>? {
+        if (width <= 0 || height <= 0 || argb.size != width * height || !roi.isValid()) return null
+        val left = floor(roi.left * width).toInt().coerceIn(0, width - 1)
+        val top = floor(roi.top * height).toInt().coerceIn(0, height - 1)
+        val right = ceil(roi.right * width).toInt().coerceIn(left + 1, width)
+        val bottom = ceil(roi.bottom * height).toInt().coerceIn(top + 1, height)
+        if (right - left < GRID_SIDE || bottom - top < GRID_SIDE) return null
+
+        val descriptor = ArrayList<Float>(DESCRIPTOR_SIZE)
+        for (gy in 0 until GRID_SIDE) {
+            val y0 = top + (gy * (bottom - top)) / GRID_SIDE
+            val y1 = top + ((gy + 1) * (bottom - top)) / GRID_SIDE
+            for (gx in 0 until GRID_SIDE) {
+                val x0 = left + (gx * (right - left)) / GRID_SIDE
+                val x1 = left + ((gx + 1) * (right - left)) / GRID_SIDE
+                var red = 0L
+                var green = 0L
+                var blue = 0L
+                var count = 0L
+                for (y in y0 until y1) {
+                    for (x in x0 until x1) {
+                        val pixel = argb[y * width + x]
+                        red += (pixel ushr 16) and 0xff
+                        green += (pixel ushr 8) and 0xff
+                        blue += pixel and 0xff
+                        count++
+                    }
+                }
+                if (count == 0L) return null
+                descriptor += red.toFloat() / (count * 255f)
+                descriptor += green.toFloat() / (count * 255f)
+                descriptor += blue.toFloat() / (count * 255f)
+            }
+        }
+        return descriptor
+    }
+
+    fun classify(
+        frameId: String,
+        width: Int,
+        height: Int,
+        gameBuild: String,
+        argb: IntArray,
+        profile: BoardCellEmptyAppearanceProfile?,
+        positiveEvidence: List<BoardCellPositiveEvidence> = emptyList(),
+        occlusionEvidence: List<BoardCellOcclusionEvidence> = emptyList(),
+        minimumConfidence: Float = 0.90f
+    ): Result {
+        fun reject(reason: String) = Result(emptyList(), false, reason)
+        if (frameId.isBlank() || width <= 0 || height <= 0 || argb.size != width * height ||
+            gameBuild.isBlank()
+        ) return reject("invalid_frame")
+        if (!minimumConfidence.isFinite() || minimumConfidence !in 0f..1f) {
+            return reject("invalid_confidence_threshold")
+        }
+        val trustedProfile = profile?.takeIf { it.isValid() }
+            ?: return reject("missing_or_untrusted_empty_profile")
+        if (trustedProfile.gameBuild != gameBuild ||
+            kotlin.math.abs(width.toFloat() / height - trustedProfile.frameAspectRatio) > 0.025f
+        ) return reject("profile_frame_mismatch")
+        if (positiveEvidence.any { !it.isValid() } || occlusionEvidence.any { !it.isValid() }) {
+            return reject("invalid_external_evidence")
+        }
+
+        val references = trustedProfile.references.associateBy { it.region to it.index }
+        val assessments = buildList {
+            val keys = buildList {
+                repeat(28) { add(BoardScanRegion.BOARD to it) }
+                repeat(9) { add(BoardScanRegion.BENCH to it) }
+            }
+            for ((region, index) in keys) {
+                val positives = positiveEvidence.filter {
+                    it.region == region && it.index == index
+                }
+                val occlusions = occlusionEvidence.filter {
+                    it.region == region && it.index == index && it.frameId == frameId
+                }
+                val validOcclusions = occlusions.filter { it.confidence >= minimumConfidence }
+                val reference = references[region to index]
+                val patch = reference?.let { describePatch(width, height, argb, it.roi) }
+                val distance = if (patch != null && reference != null) {
+                    patch.indices.sumOf { i -> kotlin.math.abs(patch[i] - reference.rgbGridDescriptor[i]).toDouble() }
+                        .toFloat() / DESCRIPTOR_SIZE
+                } else null
+                val emptyMatch = distance != null && reference != null &&
+                    distance <= reference.maximumMeanDifference
+
+                val state: BoardScanState
+                val confidence: Float
+                when {
+                    occlusions.size > 1 || positives.size > 1 -> {
+                        state = BoardScanState.UNKNOWN
+                        confidence = 0f
+                    }
+                    validOcclusions.size == 1 && positives.isEmpty() -> {
+                        state = BoardScanState.OCCLUDED
+                        confidence = validOcclusions.single().confidence
+                    }
+                    occlusions.isNotEmpty() && positives.isNotEmpty() -> {
+                        state = BoardScanState.UNKNOWN
+                        confidence = 0f
+                    }
+                    positives.size == 1 -> {
+                        val evidence = positives.single()
+                        if (evidence.frameId == frameId &&
+                            evidence.calibrationId == trustedProfile.calibrationId &&
+                            evidence.confidence >= minimumConfidence && !emptyMatch
+                        ) {
+                            state = BoardScanState.OCCUPIED
+                            confidence = evidence.confidence
+                        } else {
+                            state = BoardScanState.UNKNOWN
+                            confidence = 0f
+                        }
+                    }
+                    emptyMatch && distance != null && reference != null -> {
+                        val similarity = (1f - distance / reference.maximumMeanDifference)
+                            .coerceIn(0f, 1f)
+                        if (similarity >= minimumConfidence) {
+                            state = BoardScanState.EMPTY
+                            confidence = similarity
+                        } else {
+                            state = BoardScanState.UNKNOWN
+                            confidence = 0f
+                        }
+                    }
+                    else -> {
+                        state = BoardScanState.UNKNOWN
+                        confidence = 0f
+                    }
+                }
+                add(BoardCellVisualAssessment(region, index, state, frameId, confidence))
+            }
+        }
+        return Result(assessments, true, "classified_with_trusted_profile")
+    }
+}
