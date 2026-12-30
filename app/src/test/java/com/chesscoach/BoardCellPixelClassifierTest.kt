@@ -139,6 +139,15 @@ class BoardCellPixelClassifierTest {
         assertEquals(BoardScanState.OCCLUDED, result.assessments.first().state)
     }
 
+    @Test fun lowConfidenceOcclusionCannotFallThroughToEmpty() {
+        val evidence = BoardCellOcclusionEvidence(
+            BoardScanRegion.BOARD, 0, "frame-1", "device-cal-1", 0.40f
+        )
+        val result = classify(occlusions = listOf(evidence))
+        assertEquals(BoardScanState.UNKNOWN, result.assessments.first().state)
+        assertEquals(0f, result.assessments.first().confidence)
+    }
+
     @Test fun conflictingUnitAndOcclusionEvidenceRemainsUnknown() {
         val unit = BoardCellPositiveEvidence(BoardScanRegion.BOARD, 0, "frame-1", "device-cal-1", 0.99f)
         val occlusion = BoardCellOcclusionEvidence(BoardScanRegion.BOARD, 0, "frame-1", "device-cal-1", 0.99f)
@@ -187,6 +196,19 @@ class BoardCellPixelClassifierTest {
         )
         assertEquals("external_evidence_calibration_mismatch", classify(positives = listOf(unit)).reason)
         assertEquals("external_evidence_calibration_mismatch", classify(occlusions = listOf(occlusion)).reason)
+    }
+
+    @Test fun frameDimensionMultiplicationCannotOverflowInt() {
+        val result = BoardCellPixelClassifier.classify(
+            frameId = "frame-1",
+            width = Int.MAX_VALUE,
+            height = 2,
+            gameBuild = "cn-s19-build",
+            argb = IntArray(0),
+            profile = profile()
+        )
+        assertFalse(result.accepted)
+        assertEquals("invalid_frame", result.reason)
     }
 
     @Test fun invalidFrameAndConfidenceThresholdAreRejected() {
