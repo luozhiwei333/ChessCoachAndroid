@@ -1419,3 +1419,13 @@ For each future work session, append:
 - Confirmed artifact `ChessCoach-debug` ID `18211263610`, 52,647,809 bytes, SHA-256 `5d8a1540fe36f8e8bc6891902c0dbd20008fef6268acd298124c328585e52b73`, expires 2027-03-30 04:51:08Z. Artifact is tied to exact HEAD `95dea1dbfdb183f373f7be6a9d1ede5bf5327e6d`.
 - This verifies compilation and synthetic unit tests for the scan input contract and assembler boundary. It does not establish real-frame pixel classification, verified device calibration, CaptureService integration, or full-game automation. No real-device test was performed.
 - Next: develop a pixel-backed per-cell classifier independently from the assembler, with conservative UNKNOWN/OCCLUDED outcomes and real-frame fixtures; do not wire incomplete classifications into the live agent path.
+
+
+## Session update — 2026-12-30 (invalid scan-threshold fail-closed hardening)
+
+- Tightened `BoardFrameScanAssembler` so a non-finite or out-of-range `minimumConfidence` prevents any per-cell results from being emitted. Previously the coverage verifier rejected such a threshold, but the assembler could still return apparently classified cells for a negative threshold; a downstream caller that mishandled the coverage flag could misread those cells.
+- Added `invalidConfidenceThresholdCannotExposeClassifiedCells` tests for NaN, negative, and above-one thresholds. Each case asserts an empty cell list and `invalid_confidence_threshold` coverage rejection.
+- Source commit: `b70f483fe2715079c1514f871e09de4ce2fa1b44`; test commit: `e283f2cf8d4080a2c10c4587f2d0728c18ef2a3a`.
+- CI discovery for the test commit returned no push workflow run at the time of this checkpoint. The change is implemented but not yet CI-verified; do not claim the new test passed.
+- Scope remains limited to the pure assembly boundary. No pixel classifier, device calibration, CaptureService integration, or live agent action path was added.
+- Next: locate/trigger exact-HEAD Android CI for the code commits, inspect results, then continue pixel-backed classifier design with conservative UNKNOWN/OCCLUDED outcomes.
