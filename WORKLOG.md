@@ -1910,3 +1910,12 @@ For each future work session, append:
 - Run exact-HEAD CI and resolve compile/unit-test failures before further feature work.
 - Add scale-consistency tests for preview-derived descriptors versus runtime-resolution frames; if they fail, bind acquisition and classification to a common deterministic sampling resolution.
 - Continue only after CI; then assess diagnostic coverage and implement positive unit-to-cell evidence separately.
+
+
+## Session update — 2026-12-31 (preview/runtime descriptor scale check)
+- Verified exact-HEAD run 52806446613 for `bc00f20eb4b28b493966d033d478b23edd44b126`: all CI steps passed, including Android unit tests/build, APK signing and identity verification, and artifact upload.
+- Artifact `ChessCoach-debug`, ID `18262384507`, size 52,695,440 bytes, SHA-256 `b044b2b20560678dc1b715bc0ed1cf6051f91c1bacb4130ce57e63fa8ebda6f9`; CI-only evidence, not target-device verification.
+- Audited the new empty-appearance overlay against the profile store: both use normalized 4×4 RGB descriptors and aspect-ratio compatibility rather than requiring equal pixel dimensions. Added a synthetic cross-resolution descriptor drift test (800×400 to 320×160) with a conservative 0.01 mean-difference bound.
+- This test does not establish real-game or target-device color stability. The profile remains diagnostic-only; positive unit mapping and validated occlusion production are still absent.
+- Strategy architecture direction from the user-provided discussion: prioritize deterministic rules/simulation and data-guided search; reserve neural/multimodal inference for perception and genuinely ambiguous decisions. Reinforcement learning remains an optional later experiment, not a prerequisite.
+- Next: run exact-HEAD CI; inspect capture-history ownership/session lifecycle and diagnostic scan coverage before considering any observation/action-path integration.

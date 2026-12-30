@@ -11,3 +11,8 @@ This is production persistence code with JVM codec tests. It is not yet connecte
 - `BoardCellEmptyAppearanceProfile.fromStableExplicitlyLabeledEmptyFrames` requires explicit operator confirmation plus 3–10 distinct frame IDs, valid SHA-256-shaped content fingerprints (fingerprints may repeat when independent static frames are pixel-identical), monotonic capture timestamps spanning at least 1.2 seconds by default, exact dimensions/build, and a trusted matching geometry profile.
 - It computes each cell's 48-value RGB descriptor in every frame, rejects any cell whose per-frame descriptor deviates too far from that cell's temporal mean, and stores the averaged descriptor only after all 37 ROIs pass.
 - Input pixel arrays are consumed synchronously and are not retained. This is a tested acquisition primitive, not yet a UI workflow. Real-game empty-state labeling, descriptor scale consistency, and threshold validation remain open.
+
+
+## Resolution normalization test
+- Cell ROIs are normalized coordinates and descriptors are a fixed 4×4 RGB grid, so the stored profile can be sampled from a downscaled capture-history preview while runtime scans use the full MediaProjection frame, provided both retain the same source aspect ratio and crop geometry.
+- A synthetic smooth-gradient test now compares 800×400 runtime-like pixels against a nearest-neighbor 320×160 preview and bounds mean descriptor drift to 0.01. This is a scale-invariance unit test, not proof of real-game color stability, device screenshot scaling, or camera/UI composition.

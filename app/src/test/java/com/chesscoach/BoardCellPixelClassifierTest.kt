@@ -234,4 +234,30 @@ class BoardCellPixelClassifierTest {
         )
         assertEquals("invalid_confidence_threshold", badThreshold.reason)
     }
+    @Test fun normalizedCellDescriptorsRemainComparableAcrossPreviewAndRuntimeResolutions() {
+        fun gradient(w: Int, h: Int): IntArray = IntArray(w * h) { index ->
+            val x = index % w
+            val y = index / w
+            val red = (24 + 190f * x / (w - 1)).toInt().coerceIn(0, 255)
+            val green = (32 + 170f * y / (h - 1)).toInt().coerceIn(0, 255)
+            val blue = (40 + 90f * (x + y) / (w + h - 2)).toInt().coerceIn(0, 255)
+            (0xff shl 24) or (red shl 16) or (green shl 8) or blue
+        }
+        fun nearestNeighbor(source: IntArray, sw: Int, sh: Int, dw: Int, dh: Int): IntArray =
+            IntArray(dw * dh) { index ->
+                val x = index % dw
+                val y = index / dw
+                source[(y * sh / dh) * sw + (x * sw / dw)]
+            }
+
+        val source = gradient(800, 400)
+        val preview = nearestNeighbor(source, 800, 400, 320, 160)
+        val sourceDescriptor = BoardCellPixelClassifier.describePatch(800, 400, source, roi)!!
+        val previewDescriptor = BoardCellPixelClassifier.describePatch(320, 160, preview, roi)!!
+        val meanAbsoluteDifference = sourceDescriptor.indices.sumOf { i ->
+            kotlin.math.abs(sourceDescriptor[i] - previewDescriptor[i]).toDouble()
+        } / sourceDescriptor.size
+        assertTrue("resolution-normalized descriptor drift=$meanAbsoluteDifference", meanAbsoluteDifference <= 0.01)
+    }
+
 }
