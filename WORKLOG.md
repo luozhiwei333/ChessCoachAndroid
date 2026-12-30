@@ -1659,3 +1659,40 @@ For each future work session, append:
 - No positive unit-to-cell or validated occlusion evidence is supplied. During gameplay, changed/occupied cells therefore remain UNKNOWN and coverage remains incomplete. This is intentional fail-closed behavior, not a claim of working occupancy recognition.
 - Files changed in this follow-up: `CaptureService.kt`, `docs/BOARD_CALIBRATION_PROFILE.md`, and this work log.
 - Exact next action: run exact-HEAD CI and inspect the resulting APK artifact; if successful, proceed with a user-confirmed geometry calibration acquisition UI tied to fresh MediaProjection frames, rather than treating the pure verifier as production calibration.
+
+
+## Session update — 2026-12-31 (startup recovery and exact-HEAD reconciliation)
+
+### Startup recovery from repository source of truth
+- Re-read the complete 1,662-line `WORKLOG.md` on `ppocrv6-android-experiment`, then independently queried the branch ref, commit history, exact-HEAD workflow, job steps, and artifact metadata.
+- Starting branch HEAD: `5cef1a85bcdf1ed72e7e2879be5548f24c5769cf` (`feat: run calibrated board scan diagnostics in capture pipeline`).
+- The exact-HEAD Android workflow run `52720200594` completed with conclusion `success`. Every job step passed, including work-log freshness, visual asset Python tests, cloud gateway tests, PP-OCRv6 model verification, `gradle testDebugUnitTest assembleDebug`, persistent signing-certificate verification, package identity verification, and APK upload.
+- Confirmed artifact `ChessCoach-debug`, ID `18227817052`, size 52,669,901 bytes, SHA-256 `908ef532029277fc0b8c53a04b3c77f7edb331b42884769ef44fbbc553d25970`, expires 2027-03-30T09:21:29Z. It belongs to the exact starting HEAD above. This is CI/test/build/signing evidence only, not a real-device test.
+- Commit audit found the latest HEAD includes the CaptureService scan integration and its WORKLOG/docs update; no later active-branch code commit was found. GitHub API cannot inspect an unpushed local working tree, so no claim is made about local uncommitted files.
+
+### Source audit and corrections
+- Re-read the actual CaptureService frame path, board geometry model/verifier/secure store, empty-appearance factory/classifier/codec/secure store, scan pipeline, tests, manifest, and calibration documentation.
+- Confirmed CaptureService reuses the same MediaProjection-derived bitmap/pixel buffer for BoardUnitVision and the diagnostic 37-cell scan; it loads geometry and empty appearance through the Android Keystore-authenticated stores, uses one frame ID for scan/OCR/shop observation, and does not pass board scan results into AgentFrameEncoder or the action path.
+- Confirmed no production geometry calibration UI or capture-bound multi-frame collector exists. The pure geometry verifier does not itself bind sample fingerprints/timestamps to actual MediaProjection frames. No positive unit-to-cell mapper or validated occlusion producer is wired. Target-device Keystore behavior remains unverified.
+- Confirmed the coordinator, cloud decision provider and gesture executor are not combined under a lifecycle-owned Android runtime; no production gateway endpoint/session configuration is available.
+- Found stale statements in `BoardCellPixelClassifier` KDoc and older sections of `docs/BOARD_CALIBRATION_PROFILE.md` that still said the scan/persistence were not connected. These are corrected in this checkpoint to match the current source.
+- Hardened `fromStableExplicitlyLabeledEmptyFrames`: elapsed-realtime timestamps must be strictly positive, matching the app's frame-freshness convention. Added regression tests for zero and negative timestamps.
+
+### Files changed in this checkpoint
+- `app/src/main/java/com/chesscoach/BoardCellPixelClassifier.kt`
+- `app/src/test/java/com/chesscoach/BoardCellEmptyAppearanceCalibrationVerifierTest.kt`
+- `docs/BOARD_CALIBRATION_PROFILE.md`
+- `WORKLOG.md`
+
+### Remaining blockers (source-audited)
+1. No UI/user workflow to mark all 37 static geometry landmarks on fresh actual device frames.
+2. No collector that captures and cryptographically/provenance-binds multiple fresh MediaProjection frames to the geometry verifier's samples.
+3. No production positive unit-to-cell mapper or reliable occlusion producer; changed pixels must remain UNKNOWN.
+4. No live board evidence passed into GameObservation; board/bench completeness remains false.
+5. No lifecycle-owned observe → cloud decision → action → fresh-frame verification runtime.
+6. No configured mainland-reachable production gateway/session; no real-device Keystore verification.
+7. No physical-device validation of the newly integrated diagnostic scan.
+
+### Exact next action
+- Run exact-HEAD CI for this checkpoint and inspect all steps/artifact.
+- After CI settles, implement the actual user-confirmed geometry acquisition flow around fresh MediaProjection frames. Do not fabricate geometry from video-derived hypotheses or synthetic fixtures; do not enable actions from diagnostic scan output.

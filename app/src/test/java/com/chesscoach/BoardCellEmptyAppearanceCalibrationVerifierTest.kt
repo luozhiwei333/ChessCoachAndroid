@@ -55,6 +55,19 @@ class BoardCellEmptyAppearanceCalibrationVerifierTest {
         assertNull(create(samples = listOf(sample(1), sample(2).copy(capturedAtElapsedRealtimeMs = 500L), sample(3).copy(capturedAtElapsedRealtimeMs = 400L))))
     }
 
+    @Test fun rejectsNonPositiveElapsedRealtimeTimestamps() {
+        assertNull(create(samples = listOf(
+            sample(1).copy(capturedAtElapsedRealtimeMs = 0L),
+            sample(2),
+            sample(3)
+        )))
+        assertNull(create(samples = listOf(
+            sample(1).copy(capturedAtElapsedRealtimeMs = -1L),
+            sample(2),
+            sample(3)
+        )))
+    }
+
     @Test fun rejectsDifferentBuildOrMalformedFrame() {
         assertNull(create(samples = listOf(sample(1), sample(2).copy(gameBuild = "other"), sample(3))))
         assertNull(create(samples = listOf(sample(1), sample(2).copy(argb = intArrayOf(1)), sample(3))))

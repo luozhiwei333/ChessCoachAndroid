@@ -51,6 +51,7 @@ The arrays above are abbreviated for illustration only: production decoding requ
 
 - Implemented: immutable geometry value, strict JSON geometry validation, decode-always-untrusted boundary, multi-frame pure verifier, Android Keystore HMAC persistence, and unit tests.
 - Implemented in code: multi-frame empty-appearance acquisition primitive, empty-profile JSON codec and Keystore HMAC store, plus CaptureService diagnostic-only invocation of the same-frame 37-cell scan using the existing MediaProjection bitmap/pixel buffer. The scan loads geometry and empty profiles through authenticated stores and emits a bounded reason/state-count diagnostic; it does not publish board evidence to the agent or authorize actions.
+- The pixel classifier's KDoc and older persistence/scan sections below were reconciled to this runtime status; prior statements that the scan was not connected to CaptureService are historical and no longer current.
 - Not implemented: real-device coordinate acquisition, a stable-frame collector bound to actual MediaProjection frame timestamps/fingerprints, calibration UI and explicit user confirmation, production positive unit-to-cell mapping, champion identity, target-device Keystore verification, and agent action gating. The CaptureService does publish HUD/shop frames to `LatestAgentFrameStore`, and the network monitor is instantiated, but the `SingleStepAgentCoordinator` and `CalibratedShopGestureExecutor` are not wired into a single runtime owner; board evidence is not supplied to the frame encoder.
 - No real-device geometry profile is bundled. Synthetic test fixtures are not device calibration.
 - Next: build the acquisition flow around actual target-device frames; bind each sample to capture-session/frame freshness and exact game build; add explicit user confirmation and Keystore-backed integrity; then connect the scanner to CaptureService with fail-closed UNKNOWN behavior for missing, stale, mismatched or ambiguous calibration. Keep unvalidated scan results out of the agent action path.
@@ -60,7 +61,7 @@ The arrays above are abbreviated for illustration only: production decoding requ
 
 `BoardGridGeometrySecureStore` provides an Android Keystore HMAC-SHA256 persistence boundary for a verified 28+9 geometry profile. Save requires the profile to validate against active width, height, and exact game build. Load authenticates the exact JSON before restoring the in-memory verified flag, then revalidates dimensions, aspect ratio, and build. Missing/invalid MAC or key, malformed data, and mismatched runtime dimensions/build return no trusted profile.
 
-This is persistence infrastructure only. No production calibration UI, stable-frame collector, real-device geometry sample, empty-appearance profile store, or CaptureService board scanner is connected yet. Synthetic unit tests do not establish game-layout accuracy.
+This remains persistence infrastructure rather than a production calibration workflow. Both geometry and empty-appearance secure stores are now loaded by CaptureService for the same-frame diagnostic scan described below. No production calibration UI, real-device geometry sample, or target-device Keystore verification exists yet. Synthetic unit tests do not establish game-layout accuracy.
 
 
 ## Same-frame scan composition
@@ -69,7 +70,7 @@ This is persistence infrastructure only. No production calibration UI, stable-fr
 
 If geometry is trusted but the profile or external evidence is missing, stale, mismatched, ambiguous, or low-confidence, the pipeline emits 37 UNKNOWN cells and incomplete coverage. If geometry itself is not trusted, it emits no addressable cell results. It never carries observations forward from a previous frame.
 
-This is not yet connected to MediaProjection/CaptureService, has no production empty-profile codec/Keystore store, and supplies no champion identity. Do not feed these results into automatic actions until real-device calibration and visual accuracy have been validated.
+CaptureService now calls this pipeline on the exact MediaProjection-derived bitmap/pixel buffer used by the current OCR pass, but only for diagnostics. The empty-profile codec and Android Keystore HMAC store are implemented. No production geometry/empty-profile acquisition UI, real-device calibration, positive unit-to-cell mapper, validated occlusion detector, or champion identity feed exists. The scan is not published to AgentFrameEncoder or any action path. Do not feed results into automatic actions until real-device calibration and visual accuracy have been validated.
 
 
 ## CaptureService diagnostic scan integration

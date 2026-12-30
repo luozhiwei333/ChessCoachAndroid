@@ -185,7 +185,7 @@ class BoardCellEmptyAppearanceProfile private constructor(
             if (samples.any { sample ->
                     sample.frameId.isBlank() ||
                         !sample.frameFingerprint.matches(Regex("^[a-fA-F0-9]{64}$")) ||
-                        sample.capturedAtElapsedRealtimeMs < 0L ||
+                        sample.capturedAtElapsedRealtimeMs <= 0L ||
                         sample.width != width || sample.height != height ||
                         sample.gameBuild != gameBuild ||
                         sample.argb.size.toLong() != width.toLong() * height.toLong()
@@ -305,8 +305,10 @@ data class BoardCellOcclusionEvidence(
  * A changed patch alone is UNKNOWN, never OCCUPIED. Ambiguity and conflicting
  * evidence are UNKNOWN; explicit high-confidence occlusion is OCCLUDED.
  *
- * This primitive is not wired to CaptureService. No production profile currently
- * exists, and synthetic tests do not establish real-game accuracy.
+ * CaptureService invokes this classifier through BoardCellScanPipeline for
+ * diagnostic-only same-frame scans when authenticated profiles are available.
+ * It is not connected to AgentFrameEncoder or action execution. Synthetic tests
+ * do not establish real-game accuracy, and no target-device profile is available.
  */
 object BoardCellPixelClassifier {
     const val DESCRIPTOR_SIZE = 48
