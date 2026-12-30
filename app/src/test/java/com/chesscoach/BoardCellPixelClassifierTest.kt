@@ -8,15 +8,35 @@ import org.junit.Test
 class BoardCellPixelClassifierTest {
     private val width = 200
     private val height = 100
-    private val roi = BoardCellPixelRoi(0.10f, 0.10f, 0.30f, 0.30f)
+    private fun roiFor(index: Int): BoardCellPixelRoi {
+        val column = index % 7
+        val row = index / 7
+        val cellWidth = 1f / 7f
+        val cellHeight = 1f / 6f
+        return BoardCellPixelRoi(
+            column * cellWidth + 0.01f,
+            row * cellHeight + 0.01f,
+            (column + 1) * cellWidth - 0.01f,
+            (row + 1) * cellHeight - 0.01f
+        )
+    }
+
+    private val roi = roiFor(0)
 
     private fun emptyFrame(): IntArray = IntArray(width * height) { 0xff606060.toInt() }
 
     private fun profile(frame: IntArray = emptyFrame(), verified: Boolean = true): BoardCellEmptyAppearanceProfile {
-        val descriptor = BoardCellPixelClassifier.describePatch(width, height, frame, roi)!!
         val references = buildList {
-            repeat(28) { add(BoardCellEmptyReference(BoardScanRegion.BOARD, it, roi, descriptor, 0.10f)) }
-            repeat(9) { add(BoardCellEmptyReference(BoardScanRegion.BENCH, it, roi, descriptor, 0.10f)) }
+            repeat(28) { index ->
+                val cellRoi = roiFor(index)
+                val descriptor = BoardCellPixelClassifier.describePatch(width, height, frame, cellRoi)!!
+                add(BoardCellEmptyReference(BoardScanRegion.BOARD, index, cellRoi, descriptor, 0.10f))
+            }
+            repeat(9) { index ->
+                val cellRoi = roiFor(28 + index)
+                val descriptor = BoardCellPixelClassifier.describePatch(width, height, frame, cellRoi)!!
+                add(BoardCellEmptyReference(BoardScanRegion.BENCH, index, cellRoi, descriptor, 0.10f))
+            }
         }
         return BoardCellEmptyAppearanceProfile(
             calibrationId = "device-cal-1",
@@ -95,14 +115,14 @@ class BoardCellPixelClassifierTest {
     }
 
     @Test fun highConfidenceExplicitOcclusionIsNotEmpty() {
-        val evidence = BoardCellOcclusionEvidence(BoardScanRegion.BOARD, 0, "frame-1", 0.96f)
+        val evidence = BoardCellOcclusionEvidence(BoardScanRegion.BOARD, 0, "frame-1", "device-cal-1", 0.96f)
         val result = classify(occlusions = listOf(evidence))
         assertEquals(BoardScanState.OCCLUDED, result.assessments.first().state)
     }
 
     @Test fun conflictingUnitAndOcclusionEvidenceRemainsUnknown() {
         val unit = BoardCellPositiveEvidence(BoardScanRegion.BOARD, 0, "frame-1", "device-cal-1", 0.99f)
-        val occlusion = BoardCellOcclusionEvidence(BoardScanRegion.BOARD, 0, "frame-1", 0.99f)
+        val occlusion = BoardCellOcclusionEvidence(BoardScanRegion.BOARD, 0, "frame-1", "device-cal-1", 0.99f)
         val result = classify(positives = listOf(unit), occlusions = listOf(occlusion))
         assertEquals(BoardScanState.UNKNOWN, result.assessments.first().state)
     }
@@ -112,6 +132,37 @@ class BoardCellPixelClassifierTest {
         assertFalse(classify(profile = profile(verified = false)).accepted)
         val wrongBuild = profile().copy(gameBuild = "other-build")
         assertEquals("profile_frame_mismatch", classify(profile = wrongBuild).reason)
+    }
+
+    @Test fun duplicateCellRoisMakeProfileUntrusted() {
+        val duplicate = profile()
+        val malformed = duplicate.copy(
+            references = duplicate.references.dropLast(1) +
+                duplicate.references.last().copy(roi = duplicate.references.first().roi)
+        )
+        assertFalse(classify(profile = malformed).accepted)
+    }
+
+    @Test fun staleExternalEvidenceRejectsWholeFrame() {
+        val staleUnit = BoardCellPositiveEvidence(
+            BoardScanRegion.BOARD, 0, "older-frame", "device-cal-1", 0.99f
+        )
+        val staleOcclusion = BoardCellOcclusionEvidence(
+            BoardScanRegion.BOARD, 0, "older-frame", "device-cal-1", 0.99f
+        )
+        assertEquals("stale_external_evidence", classify(positives = listOf(staleUnit)).reason)
+        assertEquals("stale_external_evidence", classify(occlusions = listOf(staleOcclusion)).reason)
+    }
+
+    @Test fun mismatchedExternalCalibrationRejectsWholeFrame() {
+        val unit = BoardCellPositiveEvidence(
+            BoardScanRegion.BOARD, 0, "frame-1", "other-calibration", 0.99f
+        )
+        val occlusion = BoardCellOcclusionEvidence(
+            BoardScanRegion.BOARD, 0, "frame-1", "other-calibration", 0.99f
+        )
+        assertEquals("external_evidence_calibration_mismatch", classify(positives = listOf(unit)).reason)
+        assertEquals("external_evidence_calibration_mismatch", classify(occlusions = listOf(occlusion)).reason)
     }
 
     @Test fun invalidFrameAndConfidenceThresholdAreRejected() {
