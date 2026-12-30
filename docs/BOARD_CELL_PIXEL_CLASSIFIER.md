@@ -49,3 +49,10 @@ The profile constructor is now private. A profile can only be created through `f
 - No duplicate or overlapping ROIs.
 
 The factory only creates a calibration profile; it does not persist or activate one, infer that an unlabeled frame is empty, or connect the classifier to CaptureService.
+
+
+## Low-confidence evidence and frame-size hardening
+
+- A low-confidence occlusion candidate is still treated as uncertainty. It now yields `UNKNOWN` rather than falling through to a matching empty-patch result.
+- The classifier entry point validates pixel-buffer dimensions using 64-bit multiplication, consistent with the patch descriptor and profile factory.
+- Synthetic tests cover both cases, including dimensions whose product would overflow a 32-bit integer.
