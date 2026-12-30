@@ -61,3 +61,8 @@ The factory only creates a calibration profile; it does not persist or activate 
 ## Immutable trusted profile snapshots
 
 A profile now defensively copies its 37 cell references and every nested RGB descriptor, then exposes unmodifiable lists. This prevents a caller from changing a previously validated empty-reference baseline after profile creation. Unit tests attempt mutation at both collection levels and verify the profile remains valid and classifies the original empty frame consistently.
+
+
+## Immutable geometry calibration
+
+The 37 board/bench center coordinates in `BoardGridGeometryCalibration` are now defensively copied and exposed as unmodifiable lists. A verified geometry object can no longer be altered through a mutable list originally supplied by its caller or through the public coordinate properties. This keeps geometry validation meaningful after verification and when the calibration is reused to create an empty-appearance profile.
