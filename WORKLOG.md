@@ -1503,3 +1503,12 @@ For each future work session, append:
 - Commits: geometry source `70f1733cf70e846264253602d8ca9cea4fb46ead`; geometry test `c6385cc272862051ea36a4d5ca76134381e854c9`; documentation commit is recorded in GitHub history.
 - This is a trust-boundary hardening change only. It does not create production calibration data or connect occupancy classification to CaptureService/agent actions. Exact-HEAD CI is pending.
 - Next: verify this exact HEAD in CI; review serialization trust/restore paths and ensure persisted geometry cannot silently regain device-verified status without an explicit trusted restoration decision.
+
+
+## 2026-12-30 — Preserve board geometry value semantics
+
+- Confirmed CI Run 840 succeeded for HEAD `c1de4bafb931eb025a1d0defc139c05a7dfd823e`; Debug APK signing/identity verification and artifact upload passed. Artifact `ChessCoach-debug` ID `18215690717`, 52,653,599 bytes.
+- Audited `BoardGridGeometryCalibration` after converting it from a data class to an immutable class. Added explicit `component1..component8`, structural `equals`, `hashCode`, and `toString` to retain the former value/destructuring API while keeping defensive immutable coordinate copies.
+- Added regression coverage for equality, hash stability, destructuring, and copy behavior.
+- Important integration finding: current `CaptureService` and `MainActivity` do not reference `BoardGridGeometryCalibration` or `BoardGridGeometryCodec`. This geometry/classifier path is still isolated from live capture; no real-device board calibration or automated board actions are claimed.
+- Next: run CI for this compatibility change, then design the actual user-confirmed board calibration and persistence flow before connecting per-frame scanning to CaptureService. Persisted verification flags must not be treated as proof without a trusted re-verification path.
