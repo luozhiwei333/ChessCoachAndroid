@@ -100,7 +100,7 @@ class BoardCellScanPipelineTest {
     }
 
     @Test fun untrustedGeometryProducesNoAddressableCellResults() {
-        val result = scan(g = geometry().copy(verifiedOnDevice = false))
+        val result = scan(g = geometry().copy(verifiedOnDevice = false), p = profile())
         assertFalse(result.accepted)
         assertEquals("missing_or_untrusted_geometry", result.reason)
         assertTrue(result.cells.isEmpty())

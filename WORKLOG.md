@@ -1608,3 +1608,11 @@ For each future work session, append:
 - Added end-to-end pure JVM tests for empty scan, same-frame positive occupancy evidence, missing profile, mismatched calibration, stale evidence, occlusion, and untrusted geometry.
 - This is still a pure composition layer: not wired to CaptureService, no production empty-profile codec/Keystore persistence, no live positive unit-to-cell mapper, and no champion identity feed. No automatic actions may consume it yet.
 - Previous board geometry secure-store commit `9d4a075ed797a046995447f1da5fd46e9fc2b439` passed CI run 52691771404; Debug APK build/signing/upload succeeded.
+
+
+## CI correction — 2026-12-30 (scan pipeline test fixture)
+
+- CI run 52692278149 compiled the application and new scan pipeline successfully, then reported 330 tests completed with one failure.
+- The failure was isolated to `untrustedGeometryProducesNoAddressableCellResults`: its helper default attempted to create an explicitly labelled empty profile from the same untrusted geometry and force-unwrapped the expected null before invoking the pipeline.
+- Corrected the test to pass a separately created valid empty profile while supplying untrusted active geometry. This now exercises the intended production rejection path rather than failing during fixture setup.
+- No production code change was needed for this failure. Rerun full `testDebugUnitTest assembleDebug` on the corrected HEAD.
