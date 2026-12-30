@@ -9,15 +9,15 @@ class ShopRegionCalibrationCodecTest {
         NormalizedPoint(it, 0.38f)
     }
 
-    @Test fun fiveUserMarkedPointsCreateButJsonRoundTripDoesNotRestoreTrust() {
+    @Test fun fiveUserMarkedPointsCreateAndRoundTripVerifiedCalibration() {
         val calibration = ShopRegionCalibrationFactory.fromTapPoints(
             points(), "1.15.36", 1280, 576, "test-calibration"
         )
         assertNotNull(calibration)
         val encoded = ShopRegionCalibrationCodec.encode(calibration!!)
-        val decoded = ShopRegionCalibrationCodec.decode(encoded)
+        val decoded = ShopRegionCalibrationCodec.decode(encoded, allowVerifiedProfile = true)
         assertNotNull(decoded)
-        assertFalse(decoded!!.verifiedOnDevice)
+        assertTrue(decoded!!.verifiedOnDevice)
         assertEquals("1.15.36", decoded.gameBuild)
         assertEquals(calibration.slotCentersX, decoded.slotCentersX)
     }
