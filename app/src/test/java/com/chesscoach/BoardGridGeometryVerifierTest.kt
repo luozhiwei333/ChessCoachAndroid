@@ -1,0 +1,100 @@
+package com.chesscoach
+
+import com.chesscoach.automation.agent.NormalizedPoint
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BoardGridGeometryVerifierTest {
+    private fun calibration(verified: Boolean = false): BoardGridGeometryCalibration {
+        val board = (0 until 28).map { index ->
+            val row = index / 7
+            val column = index % 7
+            val x = (if (row % 2 == 0) 0.32f else 0.29f) + column * 0.06f
+            val y = listOf(0.465f, 0.588f, 0.710f, 0.832f)[row]
+            NormalizedPoint(x, y)
+        }
+        val bench = (0 until 9).map { index ->
+            NormalizedPoint(0.10f + index * 0.10f, 0.92f)
+        }
+        return BoardGridGeometryCalibration(
+            calibrationId = "geometry-draft-001",
+            gameBuild = "jcc-cn-s19-test-build",
+            frameAspectRatio = 1600f / 720f,
+            detectionToleranceX = 0.025f,
+            detectionToleranceY = 0.025f,
+            boardCellCenters = board,
+            benchSlotCenters = bench,
+            verifiedOnDevice = verified
+        )
+    }
+
+    private fun sample(
+        id: String,
+        gridVisible: Boolean = true,
+        board: List<NormalizedPoint> = calibration().boardCellCenters,
+        bench: List<NormalizedPoint> = calibration().benchSlotCenters
+    ) = BoardGridGeometryVerifier.FrameSample(
+        frameId = id,
+        frameFingerprint = id.hashCode().toUInt().toString(16).padStart(64, '0'),
+        width = 1600,
+        height = 720,
+        gameBuild = "jcc-cn-s19-test-build",
+        gridOverlayVisible = gridVisible,
+        detectedBoardCellCenters = board.map { NormalizedPoint(it.x + 0.001f, it.y + 0.001f) },
+        detectedBenchSlotCenters = bench.map { NormalizedPoint(it.x + 0.001f, it.y + 0.001f) }
+    )
+
+    @Test fun verifiesStaticGeometryWithoutRequiringOccupiedUnits() {
+        val result = BoardGridGeometryVerifier.verify(
+            calibration(), listOf(sample("f1"), sample("f2"), sample("f3"))
+        )
+        assertTrue(result.accepted)
+        assertTrue(result.verifiedCalibration!!.verifiedOnDevice)
+        assertEquals("verified_geometry", result.reason)
+    }
+
+    @Test fun rejectsPartialGeometryAndFramesWithoutPlacementOverlay() {
+        val profile = calibration()
+        assertEquals("invalid_draft_geometry", BoardGridGeometryVerifier.verify(
+            profile.copy(boardCellCenters = profile.boardCellCenters.dropLast(1)),
+            listOf(sample("f1"), sample("f2"), sample("f3"))
+        ).reason)
+        assertEquals("frame_metadata_or_geometry_mismatch", BoardGridGeometryVerifier.verify(
+            profile, listOf(sample("f1", gridVisible = false), sample("f2"), sample("f3"))
+        ).reason)
+    }
+
+    @Test fun rejectsDuplicateFramesContentAndUnstableLandmarks() {
+        assertEquals("duplicate_frame_id", BoardGridGeometryVerifier.verify(
+            calibration(), listOf(sample("f1"), sample("f1"), sample("f3"))
+        ).reason)
+        val duplicateContent = sample("f2").copy(frameFingerprint = sample("f1").frameFingerprint)
+        assertEquals("duplicate_frame_content", BoardGridGeometryVerifier.verify(
+            calibration(), listOf(sample("f1"), duplicateContent, sample("f3"))
+        ).reason)
+        val shifted = sample("f2").copy(
+            detectedBoardCellCenters = sample("f2").detectedBoardCellCenters.mapIndexed { i, p ->
+                if (i == 0) NormalizedPoint(p.x + 0.08f, p.y) else p
+            }
+        )
+        assertFalse(BoardGridGeometryVerifier.verify(
+            calibration(), listOf(sample("f1"), shifted, sample("f3"))
+        ).accepted)
+    }
+
+    @Test fun rejectsWrongBuildAspectAndAlreadyVerifiedDraft() {
+        val wrongBuild = sample("f2").copy(gameBuild = "other")
+        assertFalse(BoardGridGeometryVerifier.verify(
+            calibration(), listOf(sample("f1"), wrongBuild, sample("f3"))
+        ).accepted)
+        val wrongAspect = sample("f2").copy(width = 1000, height = 1000)
+        assertFalse(BoardGridGeometryVerifier.verify(
+            calibration(), listOf(sample("f1"), wrongAspect, sample("f3"))
+        ).accepted)
+        assertEquals("draft_already_verified", BoardGridGeometryVerifier.verify(
+            calibration(true), listOf(sample("f1"), sample("f2"), sample("f3"))
+        ).reason)
+    }
+}
