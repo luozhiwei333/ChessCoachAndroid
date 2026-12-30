@@ -1538,3 +1538,14 @@ For each future work session, append:
 - Legacy BoardLayoutCalibrationCodec/BoardCalibrationVerifier are a separate model and must not be conflated with the current geometry codec. Their production call-site status remains a follow-up audit item; code-search indexing returned no results and is not treated as proof of repository-wide absence.
 - No real-device profile, calibration UI, Keystore-backed profile integrity, live 37-cell scan, or agent action integration is claimed.
 - Next: audit legacy model references across the complete branch tree; then implement actual stable-frame geometry acquisition and device-bound profile integrity before CaptureService integration.
+
+
+## Session update — 2026-12-30 (shop calibration immutability)
+
+### Changes made
+- Converted `ShopRegionCalibration` from a data class exposing its caller-owned `slotCentersX` list into an immutable value class.
+- Constructor input is defensively copied and the exposed list is unmodifiable. Preserved named construction, `copy`, structural equality/hash code, string representation, and destructuring components for compatibility.
+- Added regression coverage proving mutations to the original input list and attempts to mutate the exposed list cannot change validated purchase coordinates.
+- This hardens in-memory calibration integrity only. It does **not** replace the existing `allowVerifiedProfile` persistence trust override; Android Keystore-backed authentication remains outstanding.
+- Tests are added but are not yet CI-verified at this entry.
+- Exact next action: run the branch CI, inspect all steps and APK artifact, then continue immutable gesture-calibration review and legacy call-site audit.

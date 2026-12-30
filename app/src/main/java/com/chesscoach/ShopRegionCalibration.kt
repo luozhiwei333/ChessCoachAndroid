@@ -1,5 +1,7 @@
 package com.chesscoach
 
+import java.util.Collections
+
 /**
  * Explicit gate between screen-wide champion-name hypotheses and shop-slot evidence.
  *
@@ -7,7 +9,7 @@ package com.chesscoach
  * No default coordinates are supplied: until calibration exists, callers cannot
  * promote a five-name row to actionable shop observations.
  */
-data class ShopRegionCalibration(
+class ShopRegionCalibration(
     val calibrationId: String,
     val gameBuild: String,
     val screenAspectRatio: Float,
@@ -15,12 +17,72 @@ data class ShopRegionCalibration(
     val roiTop: Float,
     val roiRight: Float,
     val roiBottom: Float,
-    val slotCentersX: List<Float>,
+    slotCentersX: List<Float>,
     val slotCenterY: Float,
     val slotHalfWidth: Float,
     val slotHalfHeight: Float,
     val verifiedOnDevice: Boolean
 ) {
+    /** Defensive immutable snapshot: callers cannot mutate trusted shop geometry after validation. */
+    val slotCentersX: List<Float> = Collections.unmodifiableList(slotCentersX.toList())
+
+    fun copy(
+        calibrationId: String = this.calibrationId,
+        gameBuild: String = this.gameBuild,
+        screenAspectRatio: Float = this.screenAspectRatio,
+        roiLeft: Float = this.roiLeft,
+        roiTop: Float = this.roiTop,
+        roiRight: Float = this.roiRight,
+        roiBottom: Float = this.roiBottom,
+        slotCentersX: List<Float> = this.slotCentersX,
+        slotCenterY: Float = this.slotCenterY,
+        slotHalfWidth: Float = this.slotHalfWidth,
+        slotHalfHeight: Float = this.slotHalfHeight,
+        verifiedOnDevice: Boolean = this.verifiedOnDevice
+    ) = ShopRegionCalibration(
+        calibrationId, gameBuild, screenAspectRatio, roiLeft, roiTop, roiRight, roiBottom,
+        slotCentersX, slotCenterY, slotHalfWidth, slotHalfHeight, verifiedOnDevice
+    )
+
+    operator fun component1() = calibrationId
+    operator fun component2() = gameBuild
+    operator fun component3() = screenAspectRatio
+    operator fun component4() = roiLeft
+    operator fun component5() = roiTop
+    operator fun component6() = roiRight
+    operator fun component7() = roiBottom
+    operator fun component8() = slotCentersX
+    operator fun component9() = slotCenterY
+    operator fun component10() = slotHalfWidth
+    operator fun component11() = slotHalfHeight
+    operator fun component12() = verifiedOnDevice
+
+    override fun equals(other: Any?): Boolean = other is ShopRegionCalibration &&
+        calibrationId == other.calibrationId && gameBuild == other.gameBuild &&
+        screenAspectRatio == other.screenAspectRatio && roiLeft == other.roiLeft &&
+        roiTop == other.roiTop && roiRight == other.roiRight && roiBottom == other.roiBottom &&
+        slotCentersX == other.slotCentersX && slotCenterY == other.slotCenterY &&
+        slotHalfWidth == other.slotHalfWidth && slotHalfHeight == other.slotHalfHeight &&
+        verifiedOnDevice == other.verifiedOnDevice
+
+    override fun hashCode(): Int {
+        var result = calibrationId.hashCode()
+        result = 31 * result + gameBuild.hashCode()
+        result = 31 * result + screenAspectRatio.hashCode()
+        result = 31 * result + roiLeft.hashCode()
+        result = 31 * result + roiTop.hashCode()
+        result = 31 * result + roiRight.hashCode()
+        result = 31 * result + roiBottom.hashCode()
+        result = 31 * result + slotCentersX.hashCode()
+        result = 31 * result + slotCenterY.hashCode()
+        result = 31 * result + slotHalfWidth.hashCode()
+        result = 31 * result + slotHalfHeight.hashCode()
+        result = 31 * result + verifiedOnDevice.hashCode()
+        return result
+    }
+
+    override fun toString(): String = "ShopRegionCalibration(calibrationId=$calibrationId, gameBuild=$gameBuild, screenAspectRatio=$screenAspectRatio, roiLeft=$roiLeft, roiTop=$roiTop, roiRight=$roiRight, roiBottom=$roiBottom, slotCentersX=$slotCentersX, slotCenterY=$slotCenterY, slotHalfWidth=$slotHalfWidth, slotHalfHeight=$slotHalfHeight, verifiedOnDevice=$verifiedOnDevice)"
+
     data class Validation(
         val accepted: Boolean,
         val reason: String,

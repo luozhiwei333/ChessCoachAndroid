@@ -32,6 +32,22 @@ class ShopRegionCalibrationTest {
         verifiedOnDevice = verified
     )
 
+    @Test fun calibrationDefensivelyFreezesInputAndExposedSlotCenters() {
+        val input = mutableListOf(0.30f, 0.40f, 0.50f, 0.60f, 0.70f)
+        val profile = calibration().copy(slotCentersX = input)
+        input[0] = 0.99f
+        input.clear()
+        assertEquals(listOf(0.30f, 0.40f, 0.50f, 0.60f, 0.70f), profile.slotCentersX)
+        try {
+            (profile.slotCentersX as MutableList<Float>).add(0.80f)
+            fail("exposed slot centers must be immutable")
+        } catch (_: UnsupportedOperationException) {
+            // Expected: immutable trusted geometry.
+        }
+        assertEquals(5, profile.slotCentersX.size)
+        assertTrue(profile.validate(row(), "test-frame", 2000, 1000, "test-build").accepted)
+    }
+
     @Test fun unverifiedCalibrationNeverPromotesCandidateRow() {
         val result = calibration(false).validate(row(), "test-frame", 2000, 1000, "test-build")
         assertFalse(result.accepted)
