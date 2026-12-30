@@ -40,6 +40,17 @@ class BoardFrameScanAssemblerTest {
         "frame-1", 1600, 720, "cn-s19-build", calibration, rows
     )
 
+    @Test fun assessmentRejectsOutOfRangeRegionIndex() {
+        val boardFailure = runCatching {
+            BoardCellVisualAssessment(BoardScanRegion.BOARD, 28, BoardScanState.EMPTY, "frame-1", 0.99f)
+        }
+        val benchFailure = runCatching {
+            BoardCellVisualAssessment(BoardScanRegion.BENCH, 9, BoardScanState.EMPTY, "frame-1", 0.99f)
+        }
+        assertTrue(boardFailure.isFailure)
+        assertTrue(benchFailure.isFailure)
+    }
+
     @Test fun completeExplicitSameFrameEvidencePasses() {
         val rows = assessments().toMutableList()
         rows[3] = rows[3].copy(state = BoardScanState.OCCUPIED)
