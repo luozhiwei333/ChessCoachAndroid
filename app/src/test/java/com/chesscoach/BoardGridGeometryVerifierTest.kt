@@ -38,6 +38,7 @@ class BoardGridGeometryVerifierTest {
     ) = BoardGridGeometryVerifier.FrameSample(
         frameId = id,
         frameFingerprint = id.hashCode().toUInt().toString(16).padStart(64, '0'),
+        capturedAtElapsedRealtimeMs = 1_000L + (id.removePrefix("f").toLongOrNull() ?: 1L) * 700L,
         width = 1600,
         height = 720,
         gameBuild = "jcc-cn-s19-test-build",
@@ -90,6 +91,31 @@ class BoardGridGeometryVerifierTest {
         ).reason)
         assertEquals("frame_metadata_or_geometry_mismatch", BoardGridGeometryVerifier.verify(
             profile, listOf(sample("f1", gridVisible = false), sample("f2"), sample("f3"))
+        ).reason)
+    }
+
+    @Test fun requiresPositiveMonotonicTimestampsAndMinimumStableDuration() {
+        assertEquals("invalid_frame_timestamp", BoardGridGeometryVerifier.verify(
+            calibration(), listOf(
+                sample("f1"),
+                sample("f2").copy(capturedAtElapsedRealtimeMs = 0L),
+                sample("f3")
+            )
+        ).reason)
+        assertEquals("non_monotonic_frame_timestamps", BoardGridGeometryVerifier.verify(
+            calibration(), listOf(
+                sample("f1"),
+                sample("f2").copy(capturedAtElapsedRealtimeMs = 1_500L),
+                sample("f3")
+            )
+        ).reason)
+        assertEquals("insufficient_frame_time_span", BoardGridGeometryVerifier.verify(
+            calibration(), listOf(sample("f1"), sample("f2"), sample("f3")),
+            minimumStableDurationMs = 1_500L
+        ).reason)
+        assertEquals("invalid_stability_duration", BoardGridGeometryVerifier.verify(
+            calibration(), listOf(sample("f1"), sample("f2"), sample("f3")),
+            minimumStableDurationMs = 100L
         ).reason)
     }
 

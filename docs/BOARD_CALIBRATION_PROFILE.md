@@ -19,7 +19,7 @@ This document describes the current `BoardGridGeometryCalibration` path. It stor
 
 A draft can be promoted in memory only through `BoardGridGeometryVerifier.verify`. The verifier requires at least three independent frame samples (configurable minimum 3..10), unique frame IDs and SHA-256-shaped frame fingerprints, matching game build and aspect ratio, a visible grid overlay, exactly 28 detected board centers and 9 detected bench centers per frame, valid unique coordinates, and a one-to-one match of all 37 configured centers within tolerance.
 
-The verifier is a pure algorithm. It does not itself collect screenshots, establish that a fingerprint came from a fresh MediaProjection frame, or present user confirmation. Do not treat a serialized boolean or a caller-provided sample as a complete production trust chain. Android Keystore-backed authenticated persistence is implemented separately in `BoardGridGeometrySecureStore`, but it has not yet been verified on the target phone.
+The verifier is a pure algorithm. It requires positive, strictly increasing `elapsedRealtime` timestamps across the supplied frames and a minimum stable span of 1.2 seconds (configurable within 0.5–10 seconds). It does not itself collect screenshots, establish that a fingerprint came from a fresh MediaProjection frame, enforce a maximum sample age, or present user confirmation. Do not treat a serialized boolean or a caller-provided sample as a complete production trust chain. Android Keystore-backed authenticated persistence is implemented separately in `BoardGridGeometrySecureStore`, but it has not yet been verified on the target phone.
 
 ## JSON shape
 

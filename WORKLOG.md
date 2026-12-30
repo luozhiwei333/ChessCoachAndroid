@@ -1696,3 +1696,28 @@ For each future work session, append:
 ### Exact next action
 - Run exact-HEAD CI for this checkpoint and inspect all steps/artifact.
 - After CI settles, implement the actual user-confirmed geometry acquisition flow around fresh MediaProjection frames. Do not fabricate geometry from video-derived hypotheses or synthetic fixtures; do not enable actions from diagnostic scan output.
+
+
+## Session update — 2026-12-31 (geometry verifier timestamp provenance)
+
+### Prior checkpoint verification
+- Exact-HEAD workflow run `52799371420` completed with conclusion `success` for commit `a041859d18a9fb920d36732c45ee6f1b0246548e`.
+- All steps passed: work-log freshness, visual asset Python tests, cloud gateway tests, PP-OCRv6 model verification, `gradle testDebugUnitTest assembleDebug`, persistent signing certificate verification, package identity verification, and APK upload.
+- Confirmed artifact `ChessCoach-debug`, ID `18261497450`, size 52,670,054 bytes, SHA-256 `a791cb50c917ce5fdd5d3faa987a6ba8cae3f60a716aeaf6458b06da48e873ef`, expires 2027-03-30T17:10:20Z. Exact tested HEAD only; no real-device validation.
+
+### Newly identified verifier gap and change
+- Source audit found `BoardGridGeometryVerifier.FrameSample` had frame IDs and SHA-256-shaped fingerprints but no capture timestamp. The verifier could therefore accept duplicate/out-of-order timestamps or a set of distinct frames captured over too short a period.
+- Added `capturedAtElapsedRealtimeMs` to geometry frame samples.
+- Geometry verification now requires positive monotonic elapsed-realtime timestamps, a minimum 1.2-second sample span by default (configurable 0.5–10 seconds), and rejects invalid duration settings.
+- Added tests for zero timestamps, non-monotonic timestamps, insufficient sample duration, and invalid duration configuration.
+- Updated calibration documentation. The verifier still cannot prove that caller-supplied timestamps/fingerprints originate from real fresh MediaProjection frames or enforce maximum sample age; a production capture-bound collector and explicit UI remain required.
+
+### Files changed
+- `app/src/main/java/com/chesscoach/BoardGridGeometryCalibration.kt`
+- `app/src/test/java/com/chesscoach/BoardGridGeometryVerifierTest.kt`
+- `docs/BOARD_CALIBRATION_PROFILE.md`
+- `WORKLOG.md`
+
+### Next action
+- Run exact-HEAD CI and inspect the full result/artifact.
+- Then implement the capture-bound geometry sample collector and user-confirmed 37-anchor calibration overlay. Do not promote video-derived estimates or synthetic fixtures into device calibration.

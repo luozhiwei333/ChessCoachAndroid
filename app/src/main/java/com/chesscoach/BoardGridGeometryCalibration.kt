@@ -106,6 +106,7 @@ object BoardGridGeometryVerifier {
     data class FrameSample(
         val frameId: String,
         val frameFingerprint: String,
+        val capturedAtElapsedRealtimeMs: Long,
         val width: Int,
         val height: Int,
         val gameBuild: String,
@@ -124,12 +125,16 @@ object BoardGridGeometryVerifier {
     fun verify(
         draft: BoardGridGeometryCalibration,
         samples: List<FrameSample>,
-        minimumFrames: Int = 3
+        minimumFrames: Int = 3,
+        minimumStableDurationMs: Long = 1_200L
     ): VerificationResult {
         fun reject(reason: String) = VerificationResult(null, reason)
         if (draft.verifiedOnDevice) return reject("draft_already_verified")
         if (minimumFrames !in 3..10 || samples.size < minimumFrames) {
             return reject("insufficient_independent_frames")
+        }
+        if (minimumStableDurationMs !in 500L..10_000L) {
+            return reject("invalid_stability_duration")
         }
         if (draft.calibrationId.isBlank() || draft.gameBuild.isBlank() ||
             !draft.frameAspectRatio.isFinite() || draft.frameAspectRatio <= 1f ||
@@ -158,12 +163,21 @@ object BoardGridGeometryVerifier {
                     sample.detectedBoardCellCenters.size != 28 ||
                     sample.detectedBenchSlotCenters.size != 9
             }) return reject("frame_metadata_or_geometry_mismatch")
+        if (samples.any { it.capturedAtElapsedRealtimeMs <= 0L }) {
+            return reject("invalid_frame_timestamp")
+        }
         if (samples.map { it.frameId }.distinct().size != samples.size) {
             return reject("duplicate_frame_id")
         }
         if (samples.map { it.frameFingerprint }.distinct().size != samples.size) {
             return reject("duplicate_frame_content")
         }
+        if (samples.zipWithNext().any { (first, next) ->
+                next.capturedAtElapsedRealtimeMs <= first.capturedAtElapsedRealtimeMs
+            }) return reject("non_monotonic_frame_timestamps")
+        if (samples.last().capturedAtElapsedRealtimeMs -
+            samples.first().capturedAtElapsedRealtimeMs < minimumStableDurationMs
+        ) return reject("insufficient_frame_time_span")
 
         for (sample in samples) {
             val detected = sample.detectedBoardCellCenters + sample.detectedBenchSlotCenters
