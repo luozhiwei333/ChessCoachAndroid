@@ -1401,3 +1401,12 @@ For each future work session, append:
 - Workflow run 52681654218 (run 805) is now completed with overall conclusion `cancelled`, but its build job's Debug APK build, signing identity verification, and upload steps all report success.
 - It produced artifact `ChessCoach-debug` (artifact ID `18212276341`, 52,640,660 bytes; SHA-256 `2f1e9e8bcc727ee221a8f3568fad2a0aab064664cf824bd8ccb17895cd368c03`). The artifact belongs to head `6f607c21071e38429dd5cbbccd6be79460c2d3a6`, before the new 37-cell assembler and tests. It must not be represented as containing or validating those changes.
 - No exact-HEAD workflow run or status was returned for checkpoint `7cb571d1fb51d96cf256f4eba111efcde71a1bcc`. The new assembler/test changes remain CI-unverified.
+
+
+## Session update — 2026-12-30 (scan input contract hardening)
+
+- Hardened `BoardCellVisualAssessment` so BOARD indices must be 0..27 and BENCH indices must be 0..8 at construction; malformed region/index pairs can no longer silently sit outside the 37-cell assembly domain.
+- Added unit coverage for out-of-range board and bench indices.
+- Commits: source `aeec8aaa09faad18cbb6fc2a04a2f42ad9905e06`; tests `ed4b0fa87ce26e542b4724e2a2a3ea50ffbc0287`.
+- This remains a fail-closed assembly contract, not a pixel classifier. Live CaptureService integration remains blocked on validated per-cell visual evidence and verified device geometry.
+- CI discovery for prior checkpoint `64180fc84e213e39f2cd85478c0fbaa1c82fb425` returned no exact-head push run/status. The new commits also require CI verification; no test pass is claimed.
