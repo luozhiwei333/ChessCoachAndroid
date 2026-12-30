@@ -1362,3 +1362,12 @@ For each future work session, append:
 - Important limitation: this is a tested design primitive only, not a video-fitted or device-verified offset profile. No profile is currently authorized for runtime use, and this mapper is not wired into CaptureService or the live agent evidence path. Synthetic tests cannot establish real-game accuracy.
 - Exact-HEAD CI for the final WORKLOG checkpoint is pending; do not mark this change CI-verified until its run completes successfully.
 - Next: run exact-HEAD CI, inspect the mapper test result, then investigate whether the video-derived candidate offsets can support a bounded calibration protocol without treating sparse health-bar detections as proof of EMPTY cells. Continue toward cross-theme temporal hex topology detection and same-frame 37-cell scan integration.
+
+
+## Session update — 2026-12-30 (parallel validation and mapper test repair)
+
+- Rechecked Android workflow run 52681214781 for the prior WORKLOG checkpoint. The freshness check, Python visual-asset tests, cloud gateway tests, PP-OCRv6 model verification, and APK assembly all completed, but `testDebugUnitTest` failed: 294 tests ran and `UnitGroundPointMapperTest.refusesInvalidCandidateAndCalibrationIdentityMismatch` failed at the NaN-coordinate fixture.
+- Root cause: `NormalizedPoint` rejects NaN in its constructor, so the test threw before exercising the mapper's defensive candidate validation. This was a test-fixture error, not a production mapper failure.
+- Fixed the test to use a valid normalized point with a NaN confidence, which reaches the mapper's intended invalid-candidate rejection branch. Test fix commit: 5bda444b4e1e34dbf9cbf89e56ce9d7383e17224.
+- The failed run produced no verified APK artifact. The fix requires a fresh exact-HEAD CI run; no pass is claimed yet.
+- Parallel workstreams remain: (1) CI/test repair and runtime integration audit; (2) video-backed cross-theme screen/hex-topology analysis; (3) same-frame 37-cell scanner design. No unverified geometry or health-bar offset is authorized for runtime actions.
