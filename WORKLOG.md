@@ -1549,3 +1549,26 @@ For each future work session, append:
 - This hardens in-memory calibration integrity only. It does **not** replace the existing `allowVerifiedProfile` persistence trust override; Android Keystore-backed authentication remains outstanding.
 - Tests are added but are not yet CI-verified at this entry.
 - Exact next action: run the branch CI, inspect all steps and APK artifact, then continue immutable gesture-calibration review and legacy call-site audit.
+
+
+## Session update — 2026-12-30 (immutable gesture targets and runtime audit)
+
+### CI confirmation
+- Exact-HEAD workflow run 52690063019 for commit `3da3c331b1bd7f91a5fbe914e345f0bed88a81b8` completed successfully.
+- All build steps passed, including Android Gradle build, APK signing/app identity verification, and artifact upload.
+- Artifact: `ChessCoach-debug`, ID `18215696408`, size 52,654,672 bytes, expires 2027-03-30T05:52:18Z. This is CI evidence only, not real-device verification.
+- The shop calibration immutability regression test was included in this exact-HEAD build.
+
+### Additional trust-boundary change
+- Converted `VerifiedShopGestureCalibration` into an immutable value class with defensive copying and an unmodifiable five-point gesture-target list.
+- Preserved named construction, `copy`, structural equality/hash code, string representation, and destructuring components.
+- Added a regression test proving caller mutation of the original point list and mutation attempts through the exposed list cannot change the executor's tap targets.
+- Updated the board calibration document with the actual legacy adapter boundary and live-capture status.
+
+### Runtime integration audit correction
+- `CaptureService` does publish encoded HUD/shop frames through `AgentFrameEncoder` into `LatestAgentFrameStore`, and it instantiates `AgentNetworkMonitor`. These are real integrations and should not be described as wholly disconnected.
+- However, CaptureService does not supply `FrameBoardEvidence` to `AgentFrameEncoder`; current published observations therefore do not contain trusted board units.
+- `BoardLayoutCalibration` and `BoardUnitObservationAdapter` are referenced by the isolated `AgentFrameBridge.FrameBoardEvidence.fromAnalysis` path, but CaptureService does not invoke that path. The legacy codec/verifier are not called by CaptureService/MainActivity.
+- `SingleStepAgentCoordinator`, `CalibratedShopGestureExecutor`, and `AgentRuntimeStateMachine` are not wired together under a live Android runtime owner. No automatic action loop or full-game automation is claimed.
+- Shop calibration persistence still uses `allowVerifiedProfile=true` in CaptureService/MainActivity. In-memory immutability does not solve the persisted trust problem; Keystore-authenticated save/load remains a P0 security task.
+- Next: run CI for immutable gesture targets; then design a Keystore-backed shop-profile store that preserves the existing five-tap calibration flow and rejects missing/invalid MACs. After that, implement an Android runtime owner with explicit lifecycle gates before any automatic action can be enabled.

@@ -6,6 +6,7 @@ import com.chesscoach.automation.agent.AgentActionExecutor
 import com.chesscoach.automation.agent.FrameDescriptor
 import com.chesscoach.automation.agent.GameActionType
 import com.chesscoach.automation.agent.PlannedGameAction
+import java.util.Collections
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -38,19 +39,56 @@ object ShopGestureCalibrationAdapter {
     }
 }
 
-data class VerifiedShopGestureCalibration(
+class VerifiedShopGestureCalibration(
     val calibrationId: String,
     val gameBuild: String,
     val frameAspectRatio: Float,
-    val slotCenters: List<com.chesscoach.automation.agent.NormalizedPoint>,
+    slotCenters: List<com.chesscoach.automation.agent.NormalizedPoint>,
     val verifiedOnDevice: Boolean
 ) {
+    /** Freeze gesture targets so an executor cannot observe caller mutations after validation. */
+    val slotCenters: List<com.chesscoach.automation.agent.NormalizedPoint> =
+        Collections.unmodifiableList(slotCenters.toList())
+
     init {
         require(calibrationId.isNotBlank())
         require(gameBuild.isNotBlank())
         require(frameAspectRatio.isFinite() && frameAspectRatio > 1f)
-        require(slotCenters.size == 5)
+        require(this.slotCenters.size == 5)
     }
+
+    fun copy(
+        calibrationId: String = this.calibrationId,
+        gameBuild: String = this.gameBuild,
+        frameAspectRatio: Float = this.frameAspectRatio,
+        slotCenters: List<com.chesscoach.automation.agent.NormalizedPoint> = this.slotCenters,
+        verifiedOnDevice: Boolean = this.verifiedOnDevice
+    ) = VerifiedShopGestureCalibration(
+        calibrationId, gameBuild, frameAspectRatio, slotCenters, verifiedOnDevice
+    )
+
+    operator fun component1() = calibrationId
+    operator fun component2() = gameBuild
+    operator fun component3() = frameAspectRatio
+    operator fun component4() = slotCenters
+    operator fun component5() = verifiedOnDevice
+
+    override fun equals(other: Any?): Boolean = other is VerifiedShopGestureCalibration &&
+        calibrationId == other.calibrationId && gameBuild == other.gameBuild &&
+        frameAspectRatio == other.frameAspectRatio && slotCenters == other.slotCenters &&
+        verifiedOnDevice == other.verifiedOnDevice
+
+    override fun hashCode(): Int {
+        var result = calibrationId.hashCode()
+        result = 31 * result + gameBuild.hashCode()
+        result = 31 * result + frameAspectRatio.hashCode()
+        result = 31 * result + slotCenters.hashCode()
+        result = 31 * result + verifiedOnDevice.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "VerifiedShopGestureCalibration(calibrationId=$calibrationId, gameBuild=$gameBuild, frameAspectRatio=$frameAspectRatio, slotCenters=$slotCenters, verifiedOnDevice=$verifiedOnDevice)"
 }
 
 class CalibratedShopGestureExecutor(

@@ -2,6 +2,8 @@ package com.chesscoach
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class ShopGestureCalibrationAdapterTest {
@@ -30,6 +32,34 @@ class ShopGestureCalibrationAdapterTest {
         assertEquals(0.12f, result.slotCenters.first().x, 0.0001f)
         assertEquals(0.88f, result.slotCenters.last().x, 0.0001f)
         assertEquals(0.55f, result.slotCenters[2].y, 0.0001f)
+    }
+
+    @Test fun verifiedGestureTargetsAreDefensivelyImmutable() {
+        val input = mutableListOf(
+            com.chesscoach.automation.agent.NormalizedPoint(0.12f, 0.55f),
+            com.chesscoach.automation.agent.NormalizedPoint(0.31f, 0.55f),
+            com.chesscoach.automation.agent.NormalizedPoint(0.50f, 0.55f),
+            com.chesscoach.automation.agent.NormalizedPoint(0.69f, 0.55f),
+            com.chesscoach.automation.agent.NormalizedPoint(0.88f, 0.55f)
+        )
+        val calibration = VerifiedShopGestureCalibration(
+            calibrationId = "immutable-gesture-profile",
+            gameBuild = "1.15.36",
+            frameAspectRatio = 20f / 9f,
+            slotCenters = input,
+            verifiedOnDevice = true
+        )
+        input[0] = com.chesscoach.automation.agent.NormalizedPoint(0.99f, 0.99f)
+        input.clear()
+        assertEquals(5, calibration.slotCenters.size)
+        assertEquals(0.12f, calibration.slotCenters.first().x, 0.0001f)
+        try {
+            (calibration.slotCenters as MutableList<com.chesscoach.automation.agent.NormalizedPoint>).clear()
+            fail("gesture target list must be immutable")
+        } catch (_: UnsupportedOperationException) {
+            // Expected: executor-owned immutable gesture targets.
+        }
+        assertTrue(calibration.verifiedOnDevice)
     }
 
     @Test fun unverifiedProfileIsRejected() {
