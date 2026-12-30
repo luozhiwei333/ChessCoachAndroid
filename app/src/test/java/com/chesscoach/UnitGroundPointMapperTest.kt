@@ -70,7 +70,7 @@ class UnitGroundPointMapperTest {
 
     @Test fun refusesInvalidCandidateAndCalibrationIdentityMismatch() {
         val invalid = UnitGroundPointMapper.map(
-            UnitGroundPointMapper.Candidate(NormalizedPoint(Float.NaN, 0.2f), 0.9f),
+            UnitGroundPointMapper.Candidate(NormalizedPoint(0.2f, 0.2f), Float.NaN),
             1600, 720, "jcc-build-test", profile, geometry
         )
         assertEquals("invalid_candidate", invalid.reason)
