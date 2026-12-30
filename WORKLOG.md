@@ -1410,3 +1410,12 @@ For each future work session, append:
 - Commits: source `aeec8aaa09faad18cbb6fc2a04a2f42ad9905e06`; tests `ed4b0fa87ce26e542b4724e2a2a3ea50ffbc0287`.
 - This remains a fail-closed assembly contract, not a pixel classifier. Live CaptureService integration remains blocked on validated per-cell visual evidence and verified device geometry.
 - CI discovery for prior checkpoint `64180fc84e213e39f2cd85478c0fbaa1c82fb425` returned no exact-head push run/status. The new commits also require CI verification; no test pass is claimed.
+
+
+## Session update — 2026-12-30 (37-cell scan contract exact-HEAD CI)
+
+- Rechecked the active branch checkpoint `95dea1dbfdb183f373f7be6a9d1ede5bf5327e6d` and confirmed Android workflow run `52682105741` (run 812) completed with conclusion `success` on that exact HEAD.
+- All workflow steps passed, including WORKLOG freshness, visual-asset tests, cloud gateway tests, PP-OCRv6 model verification, Gradle unit tests, Debug APK build, package/signing identity verification, and artifact upload.
+- Confirmed artifact `ChessCoach-debug` ID `18211263610`, 52,647,809 bytes, SHA-256 `5d8a1540fe36f8e8bc6891902c0dbd20008fef6268acd298124c328585e52b73`, expires 2027-03-30 04:51:08Z. Artifact is tied to exact HEAD `95dea1dbfdb183f373f7be6a9d1ede5bf5327e6d`.
+- This verifies compilation and synthetic unit tests for the scan input contract and assembler boundary. It does not establish real-frame pixel classification, verified device calibration, CaptureService integration, or full-game automation. No real-device test was performed.
+- Next: develop a pixel-backed per-cell classifier independently from the assembler, with conservative UNKNOWN/OCCLUDED outcomes and real-frame fixtures; do not wire incomplete classifications into the live agent path.
