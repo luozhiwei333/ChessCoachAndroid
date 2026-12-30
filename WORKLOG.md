@@ -1454,3 +1454,15 @@ For each future work session, append:
 - Commits: source cb9bafa77a76f780130fe8e01903e90e72757d70; tests c3e1ab5259e72ff4ea2e28662d35ffd268294826; docs d354583c1400c7eb81deb57fda910bf7e6f61483.
 - The hardened changes are committed but require exact-HEAD CI. CaptureService remains unconnected; no production profile, validated positive-unit producer, or occlusion detector exists. No real-device test or full-game automation is claimed.
 - Next: verify exact-HEAD CI; then inspect the capture pipeline for a safe, bounded calibration-frame acquisition path and define labeled real-device validation without enabling actions on unverified scan output.
+
+
+## Session update — 2026-12-30 (explicitly labeled empty-frame profile factory)
+
+- Added a private-constructor BoardCellEmptyAppearanceProfile factory. It can create a profile only from a complete, explicitly operator-confirmed empty frame, a verified device/game-build geometry calibration, and 37 cell-specific ROIs ordered as board 0..27 then bench 0..8.
+- The factory checks frame ID and pixel-buffer dimensions, exact geometry/build/aspect compatibility, ROI count/validity/uniqueness, and that each ROI center is within the corresponding calibrated cell-center tolerance.
+- Profile validation additionally rejects overlapping ROI rectangles, preventing two cells from sharing pixels and bounding aggregate descriptor work to non-overlapping frame regions.
+- Added tests for profile creation gates, explicit empty confirmation, unverified geometry, duplicate/overlapping ROIs, while retaining classifier state/evidence tests. Updated docs.
+- Commits: factory source 0f85296db0d156dbd2bcadffc76cac83844eb26a; tests 5b9921c664726347f6e78db1f1cf3139c089056b; docs 553055c11b1a7d548a97b424654046ddb9db8c60.
+- The factory is a pure calibration primitive only. No actual user-device profile has been created, no calibration UI/persistence has been added, and the classifier remains disconnected from CaptureService and agent actions.
+- Exact-HEAD CI is required before claiming compile/test success. No real-device validation is claimed.
+- Next: verify exact-HEAD CI; inspect the profile factory and ROI strategy against real mobile geometry constraints; then implement a user-confirmed calibration capture/persistence flow only after actual device geometry is available.
