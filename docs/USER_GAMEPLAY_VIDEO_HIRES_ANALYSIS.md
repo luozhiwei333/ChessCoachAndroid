@@ -110,3 +110,17 @@ The same cyan HSV triage (ROI x=400..1249, y=250..649; H=78..112, S≥55, V≥10
 - 27:28–27:44 icy-blue combat window: 32/32 frames exceed the threshold without a visible placement overlay.
 - 29:20–29:36 icy-blue window: 23/32 exceed the threshold, again largely due to the blue arena/background.
 This is a confirmed theme-dependent false-positive failure. The mask may help triage pink-board frames but must not be used as a general grid detector. A robust detector should look for hexagonal topology/edge geometry and validate the 7×4 arrangement, not rely on cyan pixel density.
+
+
+## Temporal-difference probe for transient placement-grid overlay
+
+The native-resolution pairs show a stronger candidate signal than a single-frame color threshold:
+
+- 11:27.0 (grid visible) → 11:27.5 (grid absent);
+- 18:29.0 (grid visible) → 18:29.5 (grid absent);
+- 29:40.5 (grid visible) → 29:41.5 (grid absent).
+- Negative control: 11:27.5 → 11:28.0, with no grid overlay in either frame.
+
+Absolute frame differences make the repeated 7×4 hex outlines stand out in the positive transitions, while the negative control has no coherent hex lattice. A preliminary offline OpenCV Canny probe, using the manually estimated 28-cell polygon layout, measured the expected-edge density relative to a surrounding control ring at approximately 1.064–1.086 for the three positive pairs and 0.953 for the negative pair. This is only an exploratory signal: the geometry is still manually estimated, the margin is modest, and motion/animations also appear in the difference image.
+
+Potential runtime strategy: monitor consecutive frames for the *appearance* of a coherent 7×4 hex lattice in temporal difference; use that onset to bootstrap/refine static grid geometry, then cache geometry after the overlay disappears. If the topology score is weak, the screen is transitioning, or the board is occluded, keep the grid/board state UNKNOWN. Do not treat this preliminary probe as production code or trusted calibration. Cross-theme positive overlay pairs are still needed; the expanded icy-blue windows currently provide important color-mask hard negatives but no confirmed grid-overlay positive.
