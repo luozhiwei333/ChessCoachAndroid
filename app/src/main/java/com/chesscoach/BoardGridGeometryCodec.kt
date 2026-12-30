@@ -8,8 +8,8 @@ import org.json.JSONObject
 object BoardGridGeometryCodec {
     private const val SCHEMA_VERSION = 1
 
-    fun decode(json: String, allowVerifiedProfile: Boolean = false): BoardGridGeometryCalibration? =
-        try {
+    fun decode(json: String, allowVerifiedProfile: Boolean = false): BoardGridGeometryCalibration? {
+        return try {
             val root = JSONObject(json)
             if (root.getInt("schemaVersion") != SCHEMA_VERSION) return null
             val boardJson = root.getJSONArray("boardCellCenters")
@@ -32,6 +32,7 @@ object BoardGridGeometryCodec {
         } catch (_: Exception) {
             null
         }
+    }
 
     fun encode(calibration: BoardGridGeometryCalibration): String {
         val board = JSONArray().apply {
