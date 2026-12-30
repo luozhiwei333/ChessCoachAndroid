@@ -1523,6 +1523,6 @@ For each future work session, append:
 
 ### Trusted calibration JSON boundary hardening (implementation in progress)
 - Removed the caller-controlled allowVerifiedProfile trust override from board geometry decoding; all JSON-decoded board profiles are forced unverified, regardless of the serialized flag.
-- Applied the same rule to shop calibration decoding. User-tap factory creation remains the trusted in-memory path; JSON restoration no longer grants trust.
-- Updated tests to assert normal and forged verifiedOnDevice=true JSON cannot restore trusted state.
-- Pending: run targeted tests/CI, inspect all call sites, and record final commit/run status. No real-device calibration or capture integration is claimed.
+- Audited shop calibration callers and found CaptureService and MainActivity currently rely on allowVerifiedProfile=true to restore the user-marked local calibration. The initial removal would break the existing shop calibration flow, so the shop codec/API was restored unchanged. Secure shop persistence is deferred until a device-local integrity mechanism (for example Android Keystore-backed MAC) can replace the caller-controlled boolean without breaking calibration.
+- Board geometry tests assert normal and forged verifiedOnDevice=true JSON cannot restore trusted state. Shop tests retain explicit local-approval coverage and assert default decode remains untrusted.
+- Pending: run targeted tests/CI, inspect all board codec call sites, and record final commit/run status. No real-device calibration or capture integration is claimed.
