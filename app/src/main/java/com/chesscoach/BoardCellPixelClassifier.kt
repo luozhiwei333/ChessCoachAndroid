@@ -43,28 +43,95 @@ data class BoardCellEmptyReference(
  * A complete, explicitly trusted empty-board appearance profile. The profile is
  * intentionally not generated from unlabelled gameplay frames.
  */
-data class BoardCellEmptyAppearanceProfile(
+class BoardCellEmptyAppearanceProfile private constructor(
     val calibrationId: String,
     val gameBuild: String,
     val frameAspectRatio: Float,
+    val calibrationFrameId: String,
     val verifiedOnDevice: Boolean,
     val references: List<BoardCellEmptyReference>
 ) {
     fun isValid(): Boolean {
         if (!verifiedOnDevice || calibrationId.isBlank() || gameBuild.isBlank() ||
-            !frameAspectRatio.isFinite() || frameAspectRatio <= 1f ||
-            references.size != 37 || references.any { !it.isValid() } ||
-            references.map { it.roi }.distinct().size != 37
+            calibrationFrameId.isBlank() || !frameAspectRatio.isFinite() || frameAspectRatio <= 1f ||
+            references.size != 37 || references.any { !it.isValid() }
         ) return false
         val keys = references.map { it.region to it.index }
         val expected = buildSet {
             repeat(28) { add(BoardScanRegion.BOARD to it) }
             repeat(9) { add(BoardScanRegion.BENCH to it) }
         }
-        return keys.toSet() == expected && keys.distinct().size == 37
+        if (keys.toSet() != expected || keys.distinct().size != 37) return false
+        val rois = references.map { it.roi }
+        if (rois.distinct().size != 37) return false
+        for (leftIndex in rois.indices) {
+            for (rightIndex in leftIndex + 1 until rois.size) {
+                val left = rois[leftIndex]
+                val right = rois[rightIndex]
+                val overlaps = maxOf(left.left, right.left) < minOf(left.right, right.right) &&
+                    maxOf(left.top, right.top) < minOf(left.bottom, right.bottom)
+                if (overlaps) return false
+            }
+        }
+        return true
+    }
+
+    companion object {
+        /**
+         * Creates a trusted profile only from a frame explicitly confirmed empty by
+         * the operator, with a verified device/build geometry and 37 non-overlapping
+         * cell-specific ROIs. ROIs are ordered: board indices 0..27, then bench 0..8.
+         */
+        fun fromExplicitlyLabeledEmptyFrame(
+            frameId: String,
+            width: Int,
+            height: Int,
+            gameBuild: String,
+            argb: IntArray,
+            geometry: BoardGridGeometryCalibration?,
+            cellRois: List<BoardCellPixelRoi>,
+            operatorConfirmedAllCellsEmpty: Boolean,
+            maximumMeanDifference: Float = 0.10f
+        ): BoardCellEmptyAppearanceProfile? {
+            if (!operatorConfirmedAllCellsEmpty || frameId.isBlank() ||
+                width <= 0 || height <= 0 ||
+                argb.size.toLong() != width.toLong() * height.toLong() ||
+                gameBuild.isBlank() || !maximumMeanDifference.isFinite() ||
+                maximumMeanDifference !in 0.001f..0.25f
+            ) return null
+            val trustedGeometry = geometry?.takeIf { it.isValidFor(width, height, gameBuild) }
+                ?: return null
+            if (cellRois.size != 37 || cellRois.any { !it.isValid() } ||
+                cellRois.distinct().size != 37
+            ) return null
+            val centers = trustedGeometry.boardCellCenters + trustedGeometry.benchSlotCenters
+            if (cellRois.indices.any { index ->
+                    val roi = cellRois[index]
+                    val centerX = (roi.left + roi.right) / 2f
+                    val centerY = (roi.top + roi.bottom) / 2f
+                    kotlin.math.abs(centerX - centers[index].x) > trustedGeometry.detectionToleranceX ||
+                        kotlin.math.abs(centerY - centers[index].y) > trustedGeometry.detectionToleranceY
+                }
+            ) return null
+
+            val references = ArrayList<BoardCellEmptyReference>(37)
+            for (index in 0 until 37) {
+                val roi = cellRois[index]
+                val descriptor = BoardCellPixelClassifier.describePatch(width, height, argb, roi)
+                    ?: return null
+                val region = if (index < 28) BoardScanRegion.BOARD else BoardScanRegion.BENCH
+                val localIndex = if (index < 28) index else index - 28
+                references += BoardCellEmptyReference(
+                    region, localIndex, roi, descriptor, maximumMeanDifference
+                )
+            }
+            return BoardCellEmptyAppearanceProfile(
+                trustedGeometry.calibrationId, gameBuild, width.toFloat() / height,
+                frameId, true, references
+            ).takeIf { it.isValid() }
+        }
     }
 }
-
 /**
  * Positive unit evidence must come from a separately calibrated detector/mapper.
  * A raw green health-bar candidate is not sufficient evidence for this type.
