@@ -25,27 +25,46 @@ class BoardCellPixelClassifierTest {
 
     private fun emptyFrame(): IntArray = IntArray(width * height) { 0xff606060.toInt() }
 
-    private fun profile(frame: IntArray = emptyFrame(), verified: Boolean = true): BoardCellEmptyAppearanceProfile {
-        val references = buildList {
-            repeat(28) { index ->
-                val cellRoi = roiFor(index)
-                val descriptor = BoardCellPixelClassifier.describePatch(width, height, frame, cellRoi)!!
-                add(BoardCellEmptyReference(BoardScanRegion.BOARD, index, cellRoi, descriptor, 0.10f))
-            }
-            repeat(9) { index ->
-                val cellRoi = roiFor(28 + index)
-                val descriptor = BoardCellPixelClassifier.describePatch(width, height, frame, cellRoi)!!
-                add(BoardCellEmptyReference(BoardScanRegion.BENCH, index, cellRoi, descriptor, 0.10f))
-            }
+    private fun geometry(
+        gameBuild: String = "cn-s19-build",
+        verified: Boolean = true
+    ): BoardGridGeometryCalibration {
+        val centers = (0 until 37).map { index ->
+            val roi = roiFor(index)
+            com.chesscoach.automation.agent.NormalizedPoint(
+                (roi.left + roi.right) / 2f,
+                (roi.top + roi.bottom) / 2f
+            )
         }
-        return BoardCellEmptyAppearanceProfile(
+        return BoardGridGeometryCalibration(
             calibrationId = "device-cal-1",
-            gameBuild = "cn-s19-build",
+            gameBuild = gameBuild,
             frameAspectRatio = width.toFloat() / height,
-            verifiedOnDevice = verified,
-            references = references
+            detectionToleranceX = 0.08f,
+            detectionToleranceY = 0.08f,
+            boardCellCenters = centers.take(28),
+            benchSlotCenters = centers.drop(28),
+            verifiedOnDevice = verified
         )
     }
+
+    private fun profile(
+        frame: IntArray = emptyFrame(),
+        verified: Boolean = true,
+        gameBuild: String = "cn-s19-build",
+        cellRois: List<BoardCellPixelRoi> = (0 until 37).map(::roiFor),
+        confirmedEmpty: Boolean = true
+    ): BoardCellEmptyAppearanceProfile? =
+        BoardCellEmptyAppearanceProfile.fromExplicitlyLabeledEmptyFrame(
+            frameId = "calibration-frame-1",
+            width = width,
+            height = height,
+            gameBuild = gameBuild,
+            argb = frame,
+            geometry = geometry(gameBuild, verified),
+            cellRois = cellRois,
+            operatorConfirmedAllCellsEmpty = confirmedEmpty
+        )
 
     private fun classify(
         frame: IntArray = emptyFrame(),
@@ -130,17 +149,22 @@ class BoardCellPixelClassifierTest {
     @Test fun missingUnverifiedOrMismatchedProfileIsRejected() {
         assertFalse(classify(profile = null).accepted)
         assertFalse(classify(profile = profile(verified = false)).accepted)
-        val wrongBuild = profile().copy(gameBuild = "other-build")
+        val wrongBuild = profile(gameBuild = "other-build")!!
         assertEquals("profile_frame_mismatch", classify(profile = wrongBuild).reason)
     }
 
-    @Test fun duplicateCellRoisMakeProfileUntrusted() {
-        val duplicate = profile()
-        val malformed = duplicate.copy(
-            references = duplicate.references.dropLast(1) +
-                duplicate.references.last().copy(roi = duplicate.references.first().roi)
-        )
-        assertFalse(classify(profile = malformed).accepted)
+    @Test fun duplicateOrOverlappingCellRoisCannotCreateProfile() {
+        val duplicate = (0 until 37).map { roiFor(0) }
+        assertEquals(null, profile(cellRois = duplicate))
+
+        val overlapping = (0 until 37).map(::roiFor).toMutableList()
+        overlapping[1] = overlapping[1].copy(left = 0.12f)
+        assertEquals(null, profile(cellRois = overlapping))
+    }
+
+    @Test fun profileRequiresExplicitEmptyConfirmationAndVerifiedGeometry() {
+        assertEquals(null, profile(confirmedEmpty = false))
+        assertEquals(null, profile(verified = false))
     }
 
     @Test fun staleExternalEvidenceRejectsWholeFrame() {
@@ -167,11 +191,11 @@ class BoardCellPixelClassifierTest {
 
     @Test fun invalidFrameAndConfidenceThresholdAreRejected() {
         val badFrame = BoardCellPixelClassifier.classify(
-            " ", width, height, "cn-s19-build", emptyFrame(), profile()
+            " ", width, height, "cn-s19-build", emptyFrame(), profile()!!
         )
         assertFalse(badFrame.accepted)
         val badThreshold = BoardCellPixelClassifier.classify(
-            "frame-1", width, height, "cn-s19-build", emptyFrame(), profile(),
+            "frame-1", width, height, "cn-s19-build", emptyFrame(), profile()!!,
             minimumConfidence = Float.NaN
         )
         assertEquals("invalid_confidence_threshold", badThreshold.reason)
