@@ -1928,3 +1928,12 @@ For each future work session, append:
 - Lifecycle audit found that pausing recognition dismissed shop and geometry calibration overlays but omitted the newly added empty-appearance calibration overlay. The pause path now dismisses it too and resets the shared board-calibration-active gate, preventing a calibration surface from remaining above the game after recognition is paused.
 - Empty-appearance scan output remains diagnostic-only. No real-device profile, production board-to-unit mapper, or verified occlusion producer exists; no board evidence is published to the agent yet.
 - Next: exact-HEAD CI, then continue the actual observation/action integration audit and prioritize the smallest safe end-to-end increment.
+
+
+## Session update — 2026-12-31 (ground-point calibration verifier)
+- Exact prior HEAD: `d662b9fd0235b459f8dcea7b0331e12d8299d26e`; the preceding recognition-pause overlay lifecycle correction is queued for CI as run 52808632990.
+- Source audit confirmed the live board detector yields health-bar rectangles, while the existing UnitGroundPointMapper correctly refuses to equate health-bar centers with cell centers. However, there was no verified profile derivation path.
+- Added a pure verifier that derives separate board and bench vertical offsets from explicitly labeled health-bar-to-cell correspondences. It requires a matching trusted geometry/build, at least three distinct frames spanning at least 1.2 seconds, unique per-frame cell labels, at least three board and two bench labels, monotonic capture timestamps, valid fingerprints/metadata, and bounded residuals. Tolerances are derived from measured residuals rather than guessed.
+- Added JVM tests for successful offset derivation and rejection of insufficient temporal span, missing bench labels, large residuals, wrong geometry identity, and duplicate labels.
+- This is a calibration verifier only. It does not fabricate calibration samples, persist a profile, detect health bars more accurately, or authorize occupancy evidence. The actual user-facing labeling/Keystore path and target-device validation remain outstanding.
+- Next: exact-HEAD CI; then connect manually labeled capture samples to this verifier and secure store before any positive occupancy evidence is emitted.
