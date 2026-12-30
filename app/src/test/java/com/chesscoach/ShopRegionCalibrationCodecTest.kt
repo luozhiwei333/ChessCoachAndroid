@@ -9,15 +9,15 @@ class ShopRegionCalibrationCodecTest {
         NormalizedPoint(it, 0.38f)
     }
 
-    @Test fun fiveUserMarkedPointsCreateAndRoundTripVerifiedCalibration() {
+    @Test fun fiveUserMarkedPointsCreateButJsonRoundTripDoesNotRestoreTrust() {
         val calibration = ShopRegionCalibrationFactory.fromTapPoints(
             points(), "1.15.36", 1280, 576, "test-calibration"
         )
         assertNotNull(calibration)
         val encoded = ShopRegionCalibrationCodec.encode(calibration!!)
-        val decoded = ShopRegionCalibrationCodec.decode(encoded, allowVerifiedProfile = true)
+        val decoded = ShopRegionCalibrationCodec.decode(encoded)
         assertNotNull(decoded)
-        assertTrue(decoded!!.verifiedOnDevice)
+        assertFalse(decoded!!.verifiedOnDevice)
         assertEquals("1.15.36", decoded.gameBuild)
         assertEquals(calibration.slotCentersX, decoded.slotCentersX)
     }
@@ -47,11 +47,12 @@ class ShopRegionCalibrationCodecTest {
         val calibration = ShopRegionCalibrationFactory.fromTapPoints(
             points(), "1.15.36", 1280, 576, "test-calibration"
         )!!
-        val decoded = ShopRegionCalibrationCodec.decode(
-            ShopRegionCalibrationCodec.encode(calibration), allowVerifiedProfile = false
-        )
+        val decoded = ShopRegionCalibrationCodec.decode(ShopRegionCalibrationCodec.encode(calibration))
         assertNotNull(decoded)
         assertFalse(decoded!!.verifiedOnDevice)
+        val forged = org.json.JSONObject(ShopRegionCalibrationCodec.encode(calibration))
+            .put("verifiedOnDevice", true).toString()
+        assertFalse(ShopRegionCalibrationCodec.decode(forged)!!.verifiedOnDevice)
     }
 
     @Test fun rejectsWrongPointCountAndUnstableRows() {
