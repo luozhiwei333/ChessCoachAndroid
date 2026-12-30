@@ -1597,3 +1597,14 @@ For each future work session, append:
 - Updated board calibration documentation: persistence foundation only; calibration UI, stable-frame collector, real-device geometry samples, empty-appearance profile persistence, and CaptureService scanning remain unimplemented.
 - Keystore path is not hardware-verified until tested on the user's phone.
 - Previous exact-HEAD shop Keystore change passed CI: run 52691200363, commit 67902f28ef51c795432d7408fa75b5c7c5bdb690; Debug APK artifact 18214869106 (52,660,123 bytes).
+
+
+## Session update — 2026-12-30 (same-frame 37-cell scan pipeline)
+
+- Added `BoardCellScanPipeline` as a pure fail-closed composition boundary between the pixel classifier and 37-cell coverage verifier.
+- Requires the empty appearance profile to match the active geometry calibration ID, exact game build, and aspect ratio before classifying.
+- Only current-frame assessments reach coverage validation. Missing/stale/mismatched/ambiguous evidence produces 37 UNKNOWN cells when geometry is trusted; untrusted geometry produces no addressable cell results.
+- Never reuses previous-frame classifications. A scan is accepted only if pixel classification succeeds and all 28 board cells plus 9 bench slots pass coverage.
+- Added end-to-end pure JVM tests for empty scan, same-frame positive occupancy evidence, missing profile, mismatched calibration, stale evidence, occlusion, and untrusted geometry.
+- This is still a pure composition layer: not wired to CaptureService, no production empty-profile codec/Keystore persistence, no live positive unit-to-cell mapper, and no champion identity feed. No automatic actions may consume it yet.
+- Previous board geometry secure-store commit `9d4a075ed797a046995447f1da5fd46e9fc2b439` passed CI run 52691771404; Debug APK build/signing/upload succeeded.

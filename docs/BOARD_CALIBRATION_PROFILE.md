@@ -60,3 +60,12 @@ The arrays above are abbreviated for illustration only: production decoding requ
 `BoardGridGeometrySecureStore` provides an Android Keystore HMAC-SHA256 persistence boundary for a verified 28+9 geometry profile. Save requires the profile to validate against active width, height, and exact game build. Load authenticates the exact JSON before restoring the in-memory verified flag, then revalidates dimensions, aspect ratio, and build. Missing/invalid MAC or key, malformed data, and mismatched runtime dimensions/build return no trusted profile.
 
 This is persistence infrastructure only. No production calibration UI, stable-frame collector, real-device geometry sample, empty-appearance profile store, or CaptureService board scanner is connected yet. Synthetic unit tests do not establish game-layout accuracy.
+
+
+## Same-frame scan composition
+
+`BoardCellScanPipeline.scan` joins pixel appearance classification and 37-cell coverage validation. It requires the empty appearance profile to match the active geometry calibration ID, game build, and aspect ratio. A scan is accepted only when the classifier accepts the current frame and all 28 board cells plus 9 bench slots pass coverage.
+
+If geometry is trusted but the profile or external evidence is missing, stale, mismatched, ambiguous, or low-confidence, the pipeline emits 37 UNKNOWN cells and incomplete coverage. If geometry itself is not trusted, it emits no addressable cell results. It never carries observations forward from a previous frame.
+
+This is not yet connected to MediaProjection/CaptureService, has no production empty-profile codec/Keystore store, and supplies no champion identity. Do not feed these results into automatic actions until real-device calibration and visual accuracy have been validated.
