@@ -161,3 +161,17 @@ The bottom bench row is clearer than the initial thumbnail review suggested. In 
 Cross-checks: 11:09.0 shows eight visible slots corresponding to indices 1–8 with centers within roughly 2 px of this fit for the first seven visible slots; 29:43.5 shows six clearly detectable slots corresponding to indices 2,4,5,6,7,8, also aligning with the same positions. The clipped final slot and partially occluded slots explain the missing contours; absence of a detected border is not proof that a bench slot is absent.
 
 This is a much stronger video-derived bench-center hypothesis than the earlier rough estimate, but it remains a single-device, single-aspect-ratio visual measurement. It is not yet stored as a verified profile. Unit health-bar centers are vertically offset from these slot centers and must be mapped separately.
+
+
+## Existing green-health-bar detector audit against the native video
+
+A local Python audit ported the current `BoardUnitVision.detect` mint-green segmentation thresholds to three original-resolution pink-board frames. It found:
+- 11:09.0, UI count 5/5: 3 candidate bars;
+- 18:26.5, UI count 7/7: 2 candidate bars;
+- 29:43.5, UI count 9/9: 2 candidate bars.
+
+These are candidate-count comparisons, not a precise false-negative rate: own/opponent ownership and exact on-board-vs-bench placement have not been manually labeled for every visible unit, and the Python port is not an Android runtime execution. Still, the gap shows that the current mint-green segmentation alone is insufficient to provide complete board occupancy.
+
+Some recurring candidate centers are horizontally close to the fitted static grid/bench centers, but their vertical offsets vary. For example, a candidate near normalized (0.381, 0.373) aligns horizontally with a top-row cell center near x≈0.378, while a candidate near (0.237, 0.793) aligns with bench slot 0 near x≈0.247. The candidate y coordinates are above the corresponding static centers by roughly 0.09–0.13 in these examples. Other candidates show different offsets. Therefore a unit health-bar center is not itself a static cell center; the mapper needs calibrated per-unit detection regions or a body/ground-contact anchor, and must return UNKNOWN when multiple rows/slots are plausible.
+
+This is why `BoardGridGeometryCalibration` is separate from unit detection. The next mapper should use x/row geometry plus measured health-bar offset ranges or sprite-footpoint evidence, not 37 fixed health-bar centers. Until that is validated, do not convert partial green-bar detections into complete board evidence.
