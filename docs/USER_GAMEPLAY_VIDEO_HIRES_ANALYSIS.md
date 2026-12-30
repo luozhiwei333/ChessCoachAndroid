@@ -149,3 +149,15 @@ Normalized by the 1600×720 frame, these are approximately:
 This is a fitted geometry hypothesis from the pink-theme placement-overlay transitions, not a production calibration. The fitting used Canny edge density along the predicted hex boundaries versus nearby control points. The boundary-minus-control signal was +0.037 at 11:27, +0.043 at 18:29, and +0.031 at 29:40; negative pairs were −0.002 (11:28 pink), −0.007 (10:10 icy blue), +0.003 (27:28 icy blue), 0.000 (29:20 icy blue), +0.001 (07:28 green), and +0.005 (08:32 purple). This separation is promising but comes from a small hand-selected set and a manually initialized grid search. It must be revalidated on more positive frames and a different device before use.
 
 The current fitted geometry does not include reliable nine-slot bench centers, health-bar offset regions, or cell occupancy classification. It must not be copied into `BoardLayoutCalibration` yet.
+
+
+### First-pass nine-slot bench geometry
+
+The bottom bench row is clearer than the initial thumbnail review suggested. In `18m23-18m30/frame-08.jpg` (18:26.5), a cyan-border contour pass found all nine slot rectangles. Their measured bounding-box centers were approximately x=[393.5, 496.5, 596.5, 696.5, 797.0, 896.0, 997.0, 1099.0, 1188.0] px and y≈645–647 px. The last rectangle is partially clipped/occluded, so a linear fit to the first eight centers gives:
+- slot-center x ≈ 394.8 + 100.48×slotIndex px (index 0–8);
+- slot-center y ≈ 645.8 px;
+- normalized x ≈ 0.2468 + 0.0628×slotIndex, y ≈ 0.897.
+
+Cross-checks: 11:09.0 shows eight visible slots corresponding to indices 1–8 with centers within roughly 2 px of this fit for the first seven visible slots; 29:43.5 shows six clearly detectable slots corresponding to indices 2,4,5,6,7,8, also aligning with the same positions. The clipped final slot and partially occluded slots explain the missing contours; absence of a detected border is not proof that a bench slot is absent.
+
+This is a much stronger video-derived bench-center hypothesis than the earlier rough estimate, but it remains a single-device, single-aspect-ratio visual measurement. It is not yet stored as a verified profile. Unit health-bar centers are vertically offset from these slot centers and must be mapped separately.
