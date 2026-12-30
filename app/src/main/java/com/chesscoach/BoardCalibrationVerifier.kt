@@ -45,7 +45,13 @@ object BoardCalibrationVerifier {
         ) return reject("invalid_draft_profile")
         val anchors = draft.boardAnchors.map { it.detectionCenter } +
             draft.benchAnchors.map { it.detectionCenter }
-        if (anchors.isEmpty()) return reject("no_calibration_anchors")
+        val targetPoints = draft.boardAnchors.map { it.boardPosition }
+        fun validPoint(point: NormalizedPoint) =
+            point.x.isFinite() && point.y.isFinite() &&
+                point.x in 0f..1f && point.y in 0f..1f
+        if (anchors.any { !validPoint(it) } || targetPoints.any { !validPoint(it) }) {
+            return reject("invalid_anchor_geometry")
+        }
         if (anchors.distinct().size != anchors.size ||
             draft.boardAnchors.map { it.boardPosition }.distinct().size != 28
         ) return reject("duplicate_draft_anchor")
