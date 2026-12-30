@@ -124,4 +124,22 @@ class BoardGridGeometryVerifierTest {
             calibration(true), listOf(sample("f1"), sample("f2"), sample("f3"))
         ).reason)
     }
+
+    @Test fun preservesDataClassValueSemanticsAndDestructuring() {
+        val original = calibration(verified = true)
+        val equal = calibration(verified = true)
+        assertEquals(original, equal)
+        assertEquals(original.hashCode(), equal.hashCode())
+        val (id, build, ratio, toleranceX, toleranceY, board, bench, verified) = original
+        assertEquals(original.calibrationId, id)
+        assertEquals(original.gameBuild, build)
+        assertEquals(original.frameAspectRatio, ratio)
+        assertEquals(original.detectionToleranceX, toleranceX)
+        assertEquals(original.detectionToleranceY, toleranceY)
+        assertEquals(original.boardCellCenters, board)
+        assertEquals(original.benchSlotCenters, bench)
+        assertTrue(verified)
+        assertEquals(original, original.copy())
+        assertFalse(original == original.copy(verifiedOnDevice = false))
+    }
 }
