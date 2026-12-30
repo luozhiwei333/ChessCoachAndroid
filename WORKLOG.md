@@ -1351,3 +1351,14 @@ For each future work session, append:
 - Exact-HEAD Android CI run 52666525072 passed for commit 92d1bc703998bb68dca29b87c9207efa9f0820ae. WORKLOG freshness, visual asset tests, cloud gateway tests, PP-OCRv6 model verification, Gradle unit tests/build, APK signing/package identity and upload all succeeded.
 - Artifact ChessCoach-debug ID 18206306894, 52,631,580 bytes, ZIP SHA-256 a781c8efc7aab671d82cdebd5ed5cf281386ca927890fd84d9e49a1f81c4de5d, expires 2027-03-30 02:54:04Z. Version 0.4.22 / versionCode 26. Validation artifact only; no real-device test requested.
 - Active development branch HEAD at this checkpoint: 92d1bc703998bb68dca29b87c9207efa9f0820ae. Video-processing branch HEAD: c3b625e3360916938621418bca8fc89a7353c942. GitHub API checks were used; local working-tree cleanliness is not asserted.
+
+
+## Session update — 2026-12-30 (separate health-bar-to-ground-point mapping)
+
+- Rechecked the latest exact-HEAD CI run 52666855442: completed successfully. This closes the prior WORKLOG-checkpoint validation.
+- Added `UnitGroundPointMapper.kt`: a pure, fail-closed mapping primitive that explicitly separates a detected health-bar center from the static cell center by applying independently calibrated board/bench vertical offsets. It requires matching verified calibration IDs, game build and aspect ratio; validates confidence and normalized coordinates; rejects out-of-tolerance and ambiguous matches.
+- Added `UnitGroundPointMapperTest.kt` with synthetic fixtures for board mapping, missing/unverified/mismatched calibration, low confidence, out-of-tolerance candidates and invalid coordinates.
+- Commits: implementation `e7859622de636ca5ee4b4e5a4807325240af6146`; tests `0d411a533cade2c38d852fdfa864e2708a50eda8`.
+- Important limitation: this is a tested design primitive only, not a video-fitted or device-verified offset profile. No profile is currently authorized for runtime use, and this mapper is not wired into CaptureService or the live agent evidence path. Synthetic tests cannot establish real-game accuracy.
+- Exact-HEAD CI for the final WORKLOG checkpoint is pending; do not mark this change CI-verified until its run completes successfully.
+- Next: run exact-HEAD CI, inspect the mapper test result, then investigate whether the video-derived candidate offsets can support a bounded calibration protocol without treating sparse health-bar detections as proof of EMPTY cells. Continue toward cross-theme temporal hex topology detection and same-frame 37-cell scan integration.
