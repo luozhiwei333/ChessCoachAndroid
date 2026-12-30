@@ -94,3 +94,19 @@ Downloaded and reviewed the 121 contact sheets from dense Artifact `18160810197`
 The dense timeline confirms that one match recording contains multiple board themes and special layouts. The detector must not assume one background palette or interpret every centered arena as the user's own board. Before board-unit analysis, a screen-state gate must distinguish own board, opponent/scouting board, carousel/special selection, combat, shop/modal, loading and unknown. Until this is validated, opponent/special-phase frames must not enter the trusted own-board observation path.
 
 A follow-up native-resolution extraction was queued on the video-processing branch with six additional 16-second windows (07:28, 08:32, 10:08, 21:04, 27:28, 29:20), alongside the four previously extracted calibration windows. Workflow run: `52664281571`; its artifact is not yet available at the time of this note.
+
+
+## Expanded native-resolution theme/phase artifact
+
+- Workflow run `52664281571` completed successfully after re-downloading and SHA-256-verifying the original 1,951,853,732-byte video.
+- Artifact: `jcc-native-theme-and-phase-windows`, ID `18205172072`, 69,003,247 bytes, ZIP SHA-256 `66cc00cc52d77dafee74e46803df59f94f12956e1769b8fbfafa914744134fe9`, expires 2027-01-13 02:38:15Z.
+- It contains 242 native-resolution JPEG frames (all 1600×720 after rotation) across ten windows, plus metadata and a timestamped frame index. The six added windows contain 32 frames each at 0.5-second intervals.
+- Direct high-resolution spot checks confirmed: 07:28 green/forest combat arena; 08:32 purple combat arena; 10:08 pink board then dark transition and icy-blue arena; 21:06 circular carousel/selection scene; 27:28 icy-blue combat arena; 29:20 icy-blue combat arena. These samples demonstrate theme and layout diversity; ownership of each arena is not yet reliably labeled.
+
+### Color-mask failure across themes
+
+The same cyan HSV triage (ROI x=400..1249, y=250..649; H=78..112, S≥55, V≥100; threshold >7%) was applied to the expanded windows:
+- 10:08–10:24 icy-blue window: 29/32 frames exceed the threshold even when no hex placement overlay is visible.
+- 27:28–27:44 icy-blue combat window: 32/32 frames exceed the threshold without a visible placement overlay.
+- 29:20–29:36 icy-blue window: 23/32 exceed the threshold, again largely due to the blue arena/background.
+This is a confirmed theme-dependent false-positive failure. The mask may help triage pink-board frames but must not be used as a general grid detector. A robust detector should look for hexagonal topology/edge geometry and validate the 7×4 arrangement, not rely on cyan pixel density.
