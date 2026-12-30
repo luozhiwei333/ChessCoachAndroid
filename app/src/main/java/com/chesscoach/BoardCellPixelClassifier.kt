@@ -53,7 +53,8 @@ data class BoardCellEmptyAppearanceProfile(
     fun isValid(): Boolean {
         if (!verifiedOnDevice || calibrationId.isBlank() || gameBuild.isBlank() ||
             !frameAspectRatio.isFinite() || frameAspectRatio <= 1f ||
-            references.size != 37 || references.any { !it.isValid() }
+            references.size != 37 || references.any { !it.isValid() } ||
+            references.map { it.roi }.distinct().size != 37
         ) return false
         val keys = references.map { it.region to it.index }
         val expected = buildSet {
@@ -89,10 +90,12 @@ data class BoardCellOcclusionEvidence(
     val region: BoardScanRegion,
     val index: Int,
     val frameId: String,
+    val calibrationId: String,
     val confidence: Float
 ) {
     fun isValid(): Boolean =
-        frameId.isNotBlank() && confidence.isFinite() && confidence in 0f..1f &&
+        frameId.isNotBlank() && calibrationId.isNotBlank() &&
+            confidence.isFinite() && confidence in 0f..1f &&
             when (region) {
                 BoardScanRegion.BOARD -> index in 0 until 28
                 BoardScanRegion.BENCH -> index in 0 until 9
@@ -126,7 +129,7 @@ object BoardCellPixelClassifier {
         argb: IntArray,
         roi: BoardCellPixelRoi
     ): List<Float>? {
-        if (width <= 0 || height <= 0 || argb.size != width * height || !roi.isValid()) return null
+        if (width <= 0 || height <= 0 || argb.size.toLong() != width.toLong() * height.toLong() || !roi.isValid()) return null
         val left = floor(roi.left * width).toInt().coerceIn(0, width - 1)
         val top = floor(roi.top * height).toInt().coerceIn(0, height - 1)
         val right = ceil(roi.right * width).toInt().coerceIn(left + 1, width)
@@ -188,6 +191,12 @@ object BoardCellPixelClassifier {
         if (positiveEvidence.any { !it.isValid() } || occlusionEvidence.any { !it.isValid() }) {
             return reject("invalid_external_evidence")
         }
+        if (positiveEvidence.any { it.frameId != frameId } ||
+            occlusionEvidence.any { it.frameId != frameId }
+        ) return reject("stale_external_evidence")
+        if (positiveEvidence.any { it.calibrationId != trustedProfile.calibrationId } ||
+            occlusionEvidence.any { it.calibrationId != trustedProfile.calibrationId }
+        ) return reject("external_evidence_calibration_mismatch")
 
         val references = trustedProfile.references.associateBy { it.region to it.index }
         val assessments = buildList {
@@ -200,7 +209,7 @@ object BoardCellPixelClassifier {
                     it.region == region && it.index == index
                 }
                 val occlusions = occlusionEvidence.filter {
-                    it.region == region && it.index == index && it.frameId == frameId
+                    it.region == region && it.index == index
                 }
                 val validOcclusions = occlusions.filter { it.confidence >= minimumConfidence }
                 val reference = references[region to index]
