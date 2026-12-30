@@ -90,7 +90,7 @@ class BoardGeometryCalibrationOverlay(
             }
         }
         topPanel.addView(TextView(context).apply {
-            text = "棋盘格位校准 · \${installedBuild}"
+            text = "棋盘格位校准 · ${installedBuild}"
             textSize = 15f
             setTextColor(Color.WHITE)
             typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -161,7 +161,7 @@ class BoardGeometryCalibrationOverlay(
         } catch (error: Exception) {
             root = null
             releaseSnapshots()
-            Toast.makeText(context, "无法显示棋盘校准层：\${error.message ?: "系统拒绝"}", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "无法显示棋盘校准层：${error.message ?: "系统拒绝"}", Toast.LENGTH_LONG).show()
             false
         }
     }
@@ -207,11 +207,11 @@ class BoardGeometryCalibrationOverlay(
     private fun updateProgress() {
         val count = pointsByFrame.getOrNull(frameIndex)?.size ?: 0
         val target = when {
-            count < 28 -> "棋盘第\${count / 7 + 1}行第\${count % 7 + 1}格"
-            count < 37 -> "备战席第\${count - 27}格"
+            count < 28 -> "棋盘第${count / 7 + 1}行第${count % 7 + 1}格"
+            count < 37 -> "备战席第${count - 27}格"
             else -> "本帧完成"
         }
-        progress?.text = "第\${frameIndex + 1}/3帧 · 已标记 $count/37 · 下一点：$target"
+        progress?.text = "第${frameIndex + 1}/3帧 · 已标记 $count/37 · 下一点：$target"
         previousButton?.isEnabled = frameIndex > 0
         nextButton?.isEnabled = frameIndex < 2 && count == 37
         saveButton?.isEnabled = pointsByFrame.all { it.size == 37 }
@@ -225,7 +225,7 @@ class BoardGeometryCalibrationOverlay(
         val first = pointsByFrame.first()
         val frame = snapshots.first()
         val draft = BoardGridGeometryCalibration(
-            calibrationId = "board-grid-\${UUID.randomUUID()}",
+            calibrationId = "board-grid-${UUID.randomUUID()}",
             gameBuild = frame.gameBuild,
             frameAspectRatio = frame.sourceWidth.toFloat() / frame.sourceHeight,
             detectionToleranceX = 0.04f,
@@ -261,7 +261,7 @@ class BoardGeometryCalibrationOverlay(
                     "存在重复或无效点位，请检查每帧的37个格位中心。"
                 "insufficient_frame_time_span" ->
                     "采样间隔不足，请重新进入对局并等待新的独立画面。"
-                else -> "几何校验未通过：\${verification.reason}"
+                else -> "几何校验未通过：${verification.reason}"
             }
             Toast.makeText(context, reason, Toast.LENGTH_LONG).show()
             return
@@ -360,7 +360,7 @@ class BoardGeometryCalibrationOverlay(
             markers.forEachIndexed { index, point ->
                 val x = rect.left + point.x * rect.width
                 val y = rect.top + point.y * rect.height
-                val label = if (index < 28) (index + 1).toString() else "B\${index - 27}"
+                val label = if (index < 28) (index + 1).toString() else "B${index - 27}"
                 canvas.drawCircle(x, y, 15f, markerFill)
                 canvas.drawCircle(x, y, 15f, markerPaint)
                 canvas.drawText(label, x, y + 6f, labelPaint)
