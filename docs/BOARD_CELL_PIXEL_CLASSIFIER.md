@@ -1,0 +1,28 @@
+# Board cell pixel classifier — S19 CN mobile
+
+## Purpose
+
+`BoardCellPixelClassifier` is a pure Kotlin pixel-backed classification primitive between captured ARGB frames and the existing `BoardFrameScanAssembler`.
+
+It uses a 4×4 grid of average RGB samples (48 normalized values) for each calibrated cell crop. The profile stores a known-empty appearance reference independently for all 28 board cells and 9 bench slots.
+
+## Fail-closed semantics
+
+- `EMPTY`: only when the current crop matches that exact cell's trusted empty reference within its configured appearance distance and the resulting similarity confidence passes the threshold.
+- `OCCUPIED`: only when exactly one same-frame, same-calibration positive unit mapping claims the cell, with sufficient confidence, and the current crop does not simultaneously match the empty reference.
+- `OCCLUDED`: only when one same-frame explicit occlusion result passes the confidence threshold and there is no conflicting positive-unit evidence.
+- `UNKNOWN`: changed appearance without positive unit evidence, ambiguous/duplicate evidence, stale or mismatched positive evidence, conflicting signals, or a crop that does not match the empty reference.
+
+A changed pixel patch is never enough to infer an occupied unit. This avoids treating combat effects, board theme changes, particles, or unrelated overlays as a champion.
+
+## Trust boundary
+
+The classifier requires a complete 37-cell `BoardCellEmptyAppearanceProfile` marked device-verified and pinned to a game build and frame aspect ratio. Positive unit evidence must be produced by a separately calibrated detector/ground-point mapper. Occlusion evidence must come from a separately validated occlusion detector.
+
+No production profile or validated mobile positive-evidence producer currently exists. The current sparse mint-green health-bar detector must not be passed as if it were complete occupancy evidence. The classifier is not wired into CaptureService or the agent runtime.
+
+## Validation
+
+Synthetic unit tests cover descriptor dimensions/range, exact empty-reference matches, changed-patch UNKNOWN behavior, unique mapped-unit OCCUPIED behavior, duplicate evidence, explicit occlusion, conflicting signals, untrusted/mismatched profiles, and invalid frame/threshold inputs.
+
+These tests verify code semantics only. They do not establish accuracy on real JCC CN S19 screenshots. Before runtime use, create a labeled empty-reference profile from the target device/game build, validate it across multiple board themes and effects, and provide a separately verified positive-unit mapping and occlusion signal. The resulting 37 assessments must still pass `BoardFrameScanAssembler` and `BoardScanCoverageVerifier` on the same frame.
