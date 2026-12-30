@@ -124,3 +124,28 @@ The native-resolution pairs show a stronger candidate signal than a single-frame
 Absolute frame differences make the repeated 7×4 hex outlines stand out in the positive transitions, while the negative control has no coherent hex lattice. A preliminary offline OpenCV Canny probe, using the manually estimated 28-cell polygon layout, measured the expected-edge density relative to a surrounding control ring at approximately 1.064–1.086 for the three positive pairs and 0.953 for the negative pair. This is only an exploratory signal: the geometry is still manually estimated, the margin is modest, and motion/animations also appear in the difference image.
 
 Potential runtime strategy: monitor consecutive frames for the *appearance* of a coherent 7×4 hex lattice in temporal difference; use that onset to bootstrap/refine static grid geometry, then cache geometry after the overlay disappears. If the topology score is weak, the screen is transitioning, or the board is occluded, keep the grid/board state UNKNOWN. Do not treat this preliminary probe as production code or trusted calibration. Cross-theme positive overlay pairs are still needed; the expanded icy-blue windows currently provide important color-mask hard negatives but no confirmed grid-overlay positive.
+
+
+### Refined 7×4 geometry hypothesis from temporal differences
+
+A small offline fit over the three positive transition pairs and six negative pairs found a consistent first-pass lattice hypothesis in the 1600×720 autorotated frame:
+
+- first even-row center approximately (510, 335) px;
+- horizontal center spacing approximately 95 px;
+- vertical row spacing approximately 88 px;
+- odd rows shifted left by half a column;
+- pointy-top hex radius approximately 54 px.
+
+That yields approximate row centers:
+- row 0: x = 510 + 95×column, y = 335;
+- row 1: x = 462.5 + 95×column, y = 423;
+- row 2: x = 510 + 95×column, y = 511;
+- row 3: x = 462.5 + 95×column, y = 599.
+
+Normalized by the 1600×720 frame, these are approximately:
+- rows 0/2: x = 0.319 + 0.0594×column, y = 0.465 / 0.710;
+- rows 1/3: x = 0.289 + 0.0594×column, y = 0.588 / 0.832.
+
+This is a fitted geometry hypothesis from the pink-theme placement-overlay transitions, not a production calibration. The fitting used Canny edge density along the predicted hex boundaries versus nearby control points. The boundary-minus-control signal was +0.037 at 11:27, +0.043 at 18:29, and +0.031 at 29:40; negative pairs were −0.002 (11:28 pink), −0.007 (10:10 icy blue), +0.003 (27:28 icy blue), 0.000 (29:20 icy blue), +0.001 (07:28 green), and +0.005 (08:32 purple). This separation is promising but comes from a small hand-selected set and a manually initialized grid search. It must be revalidated on more positive frames and a different device before use.
+
+The current fitted geometry does not include reliable nine-slot bench centers, health-bar offset regions, or cell occupancy classification. It must not be copied into `BoardLayoutCalibration` yet.
