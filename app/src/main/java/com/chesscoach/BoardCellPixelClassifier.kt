@@ -244,7 +244,8 @@ object BoardCellPixelClassifier {
         minimumConfidence: Float = 0.90f
     ): Result {
         fun reject(reason: String) = Result(emptyList(), false, reason)
-        if (frameId.isBlank() || width <= 0 || height <= 0 || argb.size != width * height ||
+        if (frameId.isBlank() || width <= 0 || height <= 0 ||
+            argb.size.toLong() != width.toLong() * height.toLong() ||
             gameBuild.isBlank()
         ) return reject("invalid_frame")
         if (!minimumConfidence.isFinite() || minimumConfidence !in 0f..1f) {
@@ -300,6 +301,12 @@ object BoardCellPixelClassifier {
                         confidence = validOcclusions.single().confidence
                     }
                     occlusions.isNotEmpty() && positives.isNotEmpty() -> {
+                        state = BoardScanState.UNKNOWN
+                        confidence = 0f
+                    }
+                    // A low-confidence occlusion is still evidence that the patch may
+                    // be hidden; it must not fall through and be labeled EMPTY.
+                    occlusions.isNotEmpty() -> {
                         state = BoardScanState.UNKNOWN
                         confidence = 0f
                     }
