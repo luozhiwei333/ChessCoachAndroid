@@ -99,4 +99,16 @@ class BoardFrameScanAssemblerTest {
         assertTrue(result.cells.isEmpty())
         assertFalse(result.coverage.complete)
     }
+
+    @Test fun invalidConfidenceThresholdCannotExposeClassifiedCells() {
+        for (threshold in listOf(Float.NaN, -0.01f, 1.01f)) {
+            val result = BoardFrameScanAssembler.assemble(
+                "frame-1", 1600, 720, "cn-s19-build", geometry(), assessments(),
+                minimumConfidence = threshold
+            )
+            assertTrue(result.cells.isEmpty())
+            assertFalse(result.coverage.complete)
+            assertEquals("invalid_confidence_threshold", result.coverage.reason)
+        }
+    }
 }
