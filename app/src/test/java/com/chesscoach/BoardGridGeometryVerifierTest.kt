@@ -119,6 +119,14 @@ class BoardGridGeometryVerifierTest {
         ).reason)
     }
 
+    @Test fun allowsIdenticalPixelsAcrossIndependentStableCaptureFrames() {
+        val repeated = sample("f2").copy(frameFingerprint = sample("f1").frameFingerprint)
+        val result = BoardGridGeometryVerifier.verify(
+            calibration(), listOf(sample("f1"), repeated, sample("f3"))
+        )
+        assertTrue(result.accepted)
+    }
+
     @Test fun rejectsDuplicateFramesContentAndUnstableLandmarks() {
         assertEquals("duplicate_frame_id", BoardGridGeometryVerifier.verify(
             calibration(), listOf(sample("f1"), sample("f1"), sample("f3"))

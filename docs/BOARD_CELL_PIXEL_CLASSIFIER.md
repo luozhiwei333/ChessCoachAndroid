@@ -19,7 +19,7 @@ A changed pixel patch is never enough to infer an occupied unit. This avoids tre
 
 The classifier requires a complete 37-cell `BoardCellEmptyAppearanceProfile` marked device-verified and pinned to a game build and frame aspect ratio. Positive unit evidence must be produced by a separately calibrated detector/ground-point mapper. Occlusion evidence must come from a separately validated occlusion detector.
 
-No production profile or validated mobile positive-evidence producer currently exists. The current sparse mint-green health-bar detector must not be passed as if it were complete occupancy evidence. The classifier is not wired into CaptureService or the agent runtime.
+CaptureService invokes the classifier through the 37-cell scan pipeline for diagnostic-only same-frame scans when authenticated profiles are available. No production profile or validated mobile positive-evidence producer currently exists. The current sparse mint-green health-bar detector must not be passed as if it were complete occupancy evidence. Scan output is not published into AgentFrameEncoder or action execution.
 
 ## Validation
 

@@ -169,9 +169,8 @@ object BoardGridGeometryVerifier {
         if (samples.map { it.frameId }.distinct().size != samples.size) {
             return reject("duplicate_frame_id")
         }
-        if (samples.map { it.frameFingerprint }.distinct().size != samples.size) {
-            return reject("duplicate_frame_content")
-        }
+        // Identical pixels are valid across independently acquired static frames.
+        // Independent frame identity and monotonic capture timestamps are checked above.
         if (samples.zipWithNext().any { (first, next) ->
                 next.capturedAtElapsedRealtimeMs <= first.capturedAtElapsedRealtimeMs
             }) return reject("non_monotonic_frame_timestamps")

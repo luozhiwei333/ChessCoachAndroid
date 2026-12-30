@@ -1721,3 +1721,32 @@ For each future work session, append:
 ### Next action
 - Run exact-HEAD CI and inspect the full result/artifact.
 - Then implement the capture-bound geometry sample collector and user-confirmed 37-anchor calibration overlay. Do not promote video-derived estimates or synthetic fixtures into device calibration.
+
+
+## Session update — 2026-12-31 (capture-bound calibration frame history)
+
+### Exact prior checkpoint verification
+- Exact-HEAD workflow run `52799847825` completed successfully for `a95ac6891a098f4fb88461fc839730e9928e6202`.
+- All workflow steps passed, including work-log freshness, visual assets, cloud gateway, PP-OCRv6 model verification, Android unit tests/build, persistent signing certificate and app identity checks, and artifact upload.
+- Artifact `ChessCoach-debug`, ID `18261074552`, size 52,672,268 bytes, SHA-256 `81945a682bb3abf6bd3d786e21aa90f01f4762c8f8ae6b03820ccd8d003cc1d0`. This is CI evidence only; not target-device verification.
+
+### Source audit finding and implementation
+- The geometry verifier previously rejected repeated image fingerprints. That is too strict for a real stable board: separate MediaProjection acquisitions can legitimately have identical pixels. It now requires unique frame IDs and strictly increasing positive elapsed-realtime timestamps, while allowing identical image fingerprints. A regression test covers this case.
+- Extended `LatestCapturePreview` from one bitmap to a bounded five-frame capture history. Each entry contains the unique frame ID assigned at ImageReader acquisition, callback elapsed-realtime timestamp, source dimensions, installed game build, SHA-256 fingerprint of the preview pixels, and an owned scaled bitmap.
+- History is only populated when Accessibility reports the official game foreground; it is reset when source dimensions or game build change. A recent-frame retrieval API requires at least three frames and rejects stale, recycled, duplicate-ID, out-of-order, or mismatched-context history. It returns caller-owned bitmap copies.
+- Passed the ImageReader callback's frame ID and monotonic timestamp into `processImage`; preview history no longer substitutes a later processing-time timestamp. The exact game build lookup is reused for board geometry/profile loading.
+- Updated classifier docs to remove stale claims that CaptureService scan integration does not exist.
+- This is not yet a user calibration UI or a verified geometry profile. History is process-local, expires, and does not itself detect/label the 37 board/bench landmarks. No automatic action path is enabled.
+
+### Files changed
+- `app/src/main/java/com/chesscoach/ShopCalibrationActivity.kt`
+- `app/src/main/java/com/chesscoach/CaptureService.kt`
+- `app/src/main/java/com/chesscoach/BoardGridGeometryCalibration.kt`
+- `app/src/test/java/com/chesscoach/BoardGridGeometryVerifierTest.kt`
+- `docs/BOARD_CALIBRATION_PROFILE.md`
+- `docs/BOARD_CELL_PIXEL_CLASSIFIER.md`
+- `WORKLOG.md`
+
+### Next
+- Run exact-HEAD CI and inspect all steps/artifact.
+- Build a calibration acquisition UI over the real captured-frame history, but do not create verified geometry until the 37 landmarks are independently detected/confirmed across multiple snapshots. Keep the capture-history metadata bound end-to-end and keep the classifier diagnostic-only.

@@ -436,7 +436,10 @@ class CaptureService : Service() {
                             capturePipelineMetrics.recordOcrScheduled()
                             lastOcrTime = now
                             if (changed) log("画面关键区域发生变化，触发识别 regions=${changedRegions.joinToString(",")}")
-                            processImage(image, changedRegions.toSet(), capturedAtEpochMs)
+                            processImage(
+                                image, changedRegions.toSet(), capturedAtEpochMs,
+                                UUID.randomUUID().toString(), now
+                            )
                         } else {
                             capturePipelineMetrics.recordOcrSkipped()
                             image.close()
@@ -510,7 +513,13 @@ class CaptureService : Service() {
         }
     }
 
-    private fun processImage(image: Image, frameChangedRegions: Set<String>, capturedAtEpochMs: Long) {
+    private fun processImage(
+        image: Image,
+        frameChangedRegions: Set<String>,
+        capturedAtEpochMs: Long,
+        captureFrameId: String,
+        capturedAtElapsedMs: Long
+    ) {
         val sourceBitmap = try {
             imageToSmallBitmap(image)
         } catch (e: Exception) {
@@ -555,11 +564,19 @@ class CaptureService : Service() {
                 }
                 if (initialForegroundStatus != "target_game_foreground") {
                     log("OCR_FOREGROUND_FALLBACK status=$initialForegroundStatus; manual_capture_consent=true")
-                } else {
-                    LatestCapturePreview.updateIfDue(sourceBitmap, SystemClock.elapsedRealtime())
                 }
 
-                val captureFrameId = UUID.randomUUID().toString()
+                val boardGameBuild = try {
+                    @Suppress("DEPRECATION")
+                    packageManager.getPackageInfo(
+                        ChessCoachAccessibilityService.TARGET_GAME_PACKAGE, 0
+                    ).versionName.orEmpty()
+                } catch (_: Exception) { "" }
+                if (initialForegroundStatus == "target_game_foreground" && boardGameBuild.isNotBlank()) {
+                    LatestCapturePreview.updateIfDue(
+                        sourceBitmap, capturedAtElapsedMs, captureFrameId, boardGameBuild
+                    )
+                }
                 // First Android pipeline hook for the MIT JCC S18 board-unit CV port.
                 // Keep candidates diagnostic-only until real mobile frames validate the ROI.
                 try {
@@ -572,12 +589,6 @@ class CaptureService : Service() {
                     // Reuse this exact MediaProjection frame and pixel buffer for the
                     // calibrated 37-cell scan. Results remain diagnostic-only: no board
                     // evidence is published to the agent and no action can consume them.
-                    val boardGameBuild = try {
-                        @Suppress("DEPRECATION")
-                        packageManager.getPackageInfo(
-                            ChessCoachAccessibilityService.TARGET_GAME_PACKAGE, 0
-                        ).versionName.orEmpty()
-                    } catch (_: Exception) { "" }
                     val boardGeometry = if (boardGameBuild.isNotBlank()) {
                         BoardGridGeometrySecureStore.load(
                             this@CaptureService, sourceBitmap.width, sourceBitmap.height, boardGameBuild

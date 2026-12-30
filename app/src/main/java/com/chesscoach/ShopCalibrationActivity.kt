@@ -21,40 +21,149 @@ import java.util.UUID
 import kotlin.math.min
 
 /** Holds only a small, recent frame captured while the official game was foreground. */
+internal data class CalibrationFrameSnapshot(
+    val frameId: String,
+    val frameFingerprint: String,
+    val capturedAtElapsedRealtimeMs: Long,
+    val sourceWidth: Int,
+    val sourceHeight: Int,
+    val gameBuild: String,
+    val previewBitmap: Bitmap
+)
+
+/**
+ * Bounded, process-local history of independently acquired MediaProjection frames.
+ * Snapshots are copies; callers own and must recycle each returned preview bitmap.
+ */
 object LatestCapturePreview {
     private const val MAX_WIDTH = 640
     private const val MAX_AGE_MS = 15_000L
-    private var latest: Bitmap? = null
+    private const val MAX_FRAMES = 5
+    private val frames = ArrayDeque<CalibrationFrameSnapshot>()
     private var lastUpdateElapsedMs = 0L
+    private var sourceWidth = 0
+    private var sourceHeight = 0
+    private var activeGameBuild = ""
 
     @Synchronized
-    fun updateIfDue(source: Bitmap, nowElapsedMs: Long) {
-        if (nowElapsedMs - lastUpdateElapsedMs < 1_200L) return
+    fun updateIfDue(
+        source: Bitmap,
+        capturedAtElapsedMs: Long,
+        frameId: String,
+        gameBuild: String
+    ) {
+        if (source.isRecycled || source.width <= source.height ||
+            capturedAtElapsedMs <= 0L || frameId.isBlank() || gameBuild.isBlank()
+        ) return
+        if (capturedAtElapsedMs - lastUpdateElapsedMs < 1_200L) return
+        if (sourceWidth != source.width || sourceHeight != source.height ||
+            activeGameBuild != gameBuild
+        ) clearInternal()
         val scale = min(1f, MAX_WIDTH.toFloat() / source.width)
         val width = (source.width * scale).toInt().coerceAtLeast(1)
         val height = (source.height * scale).toInt().coerceAtLeast(1)
         val scaled = Bitmap.createScaledBitmap(source, width, height, true)
-        val next = if (scaled === source) source.copy(Bitmap.Config.ARGB_8888, false) else scaled
-        latest?.takeIf { it !== next }?.recycle()
-        latest = next
-        lastUpdateElapsedMs = nowElapsedMs
+        val preview = try {
+            scaled.copy(Bitmap.Config.ARGB_8888, false)
+        } finally {
+            if (scaled !== source) scaled.recycle()
+        } ?: return
+        val fingerprint = fingerprint(preview)
+        if (fingerprint == null) {
+            preview.recycle()
+            return
+        }
+        frames.addLast(
+            CalibrationFrameSnapshot(
+                frameId, fingerprint, capturedAtElapsedMs, source.width, source.height,
+                gameBuild, preview
+            )
+        )
+        while (frames.size > MAX_FRAMES) frames.removeFirst().previewBitmap.recycle()
+        sourceWidth = source.width
+        sourceHeight = source.height
+        activeGameBuild = gameBuild
+        lastUpdateElapsedMs = capturedAtElapsedMs
     }
 
     @Synchronized
     fun hasPreview(maxAgeMs: Long = MAX_AGE_MS): Boolean {
         if (maxAgeMs <= 0L) return false
-        val now = SystemClock.elapsedRealtime()
-        return latest?.isRecycled == false &&
-            CaptureFrameFreshness.isFresh(lastUpdateElapsedMs, now, minOf(MAX_AGE_MS, maxAgeMs))
+        val latest = frames.lastOrNull() ?: return false
+        return !latest.previewBitmap.isRecycled &&
+            CaptureFrameFreshness.isFresh(
+                latest.capturedAtElapsedRealtimeMs, SystemClock.elapsedRealtime(),
+                minOf(MAX_AGE_MS, maxAgeMs)
+            )
     }
 
     @Synchronized
     fun obtainCopy(maxAgeMs: Long = MAX_AGE_MS): Bitmap? {
         if (maxAgeMs <= 0L) return null
-        val now = SystemClock.elapsedRealtime()
-        if (!CaptureFrameFreshness.isFresh(lastUpdateElapsedMs, now, minOf(MAX_AGE_MS, maxAgeMs))) return null
-        return latest?.takeIf { !it.isRecycled }?.copy(Bitmap.Config.ARGB_8888, false)
+        val latest = frames.lastOrNull() ?: return null
+        if (!CaptureFrameFreshness.isFresh(
+                latest.capturedAtElapsedRealtimeMs, SystemClock.elapsedRealtime(),
+                minOf(MAX_AGE_MS, maxAgeMs)
+            )) return null
+        return latest.previewBitmap.takeIf { !it.isRecycled }
+            ?.copy(Bitmap.Config.ARGB_8888, false)
     }
+
+    @Synchronized
+    fun obtainRecentCalibrationFrames(
+        maxAgeMs: Long = 5_000L,
+        minimumFrames: Int = 3
+    ): List<CalibrationFrameSnapshot> {
+        if (maxAgeMs <= 0L || minimumFrames !in 3..MAX_FRAMES || frames.size < minimumFrames) {
+            return emptyList()
+        }
+        val now = SystemClock.elapsedRealtime()
+        val selected = frames.toList()
+        if (selected.size < minimumFrames ||
+            selected.any { it.previewBitmap.isRecycled ||
+                !CaptureFrameFreshness.isFresh(it.capturedAtElapsedRealtimeMs, now, maxAgeMs) } ||
+            selected.map { it.frameId }.distinct().size != selected.size ||
+            selected.zipWithNext().any { (a, b) ->
+                b.capturedAtElapsedRealtimeMs <= a.capturedAtElapsedRealtimeMs
+            } ||
+            selected.any { it.sourceWidth != sourceWidth || it.sourceHeight != sourceHeight ||
+                it.gameBuild != activeGameBuild }
+        ) return emptyList()
+        return selected.map { frame ->
+            frame.copy(previewBitmap = frame.previewBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                ?: return emptyList())
+        }
+    }
+
+    @Synchronized
+    fun clear() = clearInternal()
+
+    private fun clearInternal() {
+        while (frames.isNotEmpty()) frames.removeFirst().previewBitmap.recycle()
+        lastUpdateElapsedMs = 0L
+        sourceWidth = 0
+        sourceHeight = 0
+        activeGameBuild = ""
+    }
+
+    private fun fingerprint(bitmap: Bitmap): String? = try {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val row = IntArray(bitmap.width)
+        val bytes = ByteArray(bitmap.width * 4)
+        digest.update(java.nio.ByteBuffer.allocate(8).putInt(bitmap.width).putInt(bitmap.height).array())
+        for (y in 0 until bitmap.height) {
+            bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
+            var offset = 0
+            for (pixel in row) {
+                bytes[offset++] = (pixel ushr 24).toByte()
+                bytes[offset++] = (pixel ushr 16).toByte()
+                bytes[offset++] = (pixel ushr 8).toByte()
+                bytes[offset++] = pixel.toByte()
+            }
+            digest.update(bytes)
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    } catch (_: Exception) { null }
 }
 
 class ShopCalibrationActivity : Activity() {
