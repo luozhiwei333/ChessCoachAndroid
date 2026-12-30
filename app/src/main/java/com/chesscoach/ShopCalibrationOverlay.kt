@@ -129,9 +129,10 @@ class ShopCalibrationOverlay(
                 ).show()
                 return@actionButton
             }
-            context.getSharedPreferences("coach_settings", Context.MODE_PRIVATE).edit()
-                .putString("shop_region_calibration", ShopRegionCalibrationCodec.encode(profile))
-                .apply()
+            if (!ShopRegionCalibrationSecureStore.save(context, profile)) {
+                Toast.makeText(context, "设备安全校验保存失败，请重试校准。", Toast.LENGTH_LONG).show()
+                return@actionButton
+            }
             onCalibrationSaved()
             Toast.makeText(context, "商店校准已保存。", Toast.LENGTH_SHORT).show()
             dismiss()

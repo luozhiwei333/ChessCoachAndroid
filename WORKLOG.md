@@ -1572,3 +1572,17 @@ For each future work session, append:
 - `SingleStepAgentCoordinator`, `CalibratedShopGestureExecutor`, and `AgentRuntimeStateMachine` are not wired together under a live Android runtime owner. No automatic action loop or full-game automation is claimed.
 - Shop calibration persistence still uses `allowVerifiedProfile=true` in CaptureService/MainActivity. In-memory immutability does not solve the persisted trust problem; Keystore-authenticated save/load remains a P0 security task.
 - Next: run CI for immutable gesture targets; then design a Keystore-backed shop-profile store that preserves the existing five-tap calibration flow and rejects missing/invalid MACs. After that, implement an Android runtime owner with explicit lifecycle gates before any automatic action can be enabled.
+
+
+## Session update — 2026-12-30 (Keystore-authenticated shop calibration)
+
+- Added `ShopRegionCalibrationSecureStore`: private SharedPreferences profile plus HMAC-SHA256, with key generated and retained by Android Keystore.
+- Runtime loading verifies exact stored JSON before authenticated decoding. Missing MAC/key, malformed signature, tampering or invalid geometry fails closed as no calibration.
+- Verified profile is cached in-process to avoid a Keystore operation for every frame.
+- Replaced direct SharedPreferences writes in both shop calibration UIs with secure save; failures are shown and are not reported as success.
+- Replaced MainActivity and CaptureService caller-controlled `allowVerifiedProfile=true` reads with secure-store loading.
+- Removed the public boolean trust override from `ShopRegionCalibrationCodec.decode`; ordinary decode always returns untrusted. Authenticated decode is called only after MAC verification.
+- Added pure HMAC tamper tests and codec trust-boundary tests. Android Keystore persistence still requires real-device verification.
+- Legacy profiles without MAC are intentionally rejected and must be recalibrated once.
+- Added `docs/SHOP_CALIBRATION_INTEGRITY.md`.
+- Pending exact-HEAD CI and real-device Keystore verification; do not claim hardware verification until tested.

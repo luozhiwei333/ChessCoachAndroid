@@ -315,8 +315,7 @@ class MainActivity : Activity() {
 
     private fun refreshShopCalibrationStatus() {
         if (!::shopCalibrationStatus.isInitialized) return
-        val saved = prefs.getString("shop_region_calibration", null)
-            ?.let { ShopRegionCalibrationCodec.decode(it, allowVerifiedProfile = true) }
+        val saved = ShopRegionCalibrationSecureStore.load(this)
         shopCalibrationStatus.text = if (saved == null) {
             "商店位置：尚未校准"
         } else {

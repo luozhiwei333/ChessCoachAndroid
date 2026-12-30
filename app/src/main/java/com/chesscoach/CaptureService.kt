@@ -954,11 +954,7 @@ class CaptureService : Service() {
         )
         val candidates = ShopChampionDiagnostics.findCandidates(lines, ocrWidth, ocrHeight, catalog)
         val allRows = ShopChampionDiagnostics.findFiveCardRowHypotheses(candidates)
-        val calibrationJson = getSharedPreferences("coach_settings", MODE_PRIVATE)
-            .getString("shop_region_calibration", null)
-        val calibration = calibrationJson?.let {
-            ShopRegionCalibrationCodec.decode(it, allowVerifiedProfile = true)
-        }
+        val calibration = ShopRegionCalibrationSecureStore.load(this)
         // On a calibrated device, reject geometrically unrelated rows before temporal
         // stability scoring. Otherwise a stable lower-board text row can outrank the
         // real upper mobile shop and suppress valid shop observations.

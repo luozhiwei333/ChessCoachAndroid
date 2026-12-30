@@ -155,10 +155,11 @@ class ShopCalibrationActivity : Activity() {
                     Toast.makeText(this@ShopCalibrationActivity, "截图中部分商店格仍是黑屏，请等待商店完整显示后重新校准。", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
-                getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
-                    .putString("shop_region_calibration", ShopRegionCalibrationCodec.encode(calibration))
-                    .apply()
-                Toast.makeText(this@ShopCalibrationActivity, "商店校准已保存，仅适用于当前游戏版本和屏幕比例。", Toast.LENGTH_LONG).show()
+                if (!ShopRegionCalibrationSecureStore.save(this@ShopCalibrationActivity, calibration)) {
+                    Toast.makeText(this@ShopCalibrationActivity, "设备安全校验保存失败，请重试校准。", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                Toast.makeText(this@ShopCalibrationActivity, "商店校准已安全保存，仅适用于当前游戏版本和屏幕比例。", Toast.LENGTH_LONG).show()
                 setResult(RESULT_OK)
                 finish()
             }

@@ -15,7 +15,7 @@ class ShopRegionCalibrationCodecTest {
         )
         assertNotNull(calibration)
         val encoded = ShopRegionCalibrationCodec.encode(calibration!!)
-        val decoded = ShopRegionCalibrationCodec.decode(encoded, allowVerifiedProfile = true)
+        val decoded = ShopRegionCalibrationCodec.decodeAuthenticated(encoded)
         assertNotNull(decoded)
         assertTrue(decoded!!.verifiedOnDevice)
         assertEquals("1.15.36", decoded.gameBuild)
