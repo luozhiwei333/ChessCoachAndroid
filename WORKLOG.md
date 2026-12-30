@@ -1526,3 +1526,15 @@ For each future work session, append:
 - Audited shop calibration callers and found CaptureService and MainActivity currently rely on allowVerifiedProfile=true to restore the user-marked local calibration. The initial removal would break the existing shop calibration flow, so the shop codec/API was restored unchanged. Secure shop persistence is deferred until a device-local integrity mechanism (for example Android Keystore-backed MAC) can replace the caller-controlled boolean without breaking calibration.
 - Board geometry tests assert normal and forged verifiedOnDevice=true JSON cannot restore trusted state. Shop tests retain explicit local-approval coverage and assert default decode remains untrusted.
 - Pending: run targeted tests/CI, inspect all board codec call sites, and record final commit/run status. No real-device calibration or capture integration is claimed.
+
+
+## 2026-12-30 — Board geometry trust boundary and documentation reconciliation
+
+- Exact-HEAD CI run 52689318693 for HEAD ff9dc620693154bd72fa00cc237336dce6c1c2b3 completed successfully. Debug APK build, signing certificate/app identity verification, and artifact upload all succeeded.
+- Artifact: ChessCoach-debug, ID 18214783597, 52,654,206 bytes; expires 2027-03-30T05:46:30Z. This is CI/build evidence only, not real-device validation.
+- Replaced the stale board calibration document, which described the older BoardLayoutCalibrationCodec anchor schema and its caller opt-in trust flag, with the current BoardGridGeometryCalibration schema: 28 board cell centers plus 9 bench slot centers.
+- Documented that BoardGridGeometryCodec.decode(json) always forces verifiedOnDevice=false, and that BoardGridGeometryVerifier is currently a pure multi-frame algorithm rather than a production capture, user-confirmation, freshness, or secure-persistence workflow.
+- Rechecked MainActivity and CaptureService: neither currently references BoardLayoutCalibration/BoardCalibrationVerifier nor BoardGridGeometryCalibration/BoardGridGeometryCodec. Live capture integration remains outstanding.
+- Legacy BoardLayoutCalibrationCodec/BoardCalibrationVerifier are a separate model and must not be conflated with the current geometry codec. Their production call-site status remains a follow-up audit item; code-search indexing returned no results and is not treated as proof of repository-wide absence.
+- No real-device profile, calibration UI, Keystore-backed profile integrity, live 37-cell scan, or agent action integration is claimed.
+- Next: audit legacy model references across the complete branch tree; then implement actual stable-frame geometry acquisition and device-bound profile integrity before CaptureService integration.

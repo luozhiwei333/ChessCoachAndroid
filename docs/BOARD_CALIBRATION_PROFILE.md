@@ -1,16 +1,25 @@
-# JCC CN S19 board calibration profile
+# JCC CN S19 board geometry calibration profile
 
 Schema version: `1`.
 
-The profile stores normalized coordinates measured from actual captured frames. It is deliberately independent of a particular screen resolution, but it is pinned to both the exact game build and frame aspect ratio. A profile must never be populated with guessed/default coordinates.
+This document describes the current `BoardGridGeometryCalibration` path. It stores normalized visual centers for the 28 board hexes and 9 bench slots. These are static cell/slot centers, not unit health-bar detections and not occupancy labels.
+
+## Geometry and compatibility
+
+- `boardCellCenters` must contain exactly 28 normalized points, in the app's board-position order.
+- `benchSlotCenters` must contain exactly 9 normalized points, indexed 0 through 8 by their list order.
+- Every point has `x` and `y` in the inclusive range [0, 1].
+- The profile is bound to a nonblank exact game-build identifier and frame aspect ratio. Runtime validation rejects a build mismatch or an aspect-ratio difference greater than 0.025.
+- Detection tolerances must be finite and within 0.001..0.12.
+- All 37 points must be unique. The calibration object defensively copies its coordinate lists and exposes unmodifiable views.
 
 ## Trust boundary
 
-- A profile exported from a calibration session starts with `verifiedOnDevice: false`.
-- The app must only mark it verified after an explicit on-device confirmation step and a successful repeat-frame validation.
-- `BoardLayoutCalibrationCodec.decode()` strips the verified flag by default. A caller must explicitly opt in with `allowVerifiedProfile = true` only after the profile has passed the app's trusted local confirmation flow.
-- Even a verified profile is rejected by `BoardLayoutCalibration.isValidFor()` when the active game build or captured frame aspect ratio differs.
-- No profile is bundled in the APK until a real JCC CN S19 device capture has been measured and checked.
+`BoardGridGeometryCodec.decode(json)` **always** returns `verifiedOnDevice = false`. The serialized `verifiedOnDevice` field is informational only; setting it to true in JSON cannot restore trust. There is no caller-controlled boolean override.
+
+A draft can be promoted in memory only through `BoardGridGeometryVerifier.verify`. The verifier requires at least three independent frame samples (configurable minimum 3..10), unique frame IDs and SHA-256-shaped frame fingerprints, matching game build and aspect ratio, a visible grid overlay, exactly 28 detected board centers and 9 detected bench centers per frame, valid unique coordinates, and a one-to-one match of all 37 configured centers within tolerance.
+
+The verifier is a pure algorithm. It does not itself collect screenshots, establish that a fingerprint came from a fresh MediaProjection frame, present user confirmation, persist trusted state, or authenticate stored data. Do not treat a serialized boolean or a caller-provided sample as a complete production trust chain. Secure device-local persistence (for example, an Android Keystore-backed MAC over the canonical profile and binding metadata) remains unimplemented.
 
 ## JSON shape
 
@@ -23,30 +32,24 @@ The profile stores normalized coordinates measured from actual captured frames. 
   "detectionToleranceX": 0.04,
   "detectionToleranceY": 0.05,
   "verifiedOnDevice": false,
-  "boardAnchors": [
-    {
-      "detectionCenter": { "x": 0.25, "y": 0.40 },
-      "boardPosition": { "x": 0.25, "y": 0.61 }
-    }
+  "boardCellCenters": [
+    { "x": 0.25, "y": 0.40 }
   ],
-  "benchAnchors": [
-    {
-      "detectionCenter": { "x": 0.75, "y": 0.82 },
-      "benchIndex": 4
-    }
+  "benchSlotCenters": [
+    { "x": 0.75, "y": 0.82 }
   ]
 }
 ```
 
-All coordinates are normalized to [0, 1]. `detectionCenter` is the measured center of the detected unit/health-bar geometry; `boardPosition` is the calibrated drop target. Bench indices are 0 through 8. Duplicate detection anchors, duplicate board targets, invalid coordinates, unsupported schema versions, oversized anchor lists and invalid bench indices are rejected.
+The arrays above are abbreviated for illustration only: production decoding requires exactly 28 board points and 9 bench points. The codec validates schema version, point bounds, complete geometry, uniqueness, build/aspect metadata and tolerances. The serialized trust flag is never restored.
 
-## Planned calibration workflow
+## Legacy layout profile
 
-1. Capture several stable preparation-phase frames through the existing MediaProjection pipeline.
-2. Record exact client build, frame dimensions and aspect ratio.
-3. Let the user mark representative board drop centers and bench centers against the captured frame; derive the corresponding health-bar detection centers from visible units.
-4. Validate anchor uniqueness, spacing, normalized bounds and frame-to-frame drift.
-5. Export an unverified profile. A separate explicit confirmation action may promote it to verified only after rechecking it against fresh frames.
-6. Load it only for the same game build and aspect ratio. Any mismatch disables board-to-agent promotion.
+`BoardLayoutCalibrationCodec` and `BoardCalibrationVerifier` are a separate, older anchor-based model. They use detection-center/board-target anchors and have a caller opt-in parameter for restoring the serialized verified flag. They are not the geometry model documented above. Do not mix their JSON schema or trust semantics with `BoardGridGeometryCodec`. Their production call-site status must be re-audited before reuse; the current `CaptureService` and `MainActivity` do not reference either the legacy classes or the new geometry classes.
 
-This commit adds the strict serialization boundary and tests only. It does not claim that a UI calibration wizard, a real device profile, or live board recognition is already available.
+## Implementation status and next stage
+
+- Implemented: immutable geometry value, strict JSON geometry validation, decode-always-untrusted boundary, multi-frame pure verifier, and unit tests.
+- Not implemented: real-device coordinate acquisition, stable-frame/freshness collector, calibration UI and explicit user confirmation, Keystore-authenticated persistence, CaptureService integration, live 37-cell scanning, and agent action gating.
+- No real-device geometry profile is bundled. Synthetic test fixtures are not device calibration.
+- Next: build the acquisition flow around actual target-device frames; bind each sample to capture-session/frame freshness and exact game build; add explicit user confirmation and Keystore-backed integrity; then connect the scanner to CaptureService with fail-closed UNKNOWN behavior for missing, stale, mismatched or ambiguous calibration. Keep unvalidated scan results out of the agent action path.
