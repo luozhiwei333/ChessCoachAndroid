@@ -96,7 +96,7 @@ object ShopRegionCalibrationCodec {
             .toString()
     }
 
-    fun decode(json: String): ShopRegionCalibration? {
+    fun decode(json: String, allowVerifiedProfile: Boolean = false): ShopRegionCalibration? {
         return try {
             val root = JSONObject(json)
             if (root.getInt("schemaVersion") != SCHEMA_VERSION) {
@@ -118,7 +118,7 @@ object ShopRegionCalibrationCodec {
                         slotCenterY = root.getDouble("slotCenterY").toFloat(),
                         slotHalfWidth = root.getDouble("slotHalfWidth").toFloat(),
                         slotHalfHeight = root.getDouble("slotHalfHeight").toFloat(),
-                        verifiedOnDevice = false
+                        verifiedOnDevice = root.getBoolean("verifiedOnDevice") && allowVerifiedProfile
                     )
                     value.takeIf { ShopRegionCalibrationFactory.isGeometricallyValid(it) }
                 }
