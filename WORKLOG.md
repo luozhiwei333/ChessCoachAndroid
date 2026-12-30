@@ -1382,3 +1382,15 @@ For each future work session, append:
 - This is an integration boundary finding, not a code failure. Do not wire current sparse mint-green candidates directly into complete scan evidence: the video audit already showed the detector misses many visible units, and a missing candidate cannot establish an empty cell.
 - The repaired test commit `5bda444b4e1e34dbf9cbf89e56ce9d7383e17224` has a fresh Android workflow run `52681482182` in progress on the subsequent WORKLOG checkpoint; wait for its exact result before claiming CI green.
 - Next parallel tasks: keep validating the mapper/CI, design an explicit per-cell evidence producer with conservative UNKNOWN/OCCLUDED defaults and same-frame provenance, and specify concrete capture/executor adapters only after the producer can supply trusted `GameObservation` evidence.
+
+
+## Session update — 2026-12-30 (37-cell scan assembly boundary)
+
+- Added `BoardFrameScanAssembler.kt` and `BoardFrameScanAssemblerTest.kt`.
+- The assembler accepts explicit per-cell visual assessments only; it does not inspect pixels or infer EMPTY from missing detections.
+- It emits a fixed 37-position record only when the static geometry is device-verified and matches frame dimensions/aspect and game build. Missing, duplicate, stale-frame, low-confidence, UNKNOWN, and OCCLUDED assessments become UNKNOWN with zero confidence, causing coverage verification to fail closed.
+- Synthetic tests cover full explicit same-frame coverage, missing assessment, duplicate assessment, stale/low-confidence evidence, unknown/occluded state, and unverified/build-mismatched geometry.
+- Commits: assembler `e6dbf6d3e3ef8d32bbcd6f18a15007bfa06af367`; tests `3abd254ae941c8213996ea4a4180a78f0dbc37e3`.
+- Important limitation: this is a conservative evidence assembly boundary, not a pixel classifier and not yet connected to CaptureService. It cannot make the existing sparse health-bar detector a complete scanner.
+- CI run 52681482182 (run 804) was cancelled during Debug APK build; a later run 52681654218 (run 805) was still in progress at last check. Neither is a completed green result for the new assembler commits.
+- Next: verify exact-HEAD CI after this checkpoint; independently develop/test per-cell visual classification using frame pixels and verified geometry, then wire it only when its EMPTY/OCCUPIED/UNKNOWN/OCCLUDED semantics have real-frame validation.
