@@ -1442,3 +1442,15 @@ For each future work session, append:
 - The classifier is a standalone pixel-backed primitive, not wired into CaptureService. No production empty-reference profile, validated mobile positive-unit mapper output, or occlusion detector currently exists. Synthetic tests cannot establish real JCC CN S19 accuracy. Do not publish its results to the agent runtime until those sources are calibrated and real-frame validated.
 - CI for the three classifier/documentation commits is pending; this WORKLOG checkpoint will trigger the exact-HEAD workflow. Do not claim the classifier compiles or its tests pass until that run completes successfully.
 - Next: inspect exact-HEAD CI and repair any failures; review the classifier for correctness/performance; then design a safe capture-time profile acquisition and labeled validation protocol. Do not connect unverified classification to automated actions.
+
+
+## Session update — 2026-12-30 (pixel classifier evidence-boundary hardening)
+
+- Recovered branch HEAD and confirmed exact-HEAD Android CI run 52684103246 (run 820) completed successfully on HEAD 9c382e5c3417d5085f3e37654da47f14dad9bc88. All workflow steps passed, including Gradle unit tests, Debug APK build, signing/package identity verification, and artifact upload.
+- Confirmed artifact ChessCoach-debug ID 18213391207, 52,652,425 bytes, SHA-256 9b798a50db9a08c8fa045261b64383f658d2e8197d72114b9650397b80ad6f06, expires 2027-03-30T05:06:50Z. This is a CI build only; not real-device verified.
+- Review found three safety gaps in the standalone classifier: profiles could alias all 37 cells to one ROI; stale occlusion evidence was silently ignored; external evidence did not require matching calibration identity.
+- Hardened BoardCellPixelClassifier: all 37 ROIs must be distinct; positive-unit and occlusion evidence must belong to the exact classified frame and match the trusted profile calibration ID; stale or mismatched evidence rejects the whole frame; pixel buffer dimensions use Long multiplication to avoid integer overflow.
+- Updated synthetic fixtures to use distinct cell ROIs and added tests for duplicate ROI rejection, stale positive/occlusion evidence, and calibration mismatch. Updated classifier trust-boundary documentation.
+- Commits: source cb9bafa77a76f780130fe8e01903e90e72757d70; tests c3e1ab5259e72ff4ea2e28662d35ffd268294826; docs d354583c1400c7eb81deb57fda910bf7e6f61483.
+- The hardened changes are committed but require exact-HEAD CI. CaptureService remains unconnected; no production profile, validated positive-unit producer, or occlusion detector exists. No real-device test or full-game automation is claimed.
+- Next: verify exact-HEAD CI; then inspect the capture pipeline for a safe, bounded calibration-frame acquisition path and define labeled real-device validation without enabling actions on unverified scan output.
