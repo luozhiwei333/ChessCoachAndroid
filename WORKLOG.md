@@ -1769,3 +1769,36 @@ For each future work session, append:
 - Bounded the requested recent-frame age to the store's 15-second maximum even if a caller passes a larger duration.
 - Updated geometry documentation to describe ordered-index validation.
 - Next: rerun exact-HEAD CI; only after success continue with the explicit 37-anchor, three-frame in-game calibration overlay.
+
+
+## Session update — 2026-12-31 (three-frame in-game geometry calibration UI)
+
+### CI and regression checkpoint
+- Exact-HEAD workflow run `52801790324` passed for commit `8249a02a6c778a6b8bc0d0f693e91896af61b970`.
+- Confirmed all steps successful, including 346 Android unit tests, APK build, persistent signing certificate and package identity checks, and upload.
+- Artifact `ChessCoach-debug`, ID `18262780452`, size 52,679,409 bytes, SHA-256 `f20c5aa3479fe40368133a07194613ec132ebfd29abfcfb4100fee23cccdf999`. CI evidence only; no physical-device validation.
+- This run also verified the capture-history API visibility correction and the geometry verifier's ordered-index check. The preceding runs `52800897949` and `52801325847` were failed intermediate checkpoints; their exact causes and corrections are recorded above.
+
+### Implemented
+- Added `BoardGeometryCalibrationOverlay`, launched from a new in-game floating assistant control.
+- Requires recognition enabled and the official game foreground. It consumes the newest three fresh process-local MediaProjection snapshots; validates game build, source dimensions, distinct frame IDs, monotonic elapsed-realtime timestamps, and a minimum 1.2-second span.
+- User labels all 37 points in each snapshot (28 board cells row-major, then 9 bench slots left-to-right). Includes undo, reset-current-frame, previous/next frame navigation and explicit save gating until all 111 taps are complete.
+- Each sample retains the original captured frame ID, fingerprint, timestamp, dimensions and game build. Ordered-index verifier checks corresponding cell identities across frames; it cannot pass by swapping two cells while keeping the same point set.
+- Verified geometry is saved only through `BoardGridGeometrySecureStore`. Missing/stale frames, inconsistent manual taps, invalid dimensions, verifier rejection or Keystore save failure do not activate geometry.
+- Calibration overlay pauses new OCR/observation processing while active and is dismissed/cleared on recognition pause, capture release, overlay hide or service destruction.
+- Updated `BOARD_CALIBRATION_PROFILE.md` with the implemented flow and its limitations.
+
+### Explicit limitations
+- This is deliberate manual landmark acquisition, not automatic grid detection. It has not been exercised on the target phone; CI does not prove 111 manual taps are ergonomic or accurate.
+- It establishes geometry only. Empty appearance acquisition, positive unit-to-cell evidence, validated occlusion, real-device Keystore checks, and end-to-end agent execution remain outstanding.
+- Do not ask the user to replace the installed v11 build until a later APK passes source audit and concentrated device validation.
+
+### Files changed
+- `app/src/main/java/com/chesscoach/BoardGeometryCalibrationOverlay.kt` (new)
+- `app/src/main/java/com/chesscoach/CaptureService.kt`
+- `docs/BOARD_CALIBRATION_PROFILE.md`
+- `WORKLOG.md`
+
+### Next
+- Run exact-HEAD CI, inspect test/build/signing/artifact results.
+- Then implement the user-confirmed empty-board appearance capture using the same three-frame provenance model and geometry ROI; preserve the no-action fail-closed boundary.
