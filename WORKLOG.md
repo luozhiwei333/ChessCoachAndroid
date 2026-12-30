@@ -1394,3 +1394,10 @@ For each future work session, append:
 - Important limitation: this is a conservative evidence assembly boundary, not a pixel classifier and not yet connected to CaptureService. It cannot make the existing sparse health-bar detector a complete scanner.
 - CI run 52681482182 (run 804) was cancelled during Debug APK build; a later run 52681654218 (run 805) was still in progress at last check. Neither is a completed green result for the new assembler commits.
 - Next: verify exact-HEAD CI after this checkpoint; independently develop/test per-cell visual classification using frame pixels and verified geometry, then wire it only when its EMPTY/OCCUPIED/UNKNOWN/OCCLUDED semantics have real-frame validation.
+
+
+### CI follow-up clarification (2026-12-30)
+
+- Workflow run 52681654218 (run 805) is now completed with overall conclusion `cancelled`, but its build job's Debug APK build, signing identity verification, and upload steps all report success.
+- It produced artifact `ChessCoach-debug` (artifact ID `18212276341`, 52,640,660 bytes; SHA-256 `2f1e9e8bcc727ee221a8f3568fad2a0aab064664cf824bd8ccb17895cd368c03`). The artifact belongs to head `6f607c21071e38429dd5cbbccd6be79460c2d3a6`, before the new 37-cell assembler and tests. It must not be represented as containing or validating those changes.
+- No exact-HEAD workflow run or status was returned for checkpoint `7cb571d1fb51d96cf256f4eba111efcde71a1bcc`. The new assembler/test changes remain CI-unverified.
