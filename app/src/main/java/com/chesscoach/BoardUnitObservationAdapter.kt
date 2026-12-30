@@ -6,9 +6,12 @@ import com.chesscoach.automation.agent.RecognizedValue
 import kotlin.math.abs
 
 /**
- * Device/build-specific mapping from a detected health-bar anchor to a board
- * drop target or bench slot. Coordinates are measured from real JCC CN frames;
- * no default mobile coordinates are supplied.
+ * Legacy experimental mapping from detected health-bar centers to board/bench
+ * anchors. This type conflates per-unit health-bar positions with static cell
+ * geometry and is NOT a trusted live calibration. Do not use it to publish
+ * complete board evidence. New static cell/slot geometry belongs in
+ * [BoardGridGeometryCalibration]; a separate unit-detection-region mapper is
+ * still required before live integration.
  */
 data class BoardLayoutCalibration(
     val calibrationId: String,
