@@ -1647,3 +1647,15 @@ For each future work session, append:
 - This is a pure tested acquisition primitive only. No capture/UI integration, real-game empty-state verification, threshold tuning on device, or Android Keystore hardware test is claimed.
 - Starting HEAD: e463f2b4d12de960cea2d806a58db7dc68d2ac4b. CI run 52700434866 passed and confirmed APK artifact 18219113577 before this change.
 - Next: run full CI on this commit; then build the actual user-confirmed calibration UI/capture workflow and wire its resulting profiles into secure stores and diagnostic-only live scans.
+
+
+## Session update — 2026-12-30 (CaptureService same-frame board scan diagnostics)
+
+- Verified exact-HEAD CI run 52719662626 for commit `c6f93cc2b2874343e12d7c83cea00c5f842465be` completed successfully. Work-log freshness, visual asset tests, cloud gateway tests, PP-OCRv6 model verification, Debug APK build, signing/app identity verification, and artifact upload all passed.
+- Confirmed artifact `ChessCoach-debug`, ID `18227369876`, size 52,669,633 bytes; SHA-256 `58041761bcee662ef7d14916051bc1f9be965d06275cdea377b4c880ca3220be`. CI evidence only; not real-device verified.
+- Integrated the current `BoardCellScanPipeline` into `CaptureService` using the already-created pixel buffer from the same MediaProjection bitmap; no second screenshot or pixel conversion is introduced.
+- Loads geometry and empty appearance only through their Android Keystore-authenticated stores, bound to actual capture dimensions and exact installed game version. A shared frame ID is used for scan diagnostics and the downstream observation path.
+- Emits a reason-code diagnostic and aggregate counts only when scan status changes. Missing/untrusted geometry or empty profile is explicitly reported; scan results are not published to AgentFrameEncoder/LatestAgentFrameStore and cannot trigger actions.
+- No positive unit-to-cell or validated occlusion evidence is supplied. During gameplay, changed/occupied cells therefore remain UNKNOWN and coverage remains incomplete. This is intentional fail-closed behavior, not a claim of working occupancy recognition.
+- Files changed in this follow-up: `CaptureService.kt`, `docs/BOARD_CALIBRATION_PROFILE.md`, and this work log.
+- Exact next action: run exact-HEAD CI and inspect the resulting APK artifact; if successful, proceed with a user-confirmed geometry calibration acquisition UI tied to fresh MediaProjection frames, rather than treating the pure verifier as production calibration.

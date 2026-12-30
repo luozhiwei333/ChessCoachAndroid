@@ -68,6 +68,7 @@ class CaptureService : Service() {
     @Volatile private var shopCalibrationActive = false
     @Volatile private var lastShopQualityDiagnosticReason: String? = null
     @Volatile private var lastShopAnalysisDiagnosticReason: String? = null
+    @Volatile private var lastBoardScanDiagnosticReason: String? = null
     @Volatile private var overlayCollapsed = false
     @Volatile private var lastOverlayMessage = "教练已启动，等待游戏画面"
     private var overlayParams: WindowManager.LayoutParams? = null
@@ -558,6 +559,7 @@ class CaptureService : Service() {
                     LatestCapturePreview.updateIfDue(sourceBitmap, SystemClock.elapsedRealtime())
                 }
 
+                val captureFrameId = UUID.randomUUID().toString()
                 // First Android pipeline hook for the MIT JCC S18 board-unit CV port.
                 // Keep candidates diagnostic-only until real mobile frames validate the ROI.
                 try {
@@ -566,6 +568,63 @@ class CaptureService : Service() {
                         pixels, 0, sourceBitmap.width, 0, 0,
                         sourceBitmap.width, sourceBitmap.height
                     )
+
+                    // Reuse this exact MediaProjection frame and pixel buffer for the
+                    // calibrated 37-cell scan. Results remain diagnostic-only: no board
+                    // evidence is published to the agent and no action can consume them.
+                    val boardGameBuild = try {
+                        @Suppress("DEPRECATION")
+                        packageManager.getPackageInfo(
+                            ChessCoachAccessibilityService.TARGET_GAME_PACKAGE, 0
+                        ).versionName.orEmpty()
+                    } catch (_: Exception) { "" }
+                    val boardGeometry = if (boardGameBuild.isNotBlank()) {
+                        BoardGridGeometrySecureStore.load(
+                            this@CaptureService, sourceBitmap.width, sourceBitmap.height, boardGameBuild
+                        )
+                    } else null
+                    val emptyAppearance = boardGeometry?.let { geometry ->
+                        BoardCellEmptyAppearanceSecureStore.load(
+                            this@CaptureService, sourceBitmap.width, sourceBitmap.height,
+                            boardGameBuild, geometry
+                        )
+                    }
+                    val boardScan = if (boardGeometry != null && emptyAppearance != null) {
+                        BoardCellScanPipeline.scan(
+                            frameId = captureFrameId,
+                            width = sourceBitmap.width,
+                            height = sourceBitmap.height,
+                            gameBuild = boardGameBuild,
+                            argb = pixels,
+                            geometry = boardGeometry,
+                            emptyProfile = emptyAppearance
+                        )
+                    } else null
+                    val boardScanReason = when {
+                        boardGameBuild.isBlank() -> "board_game_build_unavailable"
+                        boardGeometry == null -> "board_geometry_missing_or_untrusted"
+                        emptyAppearance == null -> "board_empty_profile_missing_or_untrusted"
+                        boardScan?.accepted == true -> "board_scan_complete"
+                        else -> "board_scan_${boardScan?.reason ?: "not_run"}"
+                    }
+                    if (lastBoardScanDiagnosticReason != boardScanReason) {
+                        lastBoardScanDiagnosticReason = boardScanReason
+                        val counts = boardScan?.cells.orEmpty().groupingBy { it.state }.eachCount()
+                        recordAgentDiagnostic(
+                            AgentDiagnosticEvent.Category.OBSERVATION,
+                            if (boardScan?.accepted == true) AgentDiagnosticEvent.Outcome.SUCCEEDED
+                            else AgentDiagnosticEvent.Outcome.REJECTED,
+                            boardScanReason
+                        )
+                        log(
+                            "BOARD_CELL_SCAN frame=$captureFrameId accepted=${boardScan?.accepted == true} " +
+                                "reason=$boardScanReason cells=${boardScan?.cells?.size ?: 0} " +
+                                "empty=${counts[BoardScanState.EMPTY] ?: 0} " +
+                                "occupied=${counts[BoardScanState.OCCUPIED] ?: 0} " +
+                                "unknown=${counts[BoardScanState.UNKNOWN] ?: 0} " +
+                                "occluded=${counts[BoardScanState.OCCLUDED] ?: 0}"
+                        )
+                    }
                     val rawCandidates = BoardUnitVision.detect(
                         sourceBitmap.width, sourceBitmap.height, pixels
                     )
@@ -704,7 +763,6 @@ class CaptureService : Service() {
                 )
                 // One identity follows this exact captured bitmap through both cloud-frame
                 // encoding and OCR diagnostics; later shop validation must reuse this ID.
-                val captureFrameId = UUID.randomUUID().toString()
                 val shopAnalysis = analyzeShopFrame(
                     selectedLines, selectedWidth, selectedHeight,
                     sourceBitmap.width, sourceBitmap.height, captureFrameId, sourceBitmap
