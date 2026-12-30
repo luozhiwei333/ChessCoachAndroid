@@ -1,0 +1,128 @@
+package com.chesscoach
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BoardCellPixelClassifierTest {
+    private val width = 200
+    private val height = 100
+    private val roi = BoardCellPixelRoi(0.10f, 0.10f, 0.30f, 0.30f)
+
+    private fun emptyFrame(): IntArray = IntArray(width * height) { 0xff606060.toInt() }
+
+    private fun profile(frame: IntArray = emptyFrame(), verified: Boolean = true): BoardCellEmptyAppearanceProfile {
+        val descriptor = BoardCellPixelClassifier.describePatch(width, height, frame, roi)!!
+        val references = buildList {
+            repeat(28) { add(BoardCellEmptyReference(BoardScanRegion.BOARD, it, roi, descriptor, 0.10f)) }
+            repeat(9) { add(BoardCellEmptyReference(BoardScanRegion.BENCH, it, roi, descriptor, 0.10f)) }
+        }
+        return BoardCellEmptyAppearanceProfile(
+            calibrationId = "device-cal-1",
+            gameBuild = "cn-s19-build",
+            frameAspectRatio = width.toFloat() / height,
+            verifiedOnDevice = verified,
+            references = references
+        )
+    }
+
+    private fun classify(
+        frame: IntArray = emptyFrame(),
+        profile: BoardCellEmptyAppearanceProfile? = profile(),
+        positives: List<BoardCellPositiveEvidence> = emptyList(),
+        occlusions: List<BoardCellOcclusionEvidence> = emptyList()
+    ) = BoardCellPixelClassifier.classify(
+        frameId = "frame-1",
+        width = width,
+        height = height,
+        gameBuild = "cn-s19-build",
+        argb = frame,
+        profile = profile,
+        positiveEvidence = positives,
+        occlusionEvidence = occlusions
+    )
+
+    @Test fun descriptorProducesBoundedFourByFourRgbGrid() {
+        val descriptor = BoardCellPixelClassifier.describePatch(width, height, emptyFrame(), roi)!!
+        assertEquals(48, descriptor.size)
+        assertTrue(descriptor.all { it in 0f..1f })
+    }
+
+    @Test fun trustedMatchingEmptyReferenceClassifiesEmpty() {
+        val result = classify()
+        assertTrue(result.accepted)
+        assertEquals(37, result.assessments.size)
+        assertTrue(result.assessments.all { it.state == BoardScanState.EMPTY })
+        assertTrue(result.assessments.all { it.confidence >= 0.90f })
+    }
+
+    @Test fun changedAppearanceWithoutPositiveUnitEvidenceStaysUnknown() {
+        val pixels = emptyFrame()
+        val left = (roi.left * width).toInt()
+        val top = (roi.top * height).toInt()
+        val right = (roi.right * width).toInt()
+        val bottom = (roi.bottom * height).toInt()
+        for (y in top until bottom) for (x in left until right) {
+            pixels[y * width + x] = 0xffd02020.toInt()
+        }
+        val result = classify(frame = pixels)
+        assertEquals(BoardScanState.UNKNOWN, result.assessments.first().state)
+    }
+
+    @Test fun uniqueSameFrameMappedUnitEvidenceCanClassifyOccupied() {
+        val pixels = emptyFrame()
+        val left = (roi.left * width).toInt()
+        val top = (roi.top * height).toInt()
+        val right = (roi.right * width).toInt()
+        val bottom = (roi.bottom * height).toInt()
+        for (y in top until bottom) for (x in left until right) {
+            pixels[y * width + x] = 0xffd02020.toInt()
+        }
+        val evidence = BoardCellPositiveEvidence(
+            BoardScanRegion.BOARD, 0, "frame-1", "device-cal-1", 0.97f
+        )
+        val result = classify(frame = pixels, positives = listOf(evidence))
+        assertEquals(BoardScanState.OCCUPIED, result.assessments.first().state)
+    }
+
+    @Test fun duplicatePositiveEvidenceRemainsUnknown() {
+        val evidence = BoardCellPositiveEvidence(
+            BoardScanRegion.BOARD, 0, "frame-1", "device-cal-1", 0.99f
+        )
+        val result = classify(positives = listOf(evidence, evidence))
+        assertEquals(BoardScanState.UNKNOWN, result.assessments.first().state)
+    }
+
+    @Test fun highConfidenceExplicitOcclusionIsNotEmpty() {
+        val evidence = BoardCellOcclusionEvidence(BoardScanRegion.BOARD, 0, "frame-1", 0.96f)
+        val result = classify(occlusions = listOf(evidence))
+        assertEquals(BoardScanState.OCCLUDED, result.assessments.first().state)
+    }
+
+    @Test fun conflictingUnitAndOcclusionEvidenceRemainsUnknown() {
+        val unit = BoardCellPositiveEvidence(BoardScanRegion.BOARD, 0, "frame-1", "device-cal-1", 0.99f)
+        val occlusion = BoardCellOcclusionEvidence(BoardScanRegion.BOARD, 0, "frame-1", 0.99f)
+        val result = classify(positives = listOf(unit), occlusions = listOf(occlusion))
+        assertEquals(BoardScanState.UNKNOWN, result.assessments.first().state)
+    }
+
+    @Test fun missingUnverifiedOrMismatchedProfileIsRejected() {
+        assertFalse(classify(profile = null).accepted)
+        assertFalse(classify(profile = profile(verified = false)).accepted)
+        val wrongBuild = profile().copy(gameBuild = "other-build")
+        assertEquals("profile_frame_mismatch", classify(profile = wrongBuild).reason)
+    }
+
+    @Test fun invalidFrameAndConfidenceThresholdAreRejected() {
+        val badFrame = BoardCellPixelClassifier.classify(
+            " ", width, height, "cn-s19-build", emptyFrame(), profile()
+        )
+        assertFalse(badFrame.accepted)
+        val badThreshold = BoardCellPixelClassifier.classify(
+            "frame-1", width, height, "cn-s19-build", emptyFrame(), profile(),
+            minimumConfidence = Float.NaN
+        )
+        assertEquals("invalid_confidence_threshold", badThreshold.reason)
+    }
+}
