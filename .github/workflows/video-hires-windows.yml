@@ -1,4 +1,4 @@
-name: Extract native-resolution JCC calibration windows
+name: Extract native-resolution JCC theme and phase windows
 
 on:
   push:
@@ -39,6 +39,12 @@ jobs:
             ffmpeg -hide_banner -loglevel error -ss "$start" -i match.mp4 -t "$duration" \
               -vf "fps=2" -q:v 2 "hires/$label/frame-%02d.jpg"
           }
+          extract_window "07m28-07m44" "00:07:28" 16
+          extract_window "08m32-08m48" "00:08:32" 16
+          extract_window "10m08-10m24" "00:10:08" 16
+          extract_window "21m04-21m20" "00:21:04" 16
+          extract_window "27m28-27m44" "00:27:28" 16
+          extract_window "29m20-29m36" "00:29:20" 16
           extract_window "11m07-11m13" "00:11:07" 6
           extract_window "11m24-11m30" "00:11:24" 6
           extract_window "18m23-18m30" "00:18:23" 7
@@ -49,7 +55,7 @@ jobs:
           p=Path("hires")
           meta=json.loads((p/"source-video-metadata.json").read_text())
           records=[]
-          starts={"11m07-11m13":667,"11m24-11m30":684,"18m23-18m30":1103,"29m38-29m44":1778}
+          starts={"07m28-07m44":448,"08m32-08m48":512,"10m08-10m24":608,"21m04-21m20":1264,"27m28-27m44":1648,"29m20-29m36":1760,"11m07-11m13":667,"11m24-11m30":684,"18m23-18m30":1103,"29m38-29m44":1778}
           for folder,start in starts.items():
               for i,f in enumerate(sorted((p/folder).glob("*.jpg"))):
                   records.append({"file":str(f),"source_timestamp_seconds":start+i*0.5,
@@ -61,7 +67,7 @@ jobs:
       - name: Upload native-resolution windows
         uses: actions/upload-artifact@v4
         with:
-          name: jcc-native-calibration-windows
+          name: jcc-native-theme-and-phase-windows
           path: hires/
           if-no-files-found: error
           retention-days: 14
