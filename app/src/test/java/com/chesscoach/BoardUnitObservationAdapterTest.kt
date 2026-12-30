@@ -23,19 +23,16 @@ class BoardUnitObservationAdapterTest {
             }
             BoardLayoutCalibration.BoardAnchor(detection, target)
         }
+        val benchX = listOf(0.10f, 0.20f, 0.70f, 0.30f, 0.40f, 0.50f, 0.80f, 0.90f, 0.60f)
         val bench = (0 until 9).map { index ->
-            val x = 0.70f + (index - 2) * 0.04f
-            BoardLayoutCalibration.BenchAnchor(
-                if (index == 2) NormalizedPoint(0.70f, 0.82f) else NormalizedPoint(x, 0.82f),
-                index
-            )
+            BoardLayoutCalibration.BenchAnchor(NormalizedPoint(benchX[index], 0.82f), index)
         }
         return BoardLayoutCalibration(
             calibrationId = "device-layout-v1",
             gameBuild = "jcc-cn-s19-test-build",
             frameAspectRatio = 1280f / 576f,
-            detectionToleranceX = 0.06f,
-            detectionToleranceY = 0.05f,
+            detectionToleranceX = 0.035f,
+            detectionToleranceY = 0.035f,
             boardAnchors = board,
             benchAnchors = bench,
             verifiedOnDevice = verified
