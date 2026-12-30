@@ -1866,3 +1866,20 @@ For each future work session, append:
 ### Next
 - Run exact-HEAD CI and inspect all steps/artifact.
 - Then build the explicit empty-appearance acquisition overlay; require the operator to confirm all cells are empty in each of the three captured frames and let the existing per-cell stability verifier reject unstable visual samples.
+
+
+## Session update — 2026-12-31 (geometry visibility confirmation gate)
+
+### Exact-HEAD CI verification
+- Exact-HEAD workflow run 52804699019 passed for commit `413b9fe74368ce7fcfe93af0702c8ed38cec94fe`.
+- Work-log freshness, visual asset tests, cloud gateway tests, PP-OCRv6 model verification, Android unit tests/build, persistent signing certificate, app identity checks, and APK upload all passed.
+- Artifact `ChessCoach-debug`, ID `18263168977`, size 52,686,058 bytes, SHA-256 `4a605f8ab7837d481a1e35bf3729b7fe87251434d1c189899620e54963d897d8`. CI evidence only; not target-device verification.
+
+### Source-audit correction
+- The geometry overlay previously set `gridOverlayVisible=true` merely because the operator tapped all 37 points. That conflated manual point labeling with confirmation that the placement lattice is actually visible in the original captures.
+- Added an explicit operator confirmation checkbox covering all three source frames. Save remains disabled until all 111 landmarks are marked and this confirmation is checked; the verifier samples now receive the confirmed value rather than an unconditional true.
+- Updated geometry documentation to state this is operator confirmation, not automatic visual attestation.
+- Corrected empty-appearance documentation: frame fingerprints are validated as SHA-256-shaped but are intentionally allowed to repeat for separate identical static captures; clarified that CaptureService only loads a saved profile for diagnostics and no empty-profile UI exists yet.
+
+### Next
+- Run exact-HEAD CI for this correction, then implement the empty-board appearance acquisition overlay with fresh capture-session-bound frames, explicit all-37-empty confirmation, stable per-cell descriptors, geometry-derived non-overlapping ROIs, and Keystore-backed save. Keep scan output diagnostic-only.

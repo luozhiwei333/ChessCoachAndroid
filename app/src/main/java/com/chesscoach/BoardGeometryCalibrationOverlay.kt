@@ -13,6 +13,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -36,6 +37,8 @@ class BoardGeometryCalibrationOverlay(
     private var previousButton: Button? = null
     private var nextButton: Button? = null
     private var saveButton: Button? = null
+    private var latticeVisibilityCheckBox: CheckBox? = null
+    private var latticeVisibilityConfirmed = false
     private var closed = false
 
     fun show(): Boolean {
@@ -66,6 +69,7 @@ class BoardGeometryCalibrationOverlay(
         pointsByFrame.clear()
         repeat(3) { pointsByFrame.add(mutableListOf()) }
         frameIndex = 0
+        latticeVisibilityConfirmed = false
         closed = false
 
         val container = FrameLayout(context).apply { setBackgroundColor(Color.rgb(4, 8, 15)) }
@@ -107,6 +111,17 @@ class BoardGeometryCalibrationOverlay(
             setPadding(0, 0, 0, dp(5))
         }
         topPanel.addView(progress)
+        latticeVisibilityCheckBox = CheckBox(context).apply {
+            text = "我确认：三张原始截图中，棋盘28格与备战席9格的格位边界均清晰可辨"
+            textSize = 11f
+            setTextColor(Color.rgb(255, 220, 145))
+            buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 190, 90))
+            setOnCheckedChangeListener { _, checked ->
+                latticeVisibilityConfirmed = checked
+                updateProgress()
+            }
+        }
+        topPanel.addView(latticeVisibilityCheckBox)
 
         val firstRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -215,12 +230,16 @@ class BoardGeometryCalibrationOverlay(
         progress?.text = "第${frameIndex + 1}/3帧 · 已标记 $count/37 · 下一点：$target"
         previousButton?.isEnabled = frameIndex > 0
         nextButton?.isEnabled = frameIndex < 2 && count == 37
-        saveButton?.isEnabled = pointsByFrame.all { it.size == 37 }
+        saveButton?.isEnabled = pointsByFrame.all { it.size == 37 } && latticeVisibilityConfirmed
     }
 
     private fun verifyAndSave() {
         if (pointsByFrame.any { it.size != 37 }) {
             Toast.makeText(context, "三帧都必须完整标记28个棋盘格和9个备战席。", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!latticeVisibilityConfirmed) {
+            Toast.makeText(context, "请先确认三张原始截图中的37个格位边界都清晰可辨。", Toast.LENGTH_LONG).show()
             return
         }
         val first = pointsByFrame.first()
@@ -244,8 +263,8 @@ class BoardGeometryCalibrationOverlay(
                 width = snapshot.sourceWidth,
                 height = snapshot.sourceHeight,
                 gameBuild = snapshot.gameBuild,
-                // The operator has explicitly labeled every visible landmark in this frame.
-                gridOverlayVisible = true,
+                // Explicit operator confirmation applies to every frame in this capture set.
+                gridOverlayVisible = latticeVisibilityConfirmed,
                 detectedBoardCellCenters = points.take(28),
                 detectedBenchSlotCenters = points.drop(28)
             )
@@ -289,6 +308,7 @@ class BoardGeometryCalibrationOverlay(
         previousButton = null
         nextButton = null
         saveButton = null
+        latticeVisibilityCheckBox = null
         releaseSnapshots()
         onDismissed()
     }
