@@ -26,3 +26,12 @@ No production profile or validated mobile positive-evidence producer currently e
 Synthetic unit tests cover descriptor dimensions/range, exact empty-reference matches, changed-patch UNKNOWN behavior, unique mapped-unit OCCUPIED behavior, duplicate evidence, explicit occlusion, conflicting signals, untrusted/mismatched profiles, and invalid frame/threshold inputs.
 
 These tests verify code semantics only. They do not establish accuracy on real JCC CN S19 screenshots. Before runtime use, create a labeled empty-reference profile from the target device/game build, validate it across multiple board themes and effects, and provide a separately verified positive-unit mapping and occlusion signal. The resulting 37 assessments must still pass `BoardFrameScanAssembler` and `BoardScanCoverageVerifier` on the same frame.
+
+
+## Additional trust-boundary hardening
+
+- Every one of the 37 cell references must have a distinct normalized pixel ROI. A profile that aliases multiple cells to the same crop is rejected.
+- All external positive-unit and occlusion evidence must belong to the exact frame being classified. Stale evidence rejects the entire frame rather than being silently ignored.
+- Both positive-unit and occlusion evidence must carry the same calibration ID as the trusted empty-reference profile.
+- Pixel buffer size validation uses 64-bit dimension multiplication to avoid integer overflow in malformed frame metadata.
+- Synthetic tests use distinct cell ROIs and cover duplicate ROI rejection, stale evidence rejection, and calibration mismatch rejection.
