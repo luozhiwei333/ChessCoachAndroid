@@ -1,6 +1,7 @@
 package com.chesscoach
 
 import com.chesscoach.automation.agent.NormalizedPoint
+import java.util.Collections
 import kotlin.math.abs
 
 /**
@@ -10,16 +11,34 @@ import kotlin.math.abs
  * not occupancy labels. The grid verifier observes the visible placement lattice;
  * the per-frame scanner separately classifies every cell.
  */
-data class BoardGridGeometryCalibration(
+class BoardGridGeometryCalibration(
     val calibrationId: String,
     val gameBuild: String,
     val frameAspectRatio: Float,
     val detectionToleranceX: Float,
     val detectionToleranceY: Float,
-    val boardCellCenters: List<NormalizedPoint>,
-    val benchSlotCenters: List<NormalizedPoint>,
+    boardCellCenters: List<NormalizedPoint>,
+    benchSlotCenters: List<NormalizedPoint>,
     val verifiedOnDevice: Boolean
 ) {
+    // Calibration coordinates are trust-bearing state. Freeze defensive copies so
+    // callers cannot mutate a verified geometry after validation or persistence.
+    val boardCellCenters: List<NormalizedPoint> = Collections.unmodifiableList(boardCellCenters.toList())
+    val benchSlotCenters: List<NormalizedPoint> = Collections.unmodifiableList(benchSlotCenters.toList())
+
+    fun copy(
+        calibrationId: String = this.calibrationId,
+        gameBuild: String = this.gameBuild,
+        frameAspectRatio: Float = this.frameAspectRatio,
+        detectionToleranceX: Float = this.detectionToleranceX,
+        detectionToleranceY: Float = this.detectionToleranceY,
+        boardCellCenters: List<NormalizedPoint> = this.boardCellCenters,
+        benchSlotCenters: List<NormalizedPoint> = this.benchSlotCenters,
+        verifiedOnDevice: Boolean = this.verifiedOnDevice
+    ) = BoardGridGeometryCalibration(
+        calibrationId, gameBuild, frameAspectRatio, detectionToleranceX, detectionToleranceY,
+        boardCellCenters, benchSlotCenters, verifiedOnDevice
+    )
     fun isValidFor(width: Int, height: Int, actualGameBuild: String): Boolean {
         if (!verifiedOnDevice || calibrationId.isBlank() || gameBuild.isBlank() ||
             actualGameBuild.isBlank() || gameBuild != actualGameBuild ||
