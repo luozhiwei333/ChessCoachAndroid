@@ -56,3 +56,8 @@ The factory only creates a calibration profile; it does not persist or activate 
 - A low-confidence occlusion candidate is still treated as uncertainty. It now yields `UNKNOWN` rather than falling through to a matching empty-patch result.
 - The classifier entry point validates pixel-buffer dimensions using 64-bit multiplication, consistent with the patch descriptor and profile factory.
 - Synthetic tests cover both cases, including dimensions whose product would overflow a 32-bit integer.
+
+
+## Immutable trusted profile snapshots
+
+A profile now defensively copies its 37 cell references and every nested RGB descriptor, then exposes unmodifiable lists. This prevents a caller from changing a previously validated empty-reference baseline after profile creation. Unit tests attempt mutation at both collection levels and verify the profile remains valid and classifies the original empty frame consistently.
