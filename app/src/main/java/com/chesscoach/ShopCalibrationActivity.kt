@@ -55,10 +55,10 @@ object LatestCapturePreview {
         if (source.isRecycled || source.width <= source.height ||
             capturedAtElapsedMs <= 0L || frameId.isBlank() || gameBuild.isBlank()
         ) return
-        if (capturedAtElapsedMs - lastUpdateElapsedMs < 1_200L) return
-        if (sourceWidth != source.width || sourceHeight != source.height ||
-            activeGameBuild != gameBuild
+        if (sourceWidth != 0 && (sourceWidth != source.width || sourceHeight != source.height ||
+                activeGameBuild != gameBuild)
         ) clearInternal()
+        if (capturedAtElapsedMs - lastUpdateElapsedMs < 1_200L) return
         val scale = min(1f, MAX_WIDTH.toFloat() / source.width)
         val width = (source.width * scale).toInt().coerceAtLeast(1)
         val height = (source.height * scale).toInt().coerceAtLeast(1)
@@ -110,7 +110,7 @@ object LatestCapturePreview {
     }
 
     @Synchronized
-    fun obtainRecentCalibrationFrames(
+    internal fun obtainRecentCalibrationFrames(
         maxAgeMs: Long = 5_000L,
         minimumFrames: Int = 3
     ): List<CalibrationFrameSnapshot> {
@@ -118,7 +118,9 @@ object LatestCapturePreview {
             return emptyList()
         }
         val now = SystemClock.elapsedRealtime()
-        val selected = frames.toList()
+        // Use the newest requested number of frames; an older fifth entry must not
+        // invalidate three recent, otherwise-valid samples.
+        val selected = frames.toList().takeLast(minimumFrames)
         if (selected.size < minimumFrames ||
             selected.any { it.previewBitmap.isRecycled ||
                 !CaptureFrameFreshness.isFresh(it.capturedAtElapsedRealtimeMs, now, maxAgeMs) } ||
@@ -129,10 +131,18 @@ object LatestCapturePreview {
             selected.any { it.sourceWidth != sourceWidth || it.sourceHeight != sourceHeight ||
                 it.gameBuild != activeGameBuild }
         ) return emptyList()
-        return selected.map { frame ->
-            frame.copy(previewBitmap = frame.previewBitmap.copy(Bitmap.Config.ARGB_8888, false)
-                ?: return emptyList())
+        val copies = ArrayList<CalibrationFrameSnapshot>(selected.size)
+        for (frame in selected) {
+            val bitmapCopy = try {
+                frame.previewBitmap.copy(Bitmap.Config.ARGB_8888, false)
+            } catch (_: Exception) { null }
+            if (bitmapCopy == null) {
+                copies.forEach { it.previewBitmap.recycle() }
+                return emptyList()
+            }
+            copies.add(frame.copy(previewBitmap = bitmapCopy))
         }
+        return copies
     }
 
     @Synchronized

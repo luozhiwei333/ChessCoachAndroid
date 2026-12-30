@@ -1750,3 +1750,12 @@ For each future work session, append:
 ### Next
 - Run exact-HEAD CI and inspect all steps/artifact.
 - Build a calibration acquisition UI over the real captured-frame history, but do not create verified geometry until the 37 landmarks are independently detected/confirmed across multiple snapshots. Keep the capture-history metadata bound end-to-end and keep the classifier diagnostic-only.
+
+
+## Session update — 2026-12-31 (capture-history CI correction and lifecycle hardening)
+
+- CI run `52800897949` for commit `5a5addb4538adf973452a0815c8f4d4e3793cf2e` failed at Kotlin compilation, before unit tests: public `LatestCapturePreview.obtainRecentCalibrationFrames` exposed an internal `CalibrationFrameSnapshot` return type. No APK artifact was produced.
+- Corrected the API visibility to internal (all callers are in the app module).
+- Hardened capture-history lifecycle: clear immediately when source dimensions or game build change (before frame-throttle evaluation), clear on CaptureService capture release, select the newest requested N frames rather than allowing an older retained frame to invalidate a fresh trailing set, and recycle any partial bitmap copies if snapshot copying fails.
+- Updated the capture-history documentation. These changes do not claim a calibration UI or verified geometry; the history remains bounded/process-local.
+- Exact next action: run CI on the corrected HEAD; inspect the full unit-test/build/signing/artifact outcome before further implementation.

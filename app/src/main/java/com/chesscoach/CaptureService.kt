@@ -1672,6 +1672,7 @@ class CaptureService : Service() {
         shopRowStabilityTracker.reset()
         boardUnitTemporalTracker.reset()
         frameChangeMonitor.reset()
+        LatestCapturePreview.clear()
         try {
             virtualDisplay?.release()
         } catch (_: Exception) {
