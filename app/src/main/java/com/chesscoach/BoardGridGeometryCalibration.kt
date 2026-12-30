@@ -1,0 +1,135 @@
+package com.chesscoach
+
+import com.chesscoach.automation.agent.NormalizedPoint
+import kotlin.math.abs
+
+/**
+ * Static, screen-space geometry for the 28 board hexes and 9 bench slots.
+ *
+ * These points are visual cell/slot centers, not unit health-bar detections and
+ * not occupancy labels. The grid verifier observes the visible placement lattice;
+ * the per-frame scanner separately classifies every cell.
+ */
+data class BoardGridGeometryCalibration(
+    val calibrationId: String,
+    val gameBuild: String,
+    val frameAspectRatio: Float,
+    val detectionToleranceX: Float,
+    val detectionToleranceY: Float,
+    val boardCellCenters: List<NormalizedPoint>,
+    val benchSlotCenters: List<NormalizedPoint>,
+    val verifiedOnDevice: Boolean
+) {
+    fun isValidFor(width: Int, height: Int, actualGameBuild: String): Boolean {
+        if (!verifiedOnDevice || calibrationId.isBlank() || gameBuild.isBlank() ||
+            actualGameBuild.isBlank() || gameBuild != actualGameBuild ||
+            width <= 0 || height <= 0 || !frameAspectRatio.isFinite() ||
+            frameAspectRatio <= 1f ||
+            abs(width.toFloat() / height - frameAspectRatio) > 0.025f ||
+            !detectionToleranceX.isFinite() || !detectionToleranceY.isFinite() ||
+            detectionToleranceX !in 0.001f..0.12f ||
+            detectionToleranceY !in 0.001f..0.12f ||
+            boardCellCenters.size != 28 || benchSlotCenters.size != 9
+        ) return false
+
+        fun valid(point: NormalizedPoint) =
+            point.x.isFinite() && point.y.isFinite() &&
+                point.x in 0f..1f && point.y in 0f..1f
+        val all = boardCellCenters + benchSlotCenters
+        return all.all(::valid) && all.distinct().size == 37
+    }
+}
+
+/**
+ * Verifies static geometry landmarks across independent frames where the
+ * placement overlay exposes the 7×4 hex lattice. It does not require any cell
+ * to contain a unit. Occupancy belongs to BoardScanCoverageVerifier.
+ */
+object BoardGridGeometryVerifier {
+    data class FrameSample(
+        val frameId: String,
+        val frameFingerprint: String,
+        val width: Int,
+        val height: Int,
+        val gameBuild: String,
+        val gridOverlayVisible: Boolean,
+        val detectedBoardCellCenters: List<NormalizedPoint>,
+        val detectedBenchSlotCenters: List<NormalizedPoint>
+    )
+
+    data class VerificationResult(
+        val verifiedCalibration: BoardGridGeometryCalibration?,
+        val reason: String
+    ) {
+        val accepted: Boolean get() = verifiedCalibration != null
+    }
+
+    fun verify(
+        draft: BoardGridGeometryCalibration,
+        samples: List<FrameSample>,
+        minimumFrames: Int = 3
+    ): VerificationResult {
+        fun reject(reason: String) = VerificationResult(null, reason)
+        if (draft.verifiedOnDevice) return reject("draft_already_verified")
+        if (minimumFrames !in 3..10 || samples.size < minimumFrames) {
+            return reject("insufficient_independent_frames")
+        }
+        if (draft.calibrationId.isBlank() || draft.gameBuild.isBlank() ||
+            !draft.frameAspectRatio.isFinite() || draft.frameAspectRatio <= 1f ||
+            draft.boardCellCenters.size != 28 || draft.benchSlotCenters.size != 9
+        ) return reject("invalid_draft_geometry")
+
+        val anchors = draft.boardCellCenters + draft.benchSlotCenters
+        fun valid(point: NormalizedPoint) =
+            point.x.isFinite() && point.y.isFinite() &&
+                point.x in 0f..1f && point.y in 0f..1f
+        if (!anchors.all(::valid) || anchors.distinct().size != 37) {
+            return reject("invalid_or_duplicate_geometry")
+        }
+        if (!draft.detectionToleranceX.isFinite() || !draft.detectionToleranceY.isFinite() ||
+            draft.detectionToleranceX !in 0.001f..0.12f ||
+            draft.detectionToleranceY !in 0.001f..0.12f
+        ) return reject("invalid_detection_tolerance")
+
+        if (samples.any { sample ->
+                sample.frameId.isBlank() ||
+                    !sample.frameFingerprint.matches(Regex("^[a-fA-F0-9]{64}$")) ||
+                    sample.width <= 0 || sample.height <= 0 ||
+                    sample.gameBuild != draft.gameBuild ||
+                    abs(sample.width.toFloat() / sample.height - draft.frameAspectRatio) > 0.025f ||
+                    !sample.gridOverlayVisible ||
+                    sample.detectedBoardCellCenters.size != 28 ||
+                    sample.detectedBenchSlotCenters.size != 9
+            }) return reject("frame_metadata_or_geometry_mismatch")
+        if (samples.map { it.frameId }.distinct().size != samples.size) {
+            return reject("duplicate_frame_id")
+        }
+        if (samples.map { it.frameFingerprint }.distinct().size != samples.size) {
+            return reject("duplicate_frame_content")
+        }
+
+        for (sample in samples) {
+            val detected = sample.detectedBoardCellCenters + sample.detectedBenchSlotCenters
+            if (!detected.all(::valid) || detected.distinct().size != 37) {
+                return reject("invalid_detected_geometry")
+            }
+            val unmatched = detected.toMutableList()
+            for (anchor in anchors) {
+                val matchIndex = unmatched.indices
+                    .filter { index ->
+                        val point = unmatched[index]
+                        abs(point.x - anchor.x) <= draft.detectionToleranceX &&
+                            abs(point.y - anchor.y) <= draft.detectionToleranceY
+                    }
+                    .minByOrNull { index ->
+                        val point = unmatched[index]
+                        abs(point.x - anchor.x) / draft.detectionToleranceX +
+                            abs(point.y - anchor.y) / draft.detectionToleranceY
+                    } ?: return reject("geometry_not_stable_across_frames")
+                unmatched.removeAt(matchIndex)
+            }
+            if (unmatched.isNotEmpty()) return reject("ambiguous_geometry_assignment")
+        }
+        return VerificationResult(draft.copy(verifiedOnDevice = true), "verified_geometry")
+    }
+}
