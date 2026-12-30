@@ -1466,3 +1466,16 @@ For each future work session, append:
 - The factory is a pure calibration primitive only. No actual user-device profile has been created, no calibration UI/persistence has been added, and the classifier remains disconnected from CaptureService and agent actions.
 - Exact-HEAD CI is required before claiming compile/test success. No real-device validation is claimed.
 - Next: verify exact-HEAD CI; inspect the profile factory and ROI strategy against real mobile geometry constraints; then implement a user-confirmed calibration capture/persistence flow only after actual device geometry is available.
+
+
+## Session update — 2026-12-30 (explicit empty-profile factory CI and classifier edge-case hardening)
+
+- Exact-HEAD Android workflow run 52686476919 (run 828) completed successfully for HEAD cf8809263c4afa444cdcc2a5f73599dd06eb42c1. WORKLOG freshness, visual asset tests, cloud gateway tests, PP-OCRv6 model verification, Gradle build/tests, Debug APK build, signing/package identity verification, and artifact upload all succeeded.
+- Confirmed CI artifact ChessCoach-debug ID 18214346773, size 52,653,768 bytes, SHA-256 6fb2e24713963b5f31c00e0b4950180a669f4e5b4471e6d3c388894d295172b5, expires 2027-03-30T05:24:35Z. This artifact belongs to the exact CI-tested HEAD above; it is not a real-device-verified release.
+- A post-build source review found two classifier edge cases: the classify entry point used 32-bit width×height multiplication, and a low-confidence occlusion could fall through to an EMPTY match.
+- Fixed frame-buffer size validation to use Long multiplication. Low-confidence occlusion evidence now yields UNKNOWN and cannot be ignored in favor of EMPTY.
+- Added synthetic tests for both cases, including a dimension product that overflows 32-bit arithmetic. Updated classifier documentation.
+- Commits: source fc55315ab8c148bf0d00ffda443861bfcc4726cf; tests bad83de470894e34351f00e22fbd50be5e6a8293; docs 5cdc83e1ff3ebeaac4808138c5edd99acfbf5df0.
+- These edge-case changes are committed but require a new exact-HEAD CI run. No claim is made yet that the new tests compile or pass.
+- Runtime review reconfirmed that CaptureService currently has a reduced sourceBitmap pixel path for diagnostic BoardUnitVision/OCR, but does not own or load a verified BoardGridGeometryCalibration or BoardCellEmptyAppearanceProfile. The pixel classifier and BoardFrameScanAssembler remain disconnected from CaptureService. No production 37-cell profile, validated mobile unit-to-cell mapper, or occlusion detector exists. Therefore no occupancy result is trusted by the live agent and no automated board action is enabled by this work.
+- Next: verify exact-HEAD CI for these fixes; then design the capture-time calibration and labeled validation path against actual device frames. Keep all scan output diagnostic-only until real device geometry, empty references, unit mapping, and occlusion evidence have been validated together.
