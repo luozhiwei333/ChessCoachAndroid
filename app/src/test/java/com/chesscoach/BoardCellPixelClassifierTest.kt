@@ -211,6 +211,18 @@ class BoardCellPixelClassifierTest {
         assertEquals("invalid_frame", result.reason)
     }
 
+    @Test fun trustedProfileAndNestedDescriptorsCannotBeMutatedAfterCreation() {
+        val trusted = profile()!!
+        assertTrue(runCatching {
+            (trusted.references as MutableList<BoardCellEmptyReference>).clear()
+        }.isFailure)
+        assertTrue(runCatching {
+            (trusted.references.first().rgbGridDescriptor as MutableList<Float>)[0] = 0.99f
+        }.isFailure)
+        assertTrue(trusted.isValid())
+        assertEquals(BoardScanState.EMPTY, classify(profile = trusted).assessments.first().state)
+    }
+
     @Test fun invalidFrameAndConfidenceThresholdAreRejected() {
         val badFrame = BoardCellPixelClassifier.classify(
             " ", width, height, "cn-s19-build", emptyFrame(), profile()!!
