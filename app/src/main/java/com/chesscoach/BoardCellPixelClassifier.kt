@@ -190,7 +190,7 @@ class BoardCellEmptyAppearanceProfile private constructor(
                         sample.gameBuild != gameBuild ||
                         sample.argb.size.toLong() != width.toLong() * height.toLong()
                 } || samples.map { it.frameId }.distinct().size != samples.size ||
-                samples.map { it.frameFingerprint }.distinct().size != samples.size ||
+                // Identical pixel content is normal for separate stable captures.
                 samples.zipWithNext().any { (a, b) ->
                     b.capturedAtElapsedRealtimeMs <= a.capturedAtElapsedRealtimeMs
                 } ||

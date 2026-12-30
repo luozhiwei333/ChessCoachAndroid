@@ -1811,3 +1811,21 @@ For each future work session, append:
 - Exact-HEAD workflow `52802753753` stopped at the work-log freshness guard because the interpolation-only source correction was not yet recorded in WORKLOG. No compilation or unit tests ran for that commit. The preceding workflow for `3039b88` was cancelled when the correction commit was pushed.
 - Reconciled older `BOARD_CALIBRATION_PROFILE.md` paragraphs that still claimed no geometry UI existed. The manual overlay is implemented; it is not yet tested on the target phone.
 - Next action: commit this log/docs-only correction, run exact-HEAD CI, inspect Kotlin compilation, all unit tests, signing checks and APK artifact. Fix any actual code/test failures before extending the calibration workflow.
+
+
+## Session update — 2026-12-31 (geometry UI CI success and stable empty-frame correction)
+
+### Geometry acquisition overlay CI
+- Exact-HEAD workflow run `52802968142` passed for commit `06001d03ce323402002c8e118f5b5b62163b29f9`.
+- Work-log freshness, visual asset tests, cloud gateway tests, PP-OCRv6 model verification, Android unit tests/build, persistent APK signing certificate, package identity, and artifact upload all passed.
+- Artifact `ChessCoach-debug`, ID `18263485449`, size 52,685,101 bytes, SHA-256 `150b7a712322c006f8b370b1839bb538610a7e371ad656d857d2c08e55cdc671`. This verifies CI build/signing only, not real-device overlay usability or Keystore operation.
+
+### Newly found consistency issue
+- Geometry verifier now correctly permits identical pixels across separate fresh captures, but the empty-appearance stable-frame factory still rejected duplicate fingerprints. Static empty boards can produce identical pixels on separate ImageReader frames, so this would block the next calibration stage.
+- Removed the fingerprint uniqueness requirement from the empty-profile stable-frame verifier. It continues to require unique frame IDs, positive monotonic timestamps, minimum time span, same game build/dimensions, and per-cell descriptor stability across all samples.
+- Replaced the old duplicate-content rejection test with a regression asserting that independent frames with identical content are accepted.
+- Updated calibration documentation to distinguish acquisition identity (frame ID/timestamp) from visual content identity (fingerprint).
+
+### Next
+- Run exact-HEAD CI.
+- Then implement the explicitly confirmed empty-board appearance overlay. It must show the captured frames, require an affirmative "all 37 cells are empty" confirmation, derive non-overlapping ROIs from the trusted geometry, and save only after three-frame per-cell stability checks pass.

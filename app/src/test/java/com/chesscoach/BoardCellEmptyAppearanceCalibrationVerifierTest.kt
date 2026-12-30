@@ -44,10 +44,19 @@ class BoardCellEmptyAppearanceCalibrationVerifierTest {
         assertNull(create(confirmed = false))
     }
 
-    @Test fun rejectsTooFewFramesDuplicateIdsOrDuplicateContent() {
+    @Test fun rejectsTooFewFramesOrDuplicateIds() {
         assertNull(create(samples = listOf(sample(1), sample(2))))
         assertNull(create(samples = listOf(sample(1), sample(1).copy(frameId = "different"), sample(3))))
-        assertNull(create(samples = listOf(sample(1), sample(2).copy(frameFingerprint = sample(1).frameFingerprint), sample(3))))
+    }
+
+    @Test fun allowsIdenticalPixelsAcrossIndependentStableFrames() {
+        val fingerprint = sample(1).frameFingerprint
+        val repeatedContent = listOf(
+            sample(1),
+            sample(2).copy(frameFingerprint = fingerprint),
+            sample(3).copy(frameFingerprint = fingerprint)
+        )
+        assertNotNull(create(samples = repeatedContent))
     }
 
     @Test fun rejectsInsufficientDurationAndOutOfOrderFrames() {
