@@ -141,6 +141,32 @@ class BoardCellEmptyAppearanceProfile private constructor(
                 frameId, true, references
             ).takeIf { it.isValid() }
         }
+
+        /** Restores trust only for the authenticated Keystore store after MAC verification. */
+        internal fun fromAuthenticatedStorage(
+            calibrationId: String,
+            gameBuild: String,
+            frameAspectRatio: Float,
+            calibrationFrameId: String,
+            references: List<BoardCellEmptyReference>
+        ): BoardCellEmptyAppearanceProfile? {
+            return BoardCellEmptyAppearanceProfile(
+                calibrationId, gameBuild, frameAspectRatio, calibrationFrameId, true, references
+            ).takeIf { it.isValid() }
+        }
+
+        /** Decoders must never restore trust from serialized flags. */
+        internal fun fromUntrustedStorage(
+            calibrationId: String,
+            gameBuild: String,
+            frameAspectRatio: Float,
+            calibrationFrameId: String,
+            references: List<BoardCellEmptyReference>
+        ): BoardCellEmptyAppearanceProfile? {
+            return BoardCellEmptyAppearanceProfile(
+                calibrationId, gameBuild, frameAspectRatio, calibrationFrameId, false, references
+            )
+        }
     }
 }
 /**
