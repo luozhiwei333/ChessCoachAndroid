@@ -49,3 +49,29 @@ Use the grid-visible 11:09 and 18:26 frames as positive geometry examples; use 1
 ## Engineering consequence
 
 The mobile detector's current `Area.UNKNOWN` behavior for wide aspect ratios remains correct and should not be bypassed. The next safe implementation step is a standalone mobile ROI/grid analyzer with unit tests against labeled frames. It should not feed `FrameBoardEvidence` until it can produce complete, confidence-qualified 37-cell coverage on the same fresh frame and pass the existing fail-closed verifier.
+
+
+## Automated grid-overlay candidate triage (50-frame set)
+
+A simple HSV mask was run over the native-resolution set to rank frames for manual review. The ROI was x=400..1249, y=250..649 in the 1600×720 autorotated frame; mask thresholds were OpenCV HSV H=78..112, S≥55, V≥100. Frames with cyan-mask occupancy above 7% were selected. This is a triage heuristic, not a trained detector or ground-truth label; blue UI accents can create false positives.
+
+| Timestamp | Frame | Cyan-mask occupancy | Manual observation |
+|---|---|---:|---|
+| 11:09.0 | 11m07-11m13/frame-05.jpg | 14.1% | 5/5, 7×4 grid overlay visible |
+| 11:27.0 | 11m24-11m30/frame-07.jpg | 13.1% | 5/6, grid overlay visible during unit interaction |
+| 18:26.0 | 18m23-18m30/frame-07.jpg | 12.9% | 7/7, grid overlay visible |
+| 18:26.5 | 18m23-18m30/frame-08.jpg | 10.0% | 7/7, grid overlay visible |
+| 18:27.0 | 18m23-18m30/frame-09.jpg | 9.7% | 7/7, grid overlay visible |
+| 18:27.5 | 18m23-18m30/frame-10.jpg | 9.2% | 7/7, grid overlay visible |
+| 18:28.0 | 18m23-18m30/frame-11.jpg | 10.8% | 7/7, grid overlay visible |
+| 18:28.5 | 18m23-18m30/frame-12.jpg | 9.4% | 7/7, grid overlay visible |
+| 18:29.0 | 18m23-18m30/frame-13.jpg | 9.6% | 7/7, grid overlay visible |
+| 29:40.0 | 29m38-29m44/frame-05.jpg | 10.5% | 9/9, grid overlay visible |
+| 29:40.5 | 29m38-29m44/frame-06.jpg | 10.4% | 9/9, grid visible while a lower shop/modal panel occludes the bench and lower board |
+| 29:43.5 | 29m38-29m44/frame-12.jpg | 11.2% | 9/9, grid visible with the lower panel closed |
+
+The overlay toggles within half-second intervals: 11:27.0 is positive but 11:27.5 is absent; 29:40.0/29:40.5 are positive, 29:41.5 is absent, and 29:43.5 is positive again. This reinforces that grid-line presence is transient and that the scanner needs a fallback geometry model. The 29:40.5 sample is especially useful as a hard occlusion case: a visible grid does not imply all 37 cells/bench slots are observable.
+
+## Calibration-model boundary to resolve before live integration
+
+The current experimental `BoardAnchor` contains both `detectionCenter` and `boardPosition`; the unit adapter currently compares a detected green-health-bar center to `detectionCenter`, while the calibration verifier requires all 37 configured centers to be reproduced in every verification frame. These meanings are not yet proven compatible with real match occupancy: a real board is sparse, units have different health-bar vertical offsets, and a frame cannot contain 37 occupied units. Before connecting this path to live observations, separate (a) static board-cell/bench geometry landmarks from (b) per-frame unit detections and occupancy classification. The 37-cell coverage verifier remains a per-frame OCCUPIED/EMPTY/UNKNOWN/OCCLUDED contract, not a requirement to have 37 units on screen.
