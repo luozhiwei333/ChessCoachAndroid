@@ -174,13 +174,14 @@ class BoardGeometryCalibrationOverlay(
             return false
         }
         if (frames.any {
-                it.frameId.isBlank() ||
+                it.frameId.isBlank() || it.captureSessionId.isBlank() ||
                     !it.frameFingerprint.matches(Regex("^[a-fA-F0-9]{64}$")) ||
                     it.previewBitmap.isRecycled ||
                     it.sourceWidth != first.sourceWidth ||
                     it.sourceHeight != first.sourceHeight ||
                     it.gameBuild.isBlank() ||
                     it.gameBuild != first.gameBuild ||
+                    it.captureSessionId != first.captureSessionId ||
                     !CaptureFrameFreshness.isFresh(it.capturedAtElapsedRealtimeMs, now, 15_000L)
             }) return false
         if (frames.map { it.frameId }.distinct().size != 3) return false

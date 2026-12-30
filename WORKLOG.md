@@ -1829,3 +1829,22 @@ For each future work session, append:
 ### Next
 - Run exact-HEAD CI.
 - Then implement the explicitly confirmed empty-board appearance overlay. It must show the captured frames, require an affirmative "all 37 cells are empty" confirmation, derive non-overlapping ROIs from the trusted geometry, and save only after three-frame per-cell stability checks pass.
+
+
+## Session update — 2026-12-31 (capture-session provenance binding)
+
+### Prior checkpoint CI
+- Exact-HEAD run `52803489859` passed for commit `54e83131d1a2f6b6b80274c5cca025ea41e61ec2`.
+- Android unit tests, APK build, persistent signing certificate, package identity and upload all passed.
+- Artifact `ChessCoach-debug`, ID `18262082824`, size 52,684,493 bytes, SHA-256 `d78df570384f106d7a954df2d618987930ae60e311da5a3ad64224778c5cb47a`. CI evidence only.
+
+### Provenance race found and corrected
+- Capture history previously bound frame ID/timestamp/dimensions/build but not the MediaProjection session. A coroutine from a released session could theoretically finish after history was cleared and append a stale frame, or a late `onStop` callback from an old projection could interfere with a newer session.
+- Added a unique capture-session ID when each MediaProjection session starts. The ImageReader callback closes over that ID and passes it into `processImage`.
+- History snapshots now retain session ID, clear when it changes, and only return frames from the active session. Geometry calibration verifies all three snapshots share the same session.
+- CaptureService only publishes a calibration frame if the coroutine's session ID still matches the active projection; release invalidates the session before clearing history. Projection `onStop` callbacks are ignored if they belong to a superseded session.
+- Display-rotation ImageReader replacement retains the current session ID.
+
+### Next
+- Run exact-HEAD CI and inspect all tests/build/signing/artifact.
+- Then proceed with the user-confirmed empty-appearance capture UI, ensuring three-frame pixel stability and per-frame explicit empty-state confirmation.

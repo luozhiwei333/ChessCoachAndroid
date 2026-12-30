@@ -56,6 +56,7 @@ import kotlin.math.max
 class CaptureService : Service() {
 
     private var projection: MediaProjection? = null
+    @Volatile private var captureSessionId: String? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var captureWidth = 0
@@ -339,11 +340,13 @@ class CaptureService : Service() {
                 data
             )
             projection = newProjection
+            val newCaptureSessionId = UUID.randomUUID().toString()
+            captureSessionId = newCaptureSessionId
 
             newProjection.registerCallback(
                 object : MediaProjection.Callback() {
                     override fun onStop() {
-                        if (serviceDestroyed) return
+                        if (serviceDestroyed || captureSessionId != newCaptureSessionId) return
                         setRecognitionEnabled(false, "系统结束屏幕共享")
                         recordAgentDiagnostic(AgentDiagnosticEvent.Category.LIFECYCLE, AgentDiagnosticEvent.Outcome.STOPPED, "projection_revoked")
                         projection = null
@@ -366,7 +369,7 @@ class CaptureService : Service() {
             captureHeight = initialSize.second
             log("采集初始分辨率：${captureWidth}x${captureHeight}")
 
-            imageReader = createCaptureReader(captureWidth, captureHeight)
+            imageReader = createCaptureReader(captureWidth, captureHeight, newCaptureSessionId)
             virtualDisplay = newProjection.createVirtualDisplay(
                 "ChessCoachScreen",
                 captureWidth,
@@ -401,7 +404,7 @@ class CaptureService : Service() {
         return Pair(max(1, (width * scale).toInt()), max(1, (height * scale).toInt()))
     }
 
-    private fun createCaptureReader(width: Int, height: Int): ImageReader {
+    private fun createCaptureReader(width: Int, height: Int, sessionId: String): ImageReader {
         return ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2).apply {
             setOnImageAvailableListener({ reader ->
                 capturePipelineMetrics.recordImageCallback()
@@ -443,7 +446,7 @@ class CaptureService : Service() {
                             if (changed) log("画面关键区域发生变化，触发识别 regions=${changedRegions.joinToString(",")}")
                             processImage(
                                 image, changedRegions.toSet(), capturedAtEpochMs,
-                                UUID.randomUUID().toString(), now
+                                UUID.randomUUID().toString(), now, sessionId
                             )
                         } else {
                             capturePipelineMetrics.recordOcrSkipped()
@@ -478,7 +481,8 @@ class CaptureService : Service() {
                         val size = scaledCaptureSize(metrics.widthPixels, metrics.heightPixels)
                         if (size.first == captureWidth && size.second == captureHeight) return@post
                         val oldReader = imageReader
-                        val newReader = createCaptureReader(size.first, size.second)
+                        val activeSessionId = captureSessionId ?: return@post
+                        val newReader = createCaptureReader(size.first, size.second, activeSessionId)
                         virtualDisplay?.resize(size.first, size.second, density)
                         virtualDisplay?.setSurface(newReader.surface)
                         imageReader = newReader
@@ -523,7 +527,8 @@ class CaptureService : Service() {
         frameChangedRegions: Set<String>,
         capturedAtEpochMs: Long,
         captureFrameId: String,
-        capturedAtElapsedMs: Long
+        capturedAtElapsedMs: Long,
+        frameCaptureSessionId: String
     ) {
         val sourceBitmap = try {
             imageToSmallBitmap(image)
@@ -581,9 +586,12 @@ class CaptureService : Service() {
                         ChessCoachAccessibilityService.TARGET_GAME_PACKAGE, 0
                     ).versionName.orEmpty()
                 } catch (_: Exception) { "" }
-                if (initialForegroundStatus == "target_game_foreground" && boardGameBuild.isNotBlank()) {
+                if (projection != null && captureSessionId == frameCaptureSessionId &&
+                    initialForegroundStatus == "target_game_foreground" && boardGameBuild.isNotBlank()
+                ) {
                     LatestCapturePreview.updateIfDue(
-                        sourceBitmap, capturedAtElapsedMs, captureFrameId, boardGameBuild
+                        sourceBitmap, capturedAtElapsedMs, captureFrameId,
+                        frameCaptureSessionId, boardGameBuild
                     )
                 }
                 // First Android pipeline hook for the MIT JCC S18 board-unit CV port.
@@ -1754,6 +1762,7 @@ class CaptureService : Service() {
         shopRowStabilityTracker.reset()
         boardUnitTemporalTracker.reset()
         frameChangeMonitor.reset()
+        captureSessionId = null
         shopCalibrationOverlay?.dismiss()
         shopCalibrationOverlay = null
         boardGeometryCalibrationOverlay?.dismiss()

@@ -23,6 +23,7 @@ import kotlin.math.min
 /** Holds only a small, recent frame captured while the official game was foreground. */
 internal data class CalibrationFrameSnapshot(
     val frameId: String,
+    val captureSessionId: String,
     val frameFingerprint: String,
     val capturedAtElapsedRealtimeMs: Long,
     val sourceWidth: Int,
@@ -43,6 +44,7 @@ object LatestCapturePreview {
     private var lastUpdateElapsedMs = 0L
     private var sourceWidth = 0
     private var sourceHeight = 0
+    private var activeCaptureSessionId = ""
     private var activeGameBuild = ""
 
     @Synchronized
@@ -50,13 +52,15 @@ object LatestCapturePreview {
         source: Bitmap,
         capturedAtElapsedMs: Long,
         frameId: String,
+        captureSessionId: String,
         gameBuild: String
     ) {
         if (source.isRecycled || source.width <= source.height ||
-            capturedAtElapsedMs <= 0L || frameId.isBlank() || gameBuild.isBlank()
+            capturedAtElapsedMs <= 0L || frameId.isBlank() ||
+            captureSessionId.isBlank() || gameBuild.isBlank()
         ) return
         if (sourceWidth != 0 && (sourceWidth != source.width || sourceHeight != source.height ||
-                activeGameBuild != gameBuild)
+                activeCaptureSessionId != captureSessionId || activeGameBuild != gameBuild)
         ) clearInternal()
         if (capturedAtElapsedMs - lastUpdateElapsedMs < 1_200L) return
         val scale = min(1f, MAX_WIDTH.toFloat() / source.width)
@@ -75,13 +79,14 @@ object LatestCapturePreview {
         }
         frames.addLast(
             CalibrationFrameSnapshot(
-                frameId, fingerprint, capturedAtElapsedMs, source.width, source.height,
-                gameBuild, preview
+                frameId, captureSessionId, fingerprint, capturedAtElapsedMs,
+                source.width, source.height, gameBuild, preview
             )
         )
         while (frames.size > MAX_FRAMES) frames.removeFirst().previewBitmap.recycle()
         sourceWidth = source.width
         sourceHeight = source.height
+        activeCaptureSessionId = captureSessionId
         activeGameBuild = gameBuild
         lastUpdateElapsedMs = capturedAtElapsedMs
     }
@@ -130,7 +135,7 @@ object LatestCapturePreview {
                 b.capturedAtElapsedRealtimeMs <= a.capturedAtElapsedRealtimeMs
             } ||
             selected.any { it.sourceWidth != sourceWidth || it.sourceHeight != sourceHeight ||
-                it.gameBuild != activeGameBuild }
+                it.captureSessionId != activeCaptureSessionId || it.gameBuild != activeGameBuild }
         ) return emptyList()
         val copies = ArrayList<CalibrationFrameSnapshot>(selected.size)
         for (frame in selected) {
@@ -154,6 +159,7 @@ object LatestCapturePreview {
         lastUpdateElapsedMs = 0L
         sourceWidth = 0
         sourceHeight = 0
+        activeCaptureSessionId = ""
         activeGameBuild = ""
     }
 
