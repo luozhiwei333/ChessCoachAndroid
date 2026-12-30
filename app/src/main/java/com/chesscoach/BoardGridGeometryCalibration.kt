@@ -39,6 +39,44 @@ class BoardGridGeometryCalibration(
         calibrationId, gameBuild, frameAspectRatio, detectionToleranceX, detectionToleranceY,
         boardCellCenters, benchSlotCenters, verifiedOnDevice
     )
+    // Preserve the value semantics and destructuring API of the former data class.
+    operator fun component1() = calibrationId
+    operator fun component2() = gameBuild
+    operator fun component3() = frameAspectRatio
+    operator fun component4() = detectionToleranceX
+    operator fun component5() = detectionToleranceY
+    operator fun component6() = boardCellCenters
+    operator fun component7() = benchSlotCenters
+    operator fun component8() = verifiedOnDevice
+
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is BoardGridGeometryCalibration &&
+            calibrationId == other.calibrationId && gameBuild == other.gameBuild &&
+            frameAspectRatio == other.frameAspectRatio &&
+            detectionToleranceX == other.detectionToleranceX &&
+            detectionToleranceY == other.detectionToleranceY &&
+            boardCellCenters == other.boardCellCenters &&
+            benchSlotCenters == other.benchSlotCenters &&
+            verifiedOnDevice == other.verifiedOnDevice)
+
+    override fun hashCode(): Int {
+        var result = calibrationId.hashCode()
+        result = 31 * result + gameBuild.hashCode()
+        result = 31 * result + frameAspectRatio.hashCode()
+        result = 31 * result + detectionToleranceX.hashCode()
+        result = 31 * result + detectionToleranceY.hashCode()
+        result = 31 * result + boardCellCenters.hashCode()
+        result = 31 * result + benchSlotCenters.hashCode()
+        result = 31 * result + verifiedOnDevice.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "BoardGridGeometryCalibration(calibrationId=$calibrationId, gameBuild=$gameBuild, " +
+            "frameAspectRatio=$frameAspectRatio, detectionToleranceX=$detectionToleranceX, " +
+            "detectionToleranceY=$detectionToleranceY, boardCellCenters=$boardCellCenters, " +
+            "benchSlotCenters=$benchSlotCenters, verifiedOnDevice=$verifiedOnDevice)"
+
     fun isValidFor(width: Int, height: Int, actualGameBuild: String): Boolean {
         if (!verifiedOnDevice || calibrationId.isBlank() || gameBuild.isBlank() ||
             actualGameBuild.isBlank() || gameBuild != actualGameBuild ||
