@@ -889,6 +889,7 @@ class CaptureService : Service() {
                 }
                 val agentFrame = AgentFrameEncoder.encode(
                     sourceBitmap, agentHud, captureFrameId,
+                    captureSessionId = frameCaptureSessionId,
                     capturedAtEpochMs = capturedAtEpochMs,
                     shopEvidence = shopAnalysis.evidence,
                     expectedCalibrationId = shopAnalysis.calibration?.calibrationId,

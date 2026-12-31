@@ -1,5 +1,10 @@
 package com.chesscoach
 
+import com.chesscoach.automation.agent.ActionExecutionStatus
+import com.chesscoach.automation.agent.FrameDescriptor
+import com.chesscoach.automation.agent.GameActionType
+import com.chesscoach.automation.agent.PlannedGameAction
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -69,5 +74,37 @@ class ShopGestureCalibrationAdapterTest {
     @Test fun malformedCentersAreRejected() {
         assertNull(ShopGestureCalibrationAdapter.fromProfile(profile(centers = listOf(0.1f, 0.3f))))
         assertNull(ShopGestureCalibrationAdapter.fromProfile(profile(centers = listOf(0.1f, 0.3f, Float.NaN, 0.7f, 0.9f))))
+    }
+
+    @Test fun missingBlankOrReplacedCaptureSessionStopsBeforeAndroid() = runBlocking {
+        val action = PlannedGameAction("a", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f")
+        val frame = FrameDescriptor(1280, 576, 0, 10_000L, "f")
+        for ((original, active) in listOf("old" to null, "old" to "new", " " to " ")) {
+            val executor = CalibratedShopGestureExecutor(
+                requireNotNull(ShopGestureCalibrationAdapter.fromProfile(profile())),
+                currentGameBuild = { error("stale session must stop before build lookup") },
+                currentCaptureSessionId = { active },
+                currentTimeMs = { 10_100L }
+            )
+            val report = executor.execute(action, frame, original)
+            assertEquals(ActionExecutionStatus.REJECTED, report.status)
+            assertEquals("capture_session_not_current", report.evidence)
+        }
+    }
+
+    @Test fun restartDuringCalibrationCheckAlsoRejectsBeforeAndroid() = runBlocking {
+        var active = "old"
+        val executor = CalibratedShopGestureExecutor(
+            requireNotNull(ShopGestureCalibrationAdapter.fromProfile(profile())),
+            currentGameBuild = { active = "new"; "1.15.36" },
+            currentCaptureSessionId = { active },
+            currentTimeMs = { 10_100L }
+        )
+        val report = executor.execute(
+            PlannedGameAction("a", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f"),
+            FrameDescriptor(1280, 576, 0, 10_000L, "f"), "old"
+        )
+        assertEquals(ActionExecutionStatus.REJECTED, report.status)
+        assertEquals("capture_session_not_current", report.evidence)
     }
 }

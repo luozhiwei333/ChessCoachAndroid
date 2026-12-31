@@ -104,6 +104,7 @@ class ChessCoachAccessibilityService : AccessibilityService() {
             x: Float,
             y: Float,
             durationMs: Long = 90L,
+            canDispatch: () -> Boolean,
             callback: (GestureDispatchResult) -> Unit
         ) {
             val service = instance
@@ -111,7 +112,7 @@ class ChessCoachAccessibilityService : AccessibilityService() {
                 callback(GestureDispatchResult.rejected("Accessibility service is not connected"))
                 return
             }
-            service.dispatchNormalized(x, y, x, y, durationMs, callback)
+            service.dispatchNormalized(x, y, x, y, durationMs, callback, canDispatch)
         }
 
         fun swipe(
@@ -340,7 +341,8 @@ class ChessCoachAccessibilityService : AccessibilityService() {
         endX: Float,
         endY: Float,
         durationMs: Long,
-        callback: (GestureDispatchResult) -> Unit
+        callback: (GestureDispatchResult) -> Unit,
+        canDispatch: () -> Boolean = { true }
     ) {
         mainHandler.post {
             if (!automationEnabled.get()) {
@@ -391,6 +393,12 @@ class ChessCoachAccessibilityService : AccessibilityService() {
                 .addStroke(GestureDescription.StrokeDescription(path, 0L, durationMs))
                 .build()
 
+            if (instance !== this || !automationEnabled.get() ||
+                !runCatching { canDispatch() }.getOrDefault(false)
+            ) {
+                finish(GestureDispatchResult.rejected("Gesture request expired before dispatch"))
+                return@post
+            }
             val accepted = dispatchGesture(
                 gesture,
                 object : GestureResultCallback() {

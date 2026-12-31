@@ -198,4 +198,21 @@ class SingleStepAgentCoordinatorTest {
         assertEquals(0, executeCount)
     }
 
+    @Test fun verificationCannotUseAnotherSessionsFrameEvenWithSameActiveSession() = runBlocking {
+        val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f1")
+        val frames = listOf(captured("f1", 10_000L, 10), captured("f2", 10_200L, 9, "old")).iterator()
+        val coordinator = SingleStepAgentCoordinator(
+            cloud = CloudDecisionProvider { CloudDecisionResponse(it.requestId, action, "buy", emptyList(), false) },
+            observations = AgentObservationSource { frames.next() },
+            executor = AgentActionExecutor { _, _, session ->
+                assertEquals("session-1", session)
+                ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", null, "gesture")
+            },
+            currentCaptureSessionId = { "session-1" }, isAutomationEnabled = { true },
+            currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true }
+        )
+        val result = coordinator.runOneStep("verify-session", emptyList(), setOf(GameActionType.BUY_SHOP_SLOT))
+        assertEquals(VerificationStatus.INCONCLUSIVE, result.verification?.status)
+        assertEquals("capture_session_changed_during_verification", result.stoppedReason)
+    }
 }

@@ -94,13 +94,15 @@ class VerifiedShopGestureCalibration(
 class CalibratedShopGestureExecutor(
     private val calibration: VerifiedShopGestureCalibration,
     private val currentGameBuild: () -> String,
+    private val currentCaptureSessionId: () -> String?,
     private val currentTimeMs: () -> Long = System::currentTimeMillis,
     private val maxFrameAgeMs: Long = 1_500L
 ) : AgentActionExecutor {
 
     override suspend fun execute(
         action: PlannedGameAction,
-        frame: FrameDescriptor
+        frame: FrameDescriptor,
+        captureSessionId: String
     ): ActionExecutionReport {
         fun report(status: ActionExecutionStatus, evidence: String) = ActionExecutionReport(
             actionId = action.actionId,
@@ -110,6 +112,10 @@ class CalibratedShopGestureExecutor(
             evidence = evidence
         )
 
+        fun sessionIsCurrent() = CaptureSessionPolicy.isCurrent(captureSessionId, currentCaptureSessionId())
+        if (!sessionIsCurrent()) {
+            return report(ActionExecutionStatus.REJECTED, "capture_session_not_current")
+        }
         if (action.type != GameActionType.BUY_SHOP_SLOT) {
             return report(ActionExecutionStatus.REJECTED, "unsupported_action")
         }
@@ -134,6 +140,9 @@ class CalibratedShopGestureExecutor(
         if (kotlin.math.abs(frame.width.toFloat() / frame.height - calibration.frameAspectRatio) > 0.04f) {
             return report(ActionExecutionStatus.REJECTED, "shop_calibration_aspect_mismatch")
         }
+        if (!sessionIsCurrent()) {
+            return report(ActionExecutionStatus.REJECTED, "capture_session_not_current")
+        }
         if (!ChessCoachAccessibilityService.isAutomationEnabled() ||
             !ChessCoachAccessibilityService.isTargetGameForeground()
         ) {
@@ -145,7 +154,12 @@ class CalibratedShopGestureExecutor(
 
         val result = withTimeoutOrNull<GestureDispatchResult>(2_500L) {
             suspendCancellableCoroutine<GestureDispatchResult> { continuation ->
-                ChessCoachAccessibilityService.tap(point.x, point.y) { gesture ->
+                // Android queues the tap on its main thread. Recheck the original
+                // session, timeout/cancellation and frame age inside that queue.
+                ChessCoachAccessibilityService.tap(point.x, point.y, canDispatch = {
+                    continuation.isActive && sessionIsCurrent() &&
+                        currentTimeMs() - frame.capturedAtEpochMs in 0L..maxFrameAgeMs
+                }) { gesture ->
                     if (continuation.isActive) continuation.resume(gesture)
                 }
             }

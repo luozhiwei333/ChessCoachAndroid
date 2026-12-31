@@ -223,6 +223,7 @@ object AgentFrameEncoder {
         bitmap: Bitmap,
         hud: HudObservation,
         frameId: String,
+        captureSessionId: String,
         capturedAtEpochMs: Long,
         shopEvidence: FrameShopEvidence? = null,
         expectedCalibrationId: String? = null,
@@ -230,7 +231,7 @@ object AgentFrameEncoder {
         boardEvidence: FrameBoardEvidence? = null,
         expectedBoardCalibrationId: String? = null
     ): CapturedAgentFrame? {
-        if (frameId.isBlank()) return null
+        if (frameId.isBlank() || captureSessionId.isBlank()) return null
         if (!hud.isLikelyGameScreen && shopEvidence == null) return null
         val output = ByteArrayOutputStream()
         if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)) return null
@@ -248,6 +249,6 @@ object AgentFrameEncoder {
             width = bitmap.width,
             height = bitmap.height
         )
-        return CapturedAgentFrame(observation, payload)
+        return CapturedAgentFrame(observation, payload, captureSessionId)
     }
 }
