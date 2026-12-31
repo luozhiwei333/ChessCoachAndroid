@@ -111,6 +111,19 @@ class BoardFrameScanAssemblerTest {
         }
     }
 
+    @Test fun occlusionConflictingWithEmptyNeverProducesEmpty() {
+        val rows = assessments()
+        for (index in listOf(0, 27, 28, 36)) {
+            val occluded = rows[index].copy(state = BoardScanState.OCCLUDED)
+            for (conflicting in listOf(rows + occluded, listOf(occluded) + rows)) {
+                val result = assemble(conflicting)
+                assertFalse(result.coverage.complete)
+                assertEquals(BoardScanState.UNKNOWN, result.cells[index].state)
+                assertEquals(0f, result.cells[index].confidence, 0f)
+            }
+        }
+    }
+
     @Test fun unverifiedOrMismatchedGeometryCannotProduceCoverage() {
         assertTrue(assemble(assessments(), geometry(false)).cells.isEmpty())
         val result = BoardFrameScanAssembler.assemble(
