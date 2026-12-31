@@ -42,7 +42,7 @@ internal object BoardUnitPositiveEvidenceAssembler {
         val mapped = mutableListOf<Mapped>()
         var rejected = 0
         stableCandidates.forEach { stable ->
-            if (stable.frameId != frameId ||
+            if (stable.frameId != frameId || stable.gameBuild != gameBuild ||
                 stable.supportingFrames < minimumSupportingFrames ||
                 stable.windowSize < minimumSupportingFrames
             ) {

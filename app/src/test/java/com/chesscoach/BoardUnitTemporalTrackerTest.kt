@@ -37,6 +37,15 @@ class BoardUnitTemporalTrackerTest {
         assertTrue(tracker.observe(listOf(unit()), 29_000L).isEmpty())
     }
 
+    @Test fun resetsTemporalSupportWhenGameBuildChanges() {
+        val tracker = BoardUnitTemporalTracker()
+        assertTrue(tracker.observe(listOf(unit()), 1_000L, "frame-1", "build-a").isEmpty())
+        assertTrue(tracker.observe(listOf(unit()), 2_000L, "frame-2", "build-b").isEmpty())
+        val stable = tracker.observe(listOf(unit()), 3_000L, "frame-3", "build-b")
+        assertEquals(1, stable.size)
+        assertEquals("build-b", stable.single().gameBuild)
+    }
+
     @Test fun doesNotMergeUnitsAtSeparateHorizontalPositions() {
         val tracker = BoardUnitTemporalTracker()
         tracker.observe(listOf(unit(x = 0.20f)), 1_000L)

@@ -81,6 +81,18 @@ class BoardUnitPositiveEvidenceAssemblerTest {
         assertEquals(1, result.rejectedCandidates)
     }
 
+    @Test fun rejectsStableCandidatesFromAnotherGameBuild() {
+        val board = geometry.boardCellCenters[3]
+        val stale = stableAt(
+            NormalizedPoint(board.x, board.y - profile.boardOffsetY)
+        ).copy(gameBuild = "old-game-build")
+        val result = BoardUnitPositiveEvidenceAssembler.assemble(
+            "frame-live", width, height, build, listOf(stale), profile, geometry
+        )
+        assertTrue(result.evidence.isEmpty())
+        assertEquals(1, result.rejectedCandidates)
+    }
+
     @Test fun duplicateCandidatesForOneCellAreBothRejected() {
         val board = geometry.boardCellCenters[3]
         val stable = stableAt(NormalizedPoint(board.x, board.y - profile.boardOffsetY))

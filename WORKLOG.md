@@ -2024,3 +2024,11 @@ For each future work session, append:
 - Lifecycle audit found display-size changes replaced ImageReader/VirtualDisplay surfaces but retained temporal unit/shop trackers and the latest agent observation. That could let evidence from the prior capture geometry influence the resized stream.
 - On resize, now reset shop/unit temporal trackers and frame-change baseline, clear the latest agent frame, and reset board/shop diagnostic reason caches. This prevents cross-resolution temporal support and stale agent observations.
 - Next: exact-HEAD CI; continue checking session/rotation invalidation and board scan's diagnostic-only boundary.
+
+
+## Session update — 2026-12-31 (foreground and game-build temporal boundaries)
+- Exact-HEAD run `52898821706` for `7bbeb4b9bf14c9cac87764f3ecc255904a879e01` passed the full CI workflow. Artifact ID `18302386969`, size 52,728,714 bytes, SHA-256 `e08142827faae2805a16d8d73591203a08df993e939ed0d28ecb16d406b8c7cf`.
+- Tightened temporal evidence context: unit tracker history now resets on game-build changes; stable candidates carry their game build and the assembler rejects mismatches.
+- When foreground state is not positively verified as the target game, or a shop/board calibration overlay is active, CaptureService now clears the latest agent frame and resets unit/shop/frame-change trackers. Board-unit detection and the 37-cell scan run only for a verified target-game foreground and current MediaProjection session. Local OCR fallback remains available under explicit consent, but it cannot generate board-cell evidence.
+- Added regression tests for build-bound temporal support and stale-build candidate rejection.
+- Next: exact-HEAD CI; then audit that no diagnostic-only board scan data can reach the agent observation/action path.

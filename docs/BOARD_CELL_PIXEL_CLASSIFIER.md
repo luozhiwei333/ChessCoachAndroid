@@ -76,3 +76,10 @@ The 37 board/bench center coordinates in `BoardGridGeometryCalibration` are now 
 - If more than one candidate maps to the same cell, all candidates for that cell are withheld. The assembler emits no evidence for ambiguous, stale, low-confidence or uncalibrated candidates.
 - The positive-evidence confidence floor (0.65) is separate from the 0.90 cell appearance/coverage threshold. This does not lower the empty-cell threshold.
 - Output is currently diagnostic-only. No unit identity, complete board state, occlusion classification, AgentFrameEncoder publication, or game action is inferred from this integration.
+
+
+## Temporal context boundaries
+
+- Unit temporal support is reset whenever the foreground app cannot be confirmed as the target game, any calibration overlay pauses recognition, or the capture resolution changes.
+- Board-unit detection and 37-cell scanning now run only when the target game foreground and current MediaProjection capture session are both verified. Local OCR may still run under explicit user consent when Accessibility foreground state is unavailable, but that fallback cannot produce board-cell evidence.
+- Stable unit candidates also carry the current game build. The temporal tracker resets its history on a build change, and the cell evidence assembler rejects mismatched build provenance.

@@ -19,12 +19,14 @@ internal class BoardUnitTemporalTracker(
         val candidate: BoardUnitVision.UnitCandidate,
         val supportingFrames: Int,
         val windowSize: Int,
-        val frameId: String
+        val frameId: String,
+        val gameBuild: String
     )
 
     private data class Frame(
         val atMs: Long,
-        val candidates: List<BoardUnitVision.UnitCandidate>
+        val candidates: List<BoardUnitVision.UnitCandidate>,
+        val gameBuild: String
     )
 
     private val history = ArrayDeque<Frame>()
@@ -40,14 +42,19 @@ internal class BoardUnitTemporalTracker(
     fun observe(
         candidates: List<BoardUnitVision.UnitCandidate>,
         observedAtMs: Long,
-        frameId: String = ""
+        frameId: String = "",
+        gameBuild: String = ""
     ): List<StableCandidate> {
         val previous = history.lastOrNull()
-        if (previous != null && (observedAtMs < previous.atMs ||
-                observedAtMs - previous.atMs > maxObservationGapMs)) {
+        if (previous != null && previous.gameBuild != gameBuild) {
             history.clear()
         }
-        history.addLast(Frame(observedAtMs, candidates.toList()))
+        val currentPrevious = history.lastOrNull()
+        if (currentPrevious != null && (observedAtMs < currentPrevious.atMs ||
+                observedAtMs - currentPrevious.atMs > maxObservationGapMs)) {
+            history.clear()
+        }
+        history.addLast(Frame(observedAtMs, candidates.toList(), gameBuild))
         while (history.size > windowSize) history.removeFirst()
         if (candidates.isEmpty() || history.size < requiredFrames) return emptyList()
 
@@ -55,7 +62,7 @@ internal class BoardUnitTemporalTracker(
             val support = history.count { frame ->
                 frame.candidates.any { sameUnit(current, it) }
             }
-            if (support >= requiredFrames) StableCandidate(current, support, history.size, frameId) else null
+            if (support >= requiredFrames) StableCandidate(current, support, history.size, frameId, gameBuild) else null
         }
     }
 

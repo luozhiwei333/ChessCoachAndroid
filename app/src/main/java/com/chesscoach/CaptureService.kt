@@ -577,6 +577,9 @@ class CaptureService : Service() {
                 val initialForegroundStatus = ChessCoachAccessibilityService.foregroundStatusCode()
                 if (!RecognitionForegroundPolicy.shouldRunLocalOcr(initialForegroundStatus)) {
                     LatestAgentFrameStore.clear()
+                    boardUnitTemporalTracker.reset()
+                    shopRowStabilityTracker.reset()
+                    frameChangeMonitor.reset()
                     recordAgentDiagnostic(
                         AgentDiagnosticEvent.Category.OBSERVATION,
                         AgentDiagnosticEvent.Outcome.REJECTED,
@@ -586,10 +589,18 @@ class CaptureService : Service() {
                     return@launch
                 }
                 if (shopCalibrationActive) {
+                    LatestAgentFrameStore.clear()
+                    boardUnitTemporalTracker.reset()
+                    shopRowStabilityTracker.reset()
+                    frameChangeMonitor.reset()
                     log("OBSERVATION_SKIPPED reason=shop_calibration_overlay_active")
                     return@launch
                 }
                 if (boardCalibrationActive) {
+                    LatestAgentFrameStore.clear()
+                    boardUnitTemporalTracker.reset()
+                    shopRowStabilityTracker.reset()
+                    frameChangeMonitor.reset()
                     log("OBSERVATION_SKIPPED reason=board_calibration_overlay_active")
                     return@launch
                 }
@@ -612,8 +623,11 @@ class CaptureService : Service() {
                         frameCaptureSessionId, boardGameBuild
                     )
                 }
-                // First Android pipeline hook for the MIT JCC S18 board-unit CV port.
-                // Keep candidates diagnostic-only until real mobile frames validate the ROI.
+                val boardFrameTrusted =
+                    initialForegroundStatus == "target_game_foreground" &&
+                        CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId) &&
+                        boardGameBuild.isNotBlank()
+                if (boardFrameTrusted) {
                 try {
                     val pixels = IntArray(sourceBitmap.width * sourceBitmap.height)
                     sourceBitmap.getPixels(
@@ -639,7 +653,7 @@ class CaptureService : Service() {
                         sourceBitmap.width, sourceBitmap.height, pixels
                     )
                     val stableCandidates = boardUnitTemporalTracker.observe(
-                        rawCandidates, SystemClock.elapsedRealtime(), captureFrameId
+                        rawCandidates, SystemClock.elapsedRealtime(), captureFrameId, boardGameBuild
                     )
                     val candidates = stableCandidates.map { it.candidate }
                     val unitGroundProfile = if (boardGeometry != null && boardGameBuild.isNotBlank()) {
@@ -733,6 +747,21 @@ class CaptureService : Service() {
                             "items=${unit.equipment.size},conf=${"%.2f".format(candidate.confidence)}"
                     }
                     log("BOARD_CV_META size=${sourceBitmap.width}x${sourceBitmap.height} raw=${rawCandidates.size} stable=${candidates.size} analyzed=${analyzed.size} ${preview}")
+                } else {
+                    boardUnitTemporalTracker.reset()
+                    shopRowStabilityTracker.reset()
+                    frameChangeMonitor.reset()
+                    LatestAgentFrameStore.clear()
+                    val skipReason = when {
+                        initialForegroundStatus != "target_game_foreground" -> "foreground_not_verified"
+                        boardGameBuild.isBlank() -> "game_build_unavailable"
+                        else -> "capture_session_not_current"
+                    }
+                    if (lastBoardScanDiagnosticReason != skipReason) {
+                        lastBoardScanDiagnosticReason = skipReason
+                        log("BOARD_CV_SKIPPED reason=$skipReason")
+                    }
+                }
                 } catch (visionError: Exception) {
                     log("BOARD_CV_ERROR ${visionError.message}")
                 }
