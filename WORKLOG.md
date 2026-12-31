@@ -2107,3 +2107,9 @@ For each future work session, append:
 - Added a single-line path to the existing in-memory PP-OCRv6 recognition session and bounded retry planner. On a reliable stage it reads only missing fields on the original bitmap, reprojects boxes for a 2x OCR result, keeps disagreement unknown, and never feeds crop text into the shop pipeline. Bad marker, cancellation, pause, wrong session, unsupported scale or a late frame stop the optional work. New crops stop starting at 200 ms of extra work or after 1,150 ms capture age. This is a scheduling budget, not a hard interrupt of a running native call.
 - Serialize ORT inference and teardown, recycle crops and release native Mats. Do not encode if original focus was unverified or age exceeded 1,500 ms. Recheck age inside publication lock. The safe journal now includes frameAgeMs on publication or rejection. Six JVM tests cover missing-only retries, scaled boxes, confidence, cutoff, cancellation and conflict preservation.
 - Next verify exact-HEAD build and the desktop PP-OCRv6 comparison, document gaps and confirm the archive. Device timing, actual focus and verified player identity are still open. Do not enable gestures from video or local candidates.
+
+
+## 2026-12-31 — Counter retry build verification
+- Verified source HEAD `c2cfa877a6c99026a52eaaa0c76389ef755c7f3e`: Android run `52971514617`, job `164008393434`, completed successfully. All listed build steps, model verification, signing and app identity verification passed.
+- Confirmed nonexpired `ChessCoach-debug` artifact `18332996075`, 52,761,702 bytes, ZIP SHA-256 `96625e4285f1af2ca0a074578686da014c0ac7acedac65da2e33c93a467435bb`. This is CI evidence only; no new device test or live OCR accuracy claim.
+- No production code changed in this checkpoint. Next: inspect desktop OCR comparison results and assess crop agreement and missed fields before further recognition changes. Preserve the diagnostic/action boundary.
