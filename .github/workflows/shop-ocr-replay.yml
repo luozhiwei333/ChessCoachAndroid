@@ -1,0 +1,48 @@
+name: Replay calibrated shop names and prices on pinned recording frames
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/shop-ocr-replay.yml'
+      - 'tools/shop/**'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: shop-ocr-replay-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch the pinned existing recording frame archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --connect-timeout 30 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18164487414/zip" \
+            -o "$RUNNER_TEMP/jcc-native.zip"
+          echo "8769df76f4a409942950391451275853adaa4444b1a67375d5a1627e447cdf5c  $RUNNER_TEMP/jcc-native.zip" | sha256sum -c -
+      - name: Run pinned recognition model on offline annotated crops
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/download_ppocrv6_models.sh
+          python3 -m pip install --quiet numpy==1.26.4 opencv-python-headless==4.10.0.84 "onnxruntime>=1.21,<1.22" PyYAML==6.0.2 "Pillow>=10,<12"
+          python3 tools/shop/score_shop_ocr.py "$RUNNER_TEMP/jcc-native.zip"
