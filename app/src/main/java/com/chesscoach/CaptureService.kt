@@ -73,6 +73,7 @@ class CaptureService : Service() {
     @Volatile private var boardCalibrationActive = false
     @Volatile private var lastShopQualityDiagnosticReason: String? = null
     @Volatile private var lastShopAnalysisDiagnosticReason: String? = null
+    @Volatile private var lastHudAvailability: String? = null
     @Volatile private var lastBoardScanDiagnosticReason: String? = null
     @Volatile private var overlayCollapsed = false
     @Volatile private var lastOverlayMessage = "教练已启动，等待游戏画面"
@@ -152,7 +153,7 @@ class CaptureService : Service() {
     @Volatile private var visualAssetCatalogWarningLogged = false
     @Volatile private var visualTemplateStatusLogged = false
     @Volatile private var augmentCatalogWarningLogged = false
-    private var lastOcrTime = 0L
+    @Volatile private var lastOcrTime = 0L
     private var frameCount = 0
     private val capturePipelineMetrics = CapturePipelineMetrics()
     private data class ShopFrameAnalysis(
@@ -442,15 +443,14 @@ class CaptureService : Service() {
                         capturePipelineMetrics.recordLandscapeEligible()
                         val capturedAtEpochMs = System.currentTimeMillis()
                         val now = SystemClock.elapsedRealtime()
-                        val elapsed = now - lastOcrTime
-                        // Do not advance the hash baseline while OCR is busy; retain changes for the next available frame.
-                        val changed = if (ocrBusy.get()) false else frameChangeMonitor.shouldAnalyze(image)
-                        val changedRegions = if (changed) frameChangeMonitor.changedRegionNames() else emptySet()
-                        val shouldRunOcr = lastOcrTime == 0L || (changed && elapsed >= 1200L) || elapsed >= 5000L
+                        val shouldRunOcr = isOcrDue(lastOcrTime, now, ocrBusy.get()) {
+                            frameChangeMonitor.shouldAnalyze(image)
+                        }
                         if (shouldRunOcr && ocrBusy.compareAndSet(false, true)) {
+                            val changedRegions = frameChangeMonitor.changedRegionNames()
                             capturePipelineMetrics.recordOcrScheduled()
                             lastOcrTime = now
-                            if (changed) log("画面关键区域发生变化，触发识别 regions=${changedRegions.joinToString(",")}")
+                            if (changedRegions.isNotEmpty()) log("画面关键区域发生变化，触发识别 regions=${changedRegions.joinToString(",")}")
                             processImage(
                                 image, changedRegions.toSet(), capturedAtEpochMs,
                                 UUID.randomUUID().toString(), now, sessionId
@@ -495,6 +495,7 @@ class CaptureService : Service() {
                         imageReader = newReader
                         captureWidth = size.first
                         captureHeight = size.second
+                        lastOcrTime = 0L
                         // A resolution change breaks temporal comparability. Do not let
                         // old-layout detections or agent observations survive into the
                         // resized capture stream.
@@ -623,18 +624,23 @@ class CaptureService : Service() {
                         frameCaptureSessionId, boardGameBuild
                     )
                 }
+                var hudPixels: MobileHudEvidence? = null
                 try {
                     val boardFrameTrusted =
                         initialForegroundStatus == "target_game_foreground" &&
                             CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId) &&
                             boardGameBuild.isNotBlank()
-                    if (boardFrameTrusted) {
+                    // Keep this local analysis available during an accessibility
+                    // disconnect. The separate publication gate still checks focus.
                     val pixels = IntArray(sourceBitmap.width * sourceBitmap.height)
                     sourceBitmap.getPixels(
                         pixels, 0, sourceBitmap.width, 0, 0,
                         sourceBitmap.width, sourceBitmap.height
                     )
-
+                    hudPixels = MobileHudEvidence.scan(
+                        captureFrameId, sourceBitmap.width, sourceBitmap.height, pixels
+                    )
+                    if (boardFrameTrusted) {
                     // Reuse this exact MediaProjection frame and pixel buffer for unit
                     // detection, calibrated ground-point mapping, and the 37-cell scan.
                     // The resulting occupancy remains diagnostic-only.
@@ -858,11 +864,12 @@ class CaptureService : Service() {
                     selectedHeight = fallbackBitmap.height
                 }
 
-                val agentHud = HudObservationParser.parse(
-                    selectedLines,
-                    selectedWidth,
-                    selectedHeight,
-                    SystemClock.elapsedRealtime()
+                if (!recognitionEnabled || boardCalibrationActive || shopCalibrationActive ||
+                    !CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId)
+                ) return@launch
+                val agentHud = HudObservationParser.parseFrame(
+                    selectedLines, selectedWidth, selectedHeight, capturedAtElapsedMs,
+                    captureFrameId, hudPixels
                 )
                 // One identity follows this exact captured bitmap through both cloud-frame
                 // encoding and OCR diagnostics; later shop validation must reuse this ID.
@@ -934,7 +941,9 @@ class CaptureService : Service() {
                     engineName = selectedEngine,
                     frameChangedRegions = frameChangedRegions,
                     frameId = captureFrameId,
-                    shopAnalysis = shopAnalysis
+                    shopAnalysis = shopAnalysis,
+                    hud = agentHud,
+                    pixels = hudPixels
                 )
                 ocrStartedAtElapsedMs?.let { startedAt ->
                     capturePipelineMetrics.recordOcrSucceeded(
@@ -1002,7 +1011,9 @@ class CaptureService : Service() {
         engineName: String,
         frameChangedRegions: Set<String>,
         frameId: String,
-        shopAnalysis: ShopFrameAnalysis
+        shopAnalysis: ShopFrameAnalysis,
+        hud: HudObservation,
+        pixels: MobileHudEvidence?
     ) {
         val coachUiMarkers = listOf(
             "CHESS COACH", "对局控制", "悬浮助手外观",
@@ -1100,22 +1111,37 @@ class CaptureService : Service() {
                 }
             }
         }
-        val state = parseGameState(lines, imageWidth, imageHeight)
-        if (state.isGameScreen) {
+        // Use exactly the observation supplied to the encoder. The 2x OCR
+        // retry must not generate a different record or a later capture time.
+        val availability = pixels?.availability(hud) ?: "hud_pixels_unavailable"
+        if (availability != lastHudAvailability) {
+            lastHudAvailability = availability
+            recordAgentDiagnostic(
+                AgentDiagnosticEvent.Category.OBSERVATION,
+                AgentDiagnosticEvent.Outcome.UNKNOWN, availability
+            )
+        }
+        if (pixels != null) {
+            log("HUD_PIXELS frame=$frameId gold=${pixels.gold} level=${pixels.level} " +
+                "xp=${pixels.experience}/${pixels.target} ringHp=${pixels.ringHealth} $availability")
+        }
+        if (hud.isLikelyGameScreen) {
             matchMemory.record(
                 MatchObservation(
-                    capturedAtMs = SystemClock.elapsedRealtime(),
-                    stage = state.stage,
-                    gold = state.gold,
-                    health = state.hp,
-                    level = state.level,
-                    experience = state.experience
+                    capturedAtMs = hud.stage.capturedAtMs,
+                    stage = hud.stage.value,
+                    gold = hud.gold.value,
+                    health = hud.health.value,
+                    level = hud.level.value,
+                    experience = hud.experience.value
                 )
             )
         }
         val memorySummary = matchMemory.summary()
-        log("OCR完成 engine=$engineName frame=$frameCount stage=${state.stage ?: "-"} gold=${state.gold ?: -1} hp=${state.hp ?: -1} level=${state.level ?: -1} xp=${state.experience ?: -1}")
-        if (state.isGameScreen) {
+        log("OCR完成 engine=$engineName frame=$frameId stage=${hud.stage.value ?: "-"} " +
+            "gold=${hud.gold.value ?: -1} hp=${hud.health.value ?: -1} " +
+            "level=${hud.level.value ?: -1} xp=${hud.experience.value ?: -1}")
+        if (hud.isLikelyGameScreen) {
             log("对局记忆 observations=${memorySummary.observationCount} stages=${memorySummary.stagesSeen.joinToString(",")} lowestHp=${memorySummary.lowestHealth ?: -1}")
         }
         lines.take(80).forEach { line ->
@@ -1224,8 +1250,7 @@ class CaptureService : Service() {
     )
     // 排除助手自身文字；阶段只从屏幕顶部中央HUD窄区域读取，
     // 避免强化符文说明、聊天内容和悬浮窗中的旧阶段污染结果。
-    // All HUD numbers now come from explicitly labelled OCR lines.
-    // Unlabelled screen-wide numbers are never treated as economy values.
+    // Engine selection only. Pixel corroboration happens once after the final retry.
     private fun parseGameState(
         lines: List<OcrLine>,
         imageWidth: Int,
@@ -1975,7 +2000,9 @@ class CaptureService : Service() {
     }
 
     private fun setRecognitionEnabled(enabled: Boolean, source: String) {
+        if (!enabled || !recognitionEnabled) lastOcrTime = 0L
         agentFramePublicationGate.setEnabled(enabled)
+        lastHudAvailability = null
         if (!enabled) {
             shopCalibrationActive = false
             shopRowStabilityTracker.reset()
@@ -2006,6 +2033,8 @@ class CaptureService : Service() {
 
     private fun releaseCapture(stopProjection: Boolean) {
         logCaptureMetrics("capture_release")
+        lastOcrTime = 0L
+        lastHudAvailability = null
         agentFramePublicationGate.setEnabled(false)
         getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
             .putBoolean("recognition_enabled", false).apply()

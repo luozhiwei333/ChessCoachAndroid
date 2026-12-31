@@ -23,6 +23,10 @@ internal data class FrameMonitorRegion(
 
 internal val FRAME_MONITOR_REGIONS = listOf(
     FrameMonitorRegion("hud_top", 0.00f, 0.00f, 1.00f, 0.07f, 5),
+    // The full-screen shop/bench grids undersample these small phone counters.
+    FrameMonitorRegion("hud_gold", .922f, .860f, .040f, .050f, 6),
+    FrameMonitorRegion("hud_xp", .062f, .765f, .040f, .030f, 6),
+    FrameMonitorRegion("hud_level", .111f, .931f, .020f, .042f, 6),
     FrameMonitorRegion("trait_left", 0.00f, 0.05f, 0.08f, 0.75f, 5),
     FrameMonitorRegion("bench_row", 0.18f, 0.75f, 0.60f, 0.08f, 6),
     // Candidate bands only: neither is treated as the confirmed shop ROI.
@@ -43,6 +47,17 @@ internal fun shopCandidateRegionForBand(band: String): String? = when (band) {
 internal fun shopBandHasVisualChange(band: String, changedRegions: Set<String>): Boolean {
     val expected = shopCandidateRegionForBand(band) ?: return false
     return expected in changedRegions
+}
+
+/** Never consume a stable screen change before a new OCR job can be started. */
+internal fun isOcrDue(
+    previousMs: Long, nowMs: Long, busy: Boolean, sampleChanges: () -> Boolean
+): Boolean {
+    if (busy) return false
+    val elapsed = nowMs - previousMs
+    if (previousMs != 0L && elapsed < 1_200L) return false
+    val changed = sampleChanges() // Update the baseline even on forced samples.
+    return changed || previousMs == 0L || elapsed >= 5_000L
 }
 
 class FrameChangeMonitor {

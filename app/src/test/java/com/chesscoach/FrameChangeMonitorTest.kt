@@ -42,4 +42,36 @@ class FrameChangeMonitorTest {
         assertEquals(1, FRAME_MONITOR_REGIONS.count { it.name == "carry_zone" })
         assertEquals(22, FRAME_MONITOR_REGIONS.single { it.name == "carry_zone" }.threshold)
     }
+
+    @Test fun changesDuringCooldownSurviveUntilTheyCanTriggerOcr() {
+        var newPrice = true
+        fun sample(): Boolean = newPrice.also { newPrice = false }
+        assertFalse(isOcrDue(1_000, 1_100, false, ::sample))
+        assertFalse(isOcrDue(1_000, 2_199, false, ::sample))
+        assertFalse(isOcrDue(1_000, 2_200, true, ::sample))
+        assertTrue(newPrice)
+        assertTrue(isOcrDue(1_000, 2_200, false, ::sample))
+        assertFalse(newPrice)
+        assertFalse(isOcrDue(2_200, 7_199, false, ::sample))
+        assertTrue(isOcrDue(2_200, 7_200, false, ::sample))
+    }
+
+    @Test fun initialAndForcedFramesStillEstablishBaseline() {
+        var sampled = 0
+        assertTrue(isOcrDue(0L, 2L, false) { sampled++; false })
+        assertFalse(isOcrDue(2L, 6002L, true) { sampled++; false })
+        assertTrue(isOcrDue(2L, 6002L, false) { sampled++; false })
+        assertEquals(2, sampled)
+    }
+
+    @Test fun phoneCountersHaveSeparateChangeRegions() {
+        fun covers(name: String, x: Int, y: Int) {
+            val r = FRAME_MONITOR_REGIONS.single { it.name == name }
+            assertTrue(x / 1600f in r.x..(r.x + r.w))
+            assertTrue(y / 720f in r.y..(r.y + r.h))
+        }
+        covers("hud_gold", 1508, 638)
+        covers("hud_level", 194, 685)
+        covers("hud_xp", 131, 562)
+    }
 }

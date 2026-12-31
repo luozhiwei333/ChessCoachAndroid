@@ -81,6 +81,20 @@ class AgentFrameBridgeTest {
         )
         assertEquals(com.chesscoach.automation.agent.GameScreenState.IN_GAME, observation.screenState)
         assertEquals(5, observation.shop.size)
+
+        for ((frame, id, build) in listOf(
+            Triple("later-frame", "shop-test", "1.15.36"),
+            Triple("shop-frame", "wrong-profile", "1.15.36"),
+            Triple("shop-frame", "shop-test", "other-build"),
+            Triple("shop-frame", null, "1.15.36")
+        )) {
+            val rejected = HudAgentObservationAdapter.convert(
+                unknownHud, 1280, 576, frame, 1_700_000_000_000L,
+                shopEvidence = evidence, expectedCalibrationId = id, expectedGameBuild = build
+            )
+            assertTrue(rejected.shop.isEmpty())
+            assertEquals(com.chesscoach.automation.agent.GameScreenState.UNKNOWN, rejected.screenState)
+        }
     }
 
     @Test fun calibratedBoardEvidenceIsBoundToExactFrameAndBuild() {

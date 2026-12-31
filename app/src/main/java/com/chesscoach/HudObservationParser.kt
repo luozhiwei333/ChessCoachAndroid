@@ -15,8 +15,8 @@ data class OcrLine(
 )
 
 /**
- * Conservative HUD parser. Numeric values are accepted only when explicitly
- * labelled; no arbitrary screen number is guessed to be gold/HP/level.
+ * Explicit labels or independent OCR and pixel agreement in the same HUD region.
+ * The visual detector alone never confirms a game screen or an economy value.
  */
 data class HudObservation(
     val stage: ObservedValue<String>,
@@ -44,19 +44,27 @@ object HudObservationParser {
         "等待战斗结束", "金币", "等级"
     )
 
-    fun parse(lines: List<OcrLine>, imageWidth: Int, imageHeight: Int, nowMs: Long): HudObservation {
+    fun parse(lines: List<OcrLine>, imageWidth: Int, imageHeight: Int, nowMs: Long): HudObservation =
+        parseFrame(lines, imageWidth, imageHeight, nowMs, "", null)
+
+    internal fun parseFrame(
+        lines: List<OcrLine>, imageWidth: Int, imageHeight: Int, nowMs: Long,
+        frameId: String, visual: MobileHudEvidence?
+    ): HudObservation {
         val clean = lines.filterNot { line ->
             overlayMarkers.any { marker -> line.text.contains(marker, ignoreCase = true) }
         }
         val stage = parseStage(clean, imageWidth, imageHeight, nowMs)
-        val gold = parseLabelledInt(clean, listOf("金币", "金钱"), 0..200, nowMs)
-        val health = parseLabelledInt(clean, listOf("生命值", "血量"), 0..100, nowMs)
-        val level = parseLabelledInt(clean, listOf("等级", "人口"), 1..11, nowMs)
-        val experience = parseLabelledInt(clean, listOf("经验"), 0..100, nowMs)
-        val text = clean.joinToString("\n") { it.text }
         // A stage badge alone is insufficient to confirm a live game screen.
-        val likelyGame = stage.isReliable(MIN_CONFIDENCE) &&
-            gameMarkers.any { text.contains(it, ignoreCase = true) }
+        val likelyGame = stage.isReliable(MIN_CONFIDENCE) && clean.any { line ->
+            line.confidence in MIN_CONFIDENCE..1f && gameMarkers.any { line.text.contains(it) }
+        }
+        val pixels = visual?.takeIf { likelyGame && it.matches(frameId, imageWidth, imageHeight) }
+        val matches = pixels?.let { MobileHudConsensus.confirm(clean, imageWidth, imageHeight, it) }
+        val gold = parseLabelledInt(clean, listOf("金币", "金钱"), 0..200, nowMs, pixels?.gold, matches?.gold)
+        val health = parseLabelledInt(clean, listOf("生命值", "血量"), 0..100, nowMs)
+        val level = parseLabelledInt(clean, listOf("等级", "人口"), 1..11, nowMs, pixels?.level, matches?.level)
+        val experience = parseLabelledInt(clean, listOf("经验"), 0..100, nowMs, pixels?.experience, matches?.xp)
 
         return HudObservation(stage, gold, health, level, experience, likelyGame, clean.size)
     }
@@ -69,40 +77,47 @@ object HudObservationParser {
     ): ObservedValue<String> {
         if (width <= 0 || height <= 0) return unknown(nowMs)
         val pattern = Regex("(?:阶段\\s*)?([1-9]\\s*[-－.]\\s*[1-7])")
-        val candidate = lines.firstNotNullOfOrNull { line ->
+        val candidates = lines.mapNotNull { line ->
+            if (line.left < 0 || line.top < 0 || line.right > width || line.bottom > height ||
+                line.left >= line.right || line.top >= line.bottom) return@mapNotNull null
             val centerY = (line.top + line.bottom) / 2f / height
             val centerX = (line.left + line.right) / 2f / width
             // The game stage badge is in the top HUD band on the captured 1280x576 frame.
             // Keep this normalized so the same ROI works for the 2x retry bitmap.
-            if (centerY !in 0.0f..0.15f || centerX !in 0.12f..0.88f) return@firstNotNullOfOrNull null
+            if (centerY !in 0.0f..0.15f || centerX !in 0.12f..0.88f) return@mapNotNull null
             if (!line.confidence.isFinite() || line.confidence !in MIN_CONFIDENCE..1f) {
-                return@firstNotNullOfOrNull null
+                return@mapNotNull null
             }
-            val match = pattern.find(line.text) ?: return@firstNotNullOfOrNull null
-            val stage = match.groupValues[1].replace(" ", "").replace('－', '-').replace('.', '-')
+            val match = pattern.matchEntire(line.text.trim()) ?: return@mapNotNull null
+            val stage = match.groupValues[1].filterNot(Char::isWhitespace).replace('－', '-').replace('.', '-')
             stage to line.confidence
         }
-        return candidate?.let { (stage, confidence) ->
-            observed(stage, confidence, nowMs)
-        } ?: unknown(nowMs)
+        val stage = candidates.map { it.first }.distinct().singleOrNull() ?: return unknown(nowMs)
+        return observed(stage, candidates.minOf { it.second }, nowMs)
     }
 
     private fun parseLabelledInt(
         lines: List<OcrLine>,
         labels: List<String>,
         allowed: IntRange,
-        nowMs: Long
+        nowMs: Long,
+        pixelValue: Int? = null,
+        corroborated: MobileHudConsensus.Match? = null
     ): ObservedValue<Int> {
         val labelPattern = labels.joinToString("|") { Regex.escape(it) }
         val after = Regex("(?:$labelPattern)\\s*[:：]?\\s*(\\d{1,3})", RegexOption.IGNORE_CASE)
         val before = Regex("(\\d{1,3})\\s*(?:$labelPattern)", RegexOption.IGNORE_CASE)
-        for (line in lines) {
-            val match = after.find(line.text) ?: before.find(line.text) ?: continue
-            val value = match.groupValues[1].toIntOrNull() ?: continue
-            if (!line.confidence.isFinite() || line.confidence !in MIN_CONFIDENCE..1f) continue
-            if (value in allowed) return observed(value, line.confidence, nowMs)
-        }
-        return unknown(nowMs)
+        val votes = lines.mapNotNull { line ->
+            if (line.confidence !in MIN_CONFIDENCE..1f) return@mapNotNull null
+            val text = line.text.trim()
+            // Reject prices and offers such as "购买经验 4" and "获得 10 金币".
+            val match = after.matchEntire(text) ?: before.matchEntire(text) ?: return@mapNotNull null
+            val value = match.groupValues[1].toIntOrNull() ?: return@mapNotNull null
+            MobileHudConsensus.Match(value, line.confidence)
+        } + listOfNotNull(corroborated)
+        val value = votes.map { it.value }.distinct().singleOrNull() ?: return unknown(nowMs)
+        if (value !in allowed || (pixelValue != null && pixelValue != value)) return unknown(nowMs)
+        return observed(value, votes.minOf { it.confidence }, nowMs)
     }
 
     private fun <T> observed(value: T, confidence: Float, nowMs: Long) =

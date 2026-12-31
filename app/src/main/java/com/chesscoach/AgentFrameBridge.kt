@@ -32,19 +32,22 @@ object HudAgentObservationAdapter {
         fun <T> value(observed: ObservedValue<T>) = RecognizedValue(
             observed.value, observed.confidence, observed.source.name, frameId
         )
+        val verifiedShop = if (expectedCalibrationId != null && expectedGameBuild != null) {
+            CalibratedShopObservationAdapter.convert(
+                shopEvidence, frameId, expectedCalibrationId, expectedGameBuild
+            )
+        } else emptyList()
         return GameObservation(
             frame = frame,
-            screenState = if (hud.isLikelyGameScreen || shopEvidence != null) GameScreenState.IN_GAME else GameScreenState.UNKNOWN,
+            screenState = if (hud.isLikelyGameScreen || verifiedShop.size == 5) {
+                GameScreenState.IN_GAME
+            } else GameScreenState.UNKNOWN,
             stage = value(hud.stage),
             gold = value(hud.gold),
             health = value(hud.health),
             level = value(hud.level),
             experience = value(hud.experience),
-            shop = if (expectedCalibrationId != null && expectedGameBuild != null) {
-                CalibratedShopObservationAdapter.convert(
-                    shopEvidence, frameId, expectedCalibrationId, expectedGameBuild
-                )
-            } else emptyList(),
+            shop = verifiedShop,
             board = if (expectedBoardCalibrationId != null && expectedGameBuild != null) {
                 CalibratedBoardObservationAdapter.convert(
                     boardEvidence, frameId, expectedBoardCalibrationId, expectedGameBuild
@@ -233,15 +236,16 @@ object AgentFrameEncoder {
     ): CapturedAgentFrame? {
         if (frameId.isBlank() || captureSessionId.isBlank()) return null
         if (!hud.isLikelyGameScreen && shopEvidence == null) return null
-        val output = ByteArrayOutputStream()
-        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)) return null
-        val bytes = output.toByteArray()
-        if (bytes.isEmpty() || bytes.size > 8_000_000) return null
         if (capturedAtEpochMs <= 0L || capturedAtEpochMs > System.currentTimeMillis()) return null
         val observation = HudAgentObservationAdapter.convert(
             hud, bitmap.width, bitmap.height, frameId, capturedAtEpochMs, shopEvidence,
             expectedCalibrationId, expectedGameBuild, boardEvidence, expectedBoardCalibrationId
         )
+        if (observation.screenState != GameScreenState.IN_GAME) return null
+        val output = ByteArrayOutputStream()
+        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)) return null
+        val bytes = output.toByteArray()
+        if (bytes.isEmpty() || bytes.size > 8_000_000) return null
         val payload = CloudFramePayload(
             frameId = frameId,
             mimeType = "image/jpeg",
