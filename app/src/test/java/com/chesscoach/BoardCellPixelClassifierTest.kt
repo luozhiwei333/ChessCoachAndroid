@@ -96,6 +96,65 @@ class BoardCellPixelClassifierTest {
         assertTrue(result.assessments.all { it.confidence >= 0.90f })
     }
 
+    private fun localChange(cell: Int, tile: Int): IntArray {
+        val bounds = roiFor(cell)
+        val x = (bounds.left * width).toInt()
+        val y = (bounds.top * height).toInt()
+        val w = kotlin.math.ceil(bounds.right * width).toInt() - x
+        val h = kotlin.math.ceil(bounds.bottom * height).toInt() - y
+        val tx = tile % 4
+        val ty = tile / 4
+        val pixels = emptyFrame()
+        for (row in y + ty * h / 4 until y + (ty + 1) * h / 4) {
+            for (col in x + tx * w / 4 until x + (tx + 1) * w / 4) {
+                pixels[row * width + col] = 0xff808080.toInt()
+            }
+        }
+        return pixels
+    }
+
+    @Test fun localizedChangeVetoesOnlyTheAffectedEmptyCell() {
+        val trusted = requireNotNull(profile())
+        for (cell in listOf(0, 27, 28, 36)) for (tile in 0 until 16) {
+            val pixels = localChange(cell, tile)
+            val patch = BoardCellPixelClassifier.describePatch(width, height, pixels, roiFor(cell))!!
+            val distance = patch.map { kotlin.math.abs(it - 96f / 255f) }.average()
+            assertTrue(1.0 - distance / 0.10 >= 0.90)
+            val result = classify(pixels, trusted)
+            assertTrue(result.accepted)
+            assertEquals(BoardScanState.UNKNOWN, result.assessments[cell].state)
+            assertEquals(0f, result.assessments[cell].confidence, 0f)
+            assertEquals(36, result.assessments.count { it.state == BoardScanState.EMPTY })
+        }
+    }
+
+    @Test fun localVetoDoesNotTurnContradictoryEvidenceIntoOccupancy() {
+        val evidence = BoardCellPositiveEvidence(
+            BoardScanRegion.BENCH, 8, "frame-1", "device-cal-1", 0.99f
+        )
+        val result = classify(localChange(36, 15), positives = listOf(evidence))
+        assertEquals(BoardScanState.UNKNOWN, result.assessments.last().state)
+        assertEquals(0f, result.assessments.last().confidence, 0f)
+    }
+
+    @Test fun minorUniformDriftRemainsEmpty() {
+        val result = classify(IntArray(width * height) { 0xff616161.toInt() })
+        assertEquals(37, result.assessments.count { it.state == BoardScanState.EMPTY })
+    }
+
+    @Test fun transientTileChangeCannotPolluteStableCalibration() {
+        fun calibrate(middle: IntArray) =
+            BoardCellEmptyAppearanceProfile.fromStableExplicitlyLabeledEmptyFrames(
+                listOf(emptyFrame(), middle, emptyFrame()).mapIndexed { i, pixels ->
+                    BoardCellEmptyFrameSample("frame-$i", "a".repeat(64), 100L + i * 700L,
+                        width, height, "cn-s19-build", pixels)
+                },
+                width, height, "cn-s19-build", geometry(), (0 until 37).map(::roiFor), true
+            )
+        assertTrue(calibrate(emptyFrame()) != null)
+        assertTrue(calibrate(localChange(28, 5)) == null)
+    }
+
     @Test fun changedAppearanceWithoutPositiveUnitEvidenceStaysUnknown() {
         val pixels = emptyFrame()
         val left = (roi.left * width).toInt()

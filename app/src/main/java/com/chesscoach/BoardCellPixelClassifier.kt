@@ -220,7 +220,8 @@ class BoardCellEmptyAppearanceProfile private constructor(
                 val stable = descriptors.all { descriptor ->
                     descriptor.indices.sumOf { component ->
                         kotlin.math.abs(descriptor[component] - mean[component]).toDouble()
-                    }.div(descriptor.size) <= stabilityMeanDifference.toDouble()
+                    }.div(descriptor.size) <= stabilityMeanDifference.toDouble() &&
+                        BoardCellPixelClassifier.tilesWithinLimit(descriptor, mean, stabilityMeanDifference)
                 }
                 if (!stable) return null
                 val region = if (index < 28) BoardScanRegion.BOARD else BoardScanRegion.BENCH
@@ -319,6 +320,20 @@ object BoardCellPixelClassifier {
         val accepted: Boolean,
         val reason: String
     )
+
+    // A small changed area can disappear in the mean over all 16 tiles.
+    // This veto only removes empty evidence. It cannot prove occupancy.
+    internal fun tilesWithinLimit(
+        patch: List<Float>, reference: List<Float>, limit: Float
+    ): Boolean {
+        for (i in 0 until DESCRIPTOR_SIZE step 3) {
+            val delta = kotlin.math.abs(patch[i] - reference[i]) +
+                kotlin.math.abs(patch[i + 1] - reference[i + 1]) +
+                kotlin.math.abs(patch[i + 2] - reference[i + 2])
+            if (delta > 3f * limit) return false
+        }
+        return true
+    }
 
     fun describePatch(
         width: Int,
@@ -459,7 +474,9 @@ object BoardCellPixelClassifier {
                     emptyMatch && distance != null && reference != null -> {
                         val similarity = (1f - distance / reference.maximumMeanDifference)
                             .coerceIn(0f, 1f)
-                        if (similarity >= minimumConfidence) {
+                        if (similarity >= minimumConfidence && patch != null &&
+                            tilesWithinLimit(patch, reference.rgbGridDescriptor, reference.maximumMeanDifference)
+                        ) {
                             state = BoardScanState.EMPTY
                             confidence = similarity
                         } else {
