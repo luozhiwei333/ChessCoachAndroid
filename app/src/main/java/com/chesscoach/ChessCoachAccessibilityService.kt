@@ -100,6 +100,30 @@ class ChessCoachAccessibilityService : AccessibilityService() {
 
         fun isAutomationEnabled(): Boolean = automationEnabled.get()
 
+        /** Best-effort visibility check of the interactive windows on the default display.
+         * No window/package metadata is persisted. Missing or ambiguous bounds fail closed.
+         */
+        fun isTargetPointClear(x: Float, y: Float): Boolean {
+            val service = instance ?: return false
+            return try {
+                val metrics = DisplayMetrics()
+                @Suppress("DEPRECATION")
+                (service.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+                val point = NormalizedScreenCoordinates.map(x, y, metrics.widthPixels, metrics.heightPixels)
+                    ?: return false
+                val observed = service.windows.map { window ->
+                    val bounds = android.graphics.Rect()
+                    window.getBoundsInScreen(bounds)
+                    val target = window.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+                        try { window.root?.packageName?.toString() == TARGET_GAME_PACKAGE }
+                        catch (_: Exception) { false }
+                    TrialWindowSafety.Window(window.id, window.layer, target,
+                        bounds.left, bounds.top, bounds.right, bounds.bottom)
+                }
+                instance === service && TrialWindowSafety.isClear(point, observed)
+            } catch (_: Exception) { false }
+        }
+
         fun tap(
             x: Float,
             y: Float,

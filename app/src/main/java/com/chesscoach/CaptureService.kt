@@ -111,7 +111,8 @@ class CaptureService : Service() {
             panel.getLocationOnScreen(xy)
             val margin = dp(10)
             return !(item.x * w in (xy[0] - margin).toFloat()..(xy[0] + panel.width + margin).toFloat() &&
-                item.y * h in (xy[1] - margin).toFloat()..(xy[1] + panel.height + margin).toFloat())
+                item.y * h in (xy[1] - margin).toFloat()..(xy[1] + panel.height + margin).toFloat()) &&
+                ChessCoachAccessibilityService.isTargetPointClear(item.x, item.y)
         }
         if (!active() || !visibleTarget() || ChessCoachAccessibilityService.isAutomationEnabled())
             return notice("目标被遮挡、画面变化或执行器忙，已停止")
