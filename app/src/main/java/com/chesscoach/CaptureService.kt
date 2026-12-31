@@ -1068,7 +1068,7 @@ class CaptureService : Service() {
                                 pendingTrial = null
                                 val message = "金币 ${pending.offer.gold} → $balance，持有棋子仍待核实"
                                 log("SHOP_TRIAL $message")
-                                android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+                                android.widget.Toast.makeText(this@CaptureService, message, android.widget.Toast.LENGTH_LONG).show()
                             }
                         }
                     }
