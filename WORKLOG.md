@@ -2129,3 +2129,8 @@ For each future work session, append:
 ## 2026-12-31 — Marker experiment results and handoff refresh
 - Replay 52973106994 / job 164013663212 succeeded. Baseline 94/99; replicated border 94/99; grayscale CLAHE 95/99 (one rescue, no observed regression); grayscale 94/99 (one uncertain, four disagreements). Joint baseline 87/91. No runtime change justified by a single rescue on reused samples; retain original gate and evaluate independent samples before adopting CLAHE.
 - Handoff document refreshed in ae9ce93f49a339fa42412c4744c027271cb9681d. Android run 52973122376 cancelled; subsequent 52973445474 failed at WORKLOG freshness before compilation because the handoff-only commit did not update WORKLOG. This checkpoint updates WORKLOG; verify the next exact-HEAD run. Last verified APK remains artifact 18332996075. No new device evidence or production code changes.
+
+
+## 2026-12-31 — Board occlusion conflict regression
+- Read actual BoardFrameScanAssembler and existing tests. Existing assembler already converts explicit occlusion and duplicate assessments to UNKNOWN. Added regression in 399ad765c23c4e700f5e4060ca8041784f248ee3 covering conflicting EMPTY/OCCLUDED evidence at first/last board and bench cells in both input orders, asserting incomplete coverage, UNKNOWN and zero confidence.
+- Test-only change; no runtime occlusion producer or device validation. CI pending. Next inspect upstream pixel evidence producer rather than duplicate existing assembler safeguards.
