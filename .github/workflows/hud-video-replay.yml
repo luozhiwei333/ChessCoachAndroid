@@ -8,7 +8,7 @@ on:
     paths:
       - '.github/workflows/hud-video-replay.yml'
       - 'tools/hud/**'
-      - 'app/src/main/java/com/chesscoach/MobileHudReader.java'
+      - 'app/src/main/java/com/chesscoach/MobileHud*.java'
 
 permissions:
   contents: read
@@ -29,11 +29,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - name: Verify recording and stream each 1 Hz sample through the Android reader
         shell: bash
         run: |
           set -euo pipefail
-          javac -d "$RUNNER_TEMP" app/src/main/java/com/chesscoach/MobileHudReader.java tools/hud/*.java
+          javac -d "$RUNNER_TEMP" app/src/main/java/com/chesscoach/MobileHud*.java tools/hud/*.java
           if ! command -v ffmpeg >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y ffmpeg
@@ -43,4 +46,11 @@ jobs:
           echo 'a8b1bbccc009645feb87d8008ad8e34e2e36fd4c72cf3b48a28a71bb48b3479b  match.mp4' | sha256sum -c -
           ffmpeg -nostdin -hide_banner -loglevel error -i match.mp4 -an \
             -vf 'fps=1,scale=1280:576:flags=bilinear' -pix_fmt bgra -f rawvideo - |
-            java -cp "$RUNNER_TEMP" com.chesscoach.HudVideoSweep
+            java -cp "$RUNNER_TEMP" com.chesscoach.HudVideoSweep "$RUNNER_TEMP/hud-crops"
+      - name: Measure PP-OCRv6 single-line agreement on the labelled counters
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/download_ppocrv6_models.sh
+          python3 -m pip install --quiet numpy==1.26.4 opencv-python-headless==4.10.0.84 "onnxruntime>=1.21,<1.22" PyYAML==6.0.2
+          python3 tools/hud/score_ocr.py "$RUNNER_TEMP/hud-crops"

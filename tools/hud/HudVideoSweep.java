@@ -6,12 +6,25 @@ import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
 import java.util.HashMap;
 import java.util.Map;
 
 /** Offline 1 Hz replay. No frame, name, avatar or free-form OCR output leaves the runner. */
 public final class HudVideoSweep {
+    private static void writeCrop(Path dir, int second, int[] pixels, MobileHudCrop.Field field,
+                                  Integer value) throws IOException {
+        MobileHudCrop box = MobileHudCrop.forField(field, 1280, 576, value);
+        if (box == null) return;
+        int w = box.right - box.left, h = box.bottom - box.top;
+        BufferedImage crop = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        crop.setRGB(0, 0, w, h, pixels, box.top * 1280 + box.left, 1280);
+        ImageIO.write(crop, "png", dir.resolve(second + "-" + field + ".png").toFile());
+    }
+
     public static void main(String[] args) throws IOException {
+        Path dir = args.length > 0 ? Files.createDirectories(Path.of(args[0])) : null;
         Map<Integer, String[]> labels = new HashMap<>();
         for (String line : Files.readAllLines(Path.of("tools/hud/timeline.csv"))) {
             if (line.startsWith("second,")) continue;
@@ -42,6 +55,12 @@ public final class HudVideoSweep {
                 String[] row = labels.remove(count);
                 if (row != null) {
                     scores.add("second=" + count, java.util.Arrays.copyOfRange(row, 1, 5), r, true);
+                    if (dir != null && (r.gold != null || r.level != null || r.experience != null)) {
+                        writeCrop(dir, count, pixels, MobileHudCrop.Field.PURCHASE, 1);
+                        writeCrop(dir, count, pixels, MobileHudCrop.Field.GOLD, r.gold);
+                        writeCrop(dir, count, pixels, MobileHudCrop.Field.LEVEL, r.level);
+                        writeCrop(dir, count, pixels, MobileHudCrop.Field.XP, r.experience);
+                    }
                 }
                 count++;
             }

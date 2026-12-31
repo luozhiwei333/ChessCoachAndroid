@@ -25,7 +25,7 @@ From the repository root run
 
 ```sh
 mkdir -p /tmp/hud-replay
-javac -d /tmp/hud-replay app/src/main/java/com/chesscoach/MobileHudReader.java tools/hud/*.java
+javac -d /tmp/hud-replay app/src/main/java/com/chesscoach/MobileHud*.java tools/hud/*.java
 java -Xmx384m -cp /tmp/hud-replay com.chesscoach.HudReplay /path/to/windows.zip --verbose
 ```
 
@@ -49,3 +49,15 @@ inside the ten original windows. All 113 points are from the same match.
 Verify questionable labels against the original video before changing them.
 The test fails on a wrong number, any emission in a negative region, a partial
 decode, or coverage below 85% of readable labels per field or complete economy.
+
+## Targeted PP-OCRv6 check
+
+For the 113 labelled timestamps, the sweep can write small, temporary counter
+regions on the runner. The optional directory argument enables this. The
+coordinates are shared with Android in MobileHudCrop. The follow-up step uses
+the existing model verification script and a desktop ONNX Runtime session.
+Only counts are logged. No crop is uploaded. The scorer uses the Android
+RGB normalization, height 48, greedy CTC and 0.90 threshold. A joint match
+requires a legible purchase-button caption plus every visible economy value.
+This separate experiment does not exercise full-screen text detection, stage,
+frame freshness or Android device performance.
