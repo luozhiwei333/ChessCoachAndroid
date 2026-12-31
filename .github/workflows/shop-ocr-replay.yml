@@ -53,3 +53,4 @@ jobs:
           python3 -m pip install --quiet numpy==1.26.4 opencv-python-headless==4.10.0.84 "onnxruntime>=1.21,<1.22" PyYAML==6.0.2 "Pillow>=10,<12"
           python3 tools/shop/score_shop_ocr.py "$RUNNER_TEMP/jcc-native.zip"
           python3 tools/shop/score_shop_holdout.py "$RUNNER_TEMP/jcc-expanded.zip"
+          python3 tools/shop/score_shop_price_jitter.py "$RUNNER_TEMP/jcc-native.zip" "$RUNNER_TEMP/jcc-expanded.zip"
