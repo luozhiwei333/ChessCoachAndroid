@@ -56,6 +56,17 @@ class OCREngine(
         return runWithOwnedMat(srcMat)
     }
 
+    // ChessCoach extension: the caller already located a single small line.
+    // Reuse the loaded model and decoder without another full detection pass.
+    internal fun recognizeLine(bitmap: Bitmap): Pair<String, Float>? {
+        val mat = BitmapUtils.bitmapToBGRMat(bitmap)
+        return try {
+            if (mat.empty()) null else recognitionEngine.recognize(listOf(mat)).texts.singleOrNull()
+        } finally {
+            mat.release()
+        }
+    }
+
     fun run(imageBytes: ByteArray): OCREngineResult {
         val srcMat = BitmapUtils.imdecodeBGR(imageBytes)
         if (srcMat.empty()) {

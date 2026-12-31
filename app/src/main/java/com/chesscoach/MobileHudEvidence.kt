@@ -1,5 +1,7 @@
 package com.chesscoach
 
+import com.chesscoach.MobileHudCrop.Field
+
 /**
  * One capture only. Pixel candidates do not assert game state or get assigned
  * synthetic confidence. OCR must independently read the counter in its own box.
@@ -62,6 +64,17 @@ internal object MobileHudConsensus {
     private val coin = Region(.938, .886, .021, .025)
     private val badge = Region(.121, .952, .010, .021)
     private val fraction = Region(.082, .780, .019, .020)
+
+    fun hasLine(field: Field, lines: List<OcrLine>, width: Int, height: Int): Boolean {
+        val (region, pattern) = when (field) {
+            Field.PURCHASE -> purchase to buyXp
+            Field.GOLD -> coin to goldPattern
+            Field.LEVEL -> badge to levelPattern
+            Field.XP -> fraction to xpPattern
+        }
+        return lines.any { region.contains(it, width, height) &&
+            pattern.matches(it.text.filterNot(Char::isWhitespace)) }
+    }
 
     data class Match(val value: Int, val confidence: Float)
     data class Result(val gold: Match?, val level: Match?, val xp: Match?)

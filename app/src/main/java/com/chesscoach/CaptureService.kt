@@ -843,6 +843,8 @@ class CaptureService : Service() {
                                 selectedEngine = if (enlargedBitmap != null) "MLKit-fallback" else "MLKit-fallback-source"
                             }
                         }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
                     } catch (paddleError: Exception) {
                         log("PP-OCRv6 推理失败，回退 ML Kit：${paddleError.message}")
                         if (enlargedBitmap == null) {
@@ -864,13 +866,43 @@ class CaptureService : Service() {
                     selectedHeight = fallbackBitmap.height
                 }
 
-                if (!recognitionEnabled || boardCalibrationActive || shopCalibrationActive ||
-                    !CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId)
-                ) return@launch
-                val agentHud = HudObservationParser.parseFrame(
+                fun frameActive() = recognitionEnabled && !boardCalibrationActive && !shopCalibrationActive &&
+                    CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId)
+                if (!frameActive()) return@launch
+                var agentHud = HudObservationParser.parseFrame(
                     selectedLines, selectedWidth, selectedHeight, capturedAtElapsedMs,
                     captureFrameId, hudPixels
                 )
+                val counters = hudPixels
+                if (paddle != null && selectedEngine == "PP-OCRv6" && counters != null &&
+                    agentHud.stage.isReliable()
+                ) {
+                    try {
+                        val started = SystemClock.elapsedRealtime()
+                        var attempts = 0
+                        val extra = MobileHudRetry.readMissing(
+                            selectedLines, selectedWidth, selectedHeight, captureFrameId,
+                            counters, capturedAtElapsedMs, { SystemClock.elapsedRealtime() }, ::frameActive
+                        ) { box ->
+                            attempts++
+                            paddle.recognizeLine(sourceBitmap, box)
+                        }
+                        if (extra.isNotEmpty()) {
+                            agentHud = HudObservationParser.parseFrame(
+                                selectedLines + extra, selectedWidth, selectedHeight,
+                                capturedAtElapsedMs, captureFrameId, counters
+                            )
+                        }
+                        if (attempts > 0) log("HUD_RETRY attempts=$attempts acceptedLines=${extra.size} " +
+                            "elapsedMs=${SystemClock.elapsedRealtime() - started}")
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Keep valid full-frame OCR if an optional crop fails.
+                        log("HUD_RETRY unavailable")
+                    }
+                }
+                if (!frameActive()) return@launch
                 // One identity follows this exact captured bitmap through both cloud-frame
                 // encoding and OCR diagnostics; later shop validation must reuse this ID.
                 val shopAnalysis = analyzeShopFrame(
@@ -894,7 +926,12 @@ class CaptureService : Service() {
                     log("OBSERVATION_SKIPPED reason=capture_session_not_current frame=$captureFrameId")
                     return@launch
                 }
-                val agentFrame = AgentFrameEncoder.encode(
+                fun stillFresh() = CaptureFrameFreshness.isFresh(
+                    capturedAtElapsedMs, SystemClock.elapsedRealtime(), 1_500L
+                )
+                // Unknown foreground may run local OCR, never needs an encoded payload.
+                val agentFrame = if (initialForegroundStatus != "target_game_foreground" ||
+                    !stillFresh()) null else AgentFrameEncoder.encode(
                     sourceBitmap, agentHud, captureFrameId,
                     captureSessionId = frameCaptureSessionId,
                     capturedAtEpochMs = capturedAtEpochMs,
@@ -913,7 +950,13 @@ class CaptureService : Service() {
                                 "capture_session_not_current"
                             initialForegroundStatus != "target_game_foreground" ->
                                 "capture_foreground_not_verified"
-                            else -> ChessCoachAccessibilityService.foregroundStatusCode()
+                            boardCalibrationActive || shopCalibrationActive -> "calibration_in_progress"
+                            else -> {
+                                val focus = ChessCoachAccessibilityService.foregroundStatusCode()
+                                if (focus == "target_game_foreground" && !stillFresh()) {
+                                    "capture_frame_expired"
+                                } else focus
+                            }
                         }
                     },
                     nullFrameReason = {
@@ -921,15 +964,19 @@ class CaptureService : Service() {
                         else "hud_not_likely_game_screen"
                     }
                 )
+                val frameAgeMs = (SystemClock.elapsedRealtime() - capturedAtElapsedMs).coerceAtLeast(0L)
                 val publicationResult = gateRejection
                 if (publicationResult == null && agentFrame != null) {
-                    recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.SUCCEEDED, "frame_published")
+                    recordAgentDiagnostic(
+                        AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.SUCCEEDED,
+                        "frame_published", frameAgeMs
+                    )
                     log("AGENT_FRAME_READY frame=${agentFrame.observation.frame.frameId} size=${sourceBitmap.width}x${sourceBitmap.height} shop=${agentFrame.observation.shop.size} board=${agentFrame.observation.board.size} image+HUD+verified_shop")
                 } else {
                     recordAgentDiagnostic(
                         AgentDiagnosticEvent.Category.OBSERVATION,
                         AgentDiagnosticEvent.Outcome.REJECTED,
-                        publicationResult ?: "agent_frame_encoder_rejected"
+                        publicationResult ?: "agent_frame_encoder_rejected", frameAgeMs
                     )
                 }
 
@@ -961,6 +1008,8 @@ class CaptureService : Service() {
                 )
                 log("MEMORY_GUARD recognition_paused_after_oom")
                 showOverlay("设备内存不足\\n识别已暂停，请重新启动")
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 log("识别启动/推理异常：${e.message}")
                 showOverlay("教练运行中\\n画面识别暂不可用")
@@ -1954,7 +2003,8 @@ class CaptureService : Service() {
     private fun recordAgentDiagnostic(
         category: AgentDiagnosticEvent.Category,
         outcome: AgentDiagnosticEvent.Outcome,
-        reasonCode: String
+        reasonCode: String,
+        frameAgeMs: Long? = null
     ) {
         try {
             agentDiagnosticJournal.record(
@@ -1962,7 +2012,8 @@ class CaptureService : Service() {
                     timestampEpochMs = System.currentTimeMillis(),
                     category = category,
                     outcome = outcome,
-                    reasonCode = reasonCode
+                    reasonCode = reasonCode,
+                    frameAgeMs = frameAgeMs
                 )
             )
         } catch (_: Exception) {

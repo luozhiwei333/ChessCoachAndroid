@@ -7,6 +7,8 @@ import com.paddle.ocr.PaddleOCR
 import com.paddle.ocr.PaddleOCRConfig
 import com.paddle.ocr.model.OCRRunResult
 import com.paddle.ocr.util.OpenCVUtils
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Thin app adapter around PaddlePaddle's official Android PP-OCRv6 SDK.
@@ -14,7 +16,10 @@ import com.paddle.ocr.util.OpenCVUtils
  */
 class PaddleOcrEngine(context: Context) {
     private val appContext = context.applicationContext
-    private var engine: PaddleOCR? = null
+    // Cancellation does not interrupt a native ORT call. Service teardown
+    // must wait for either full-frame or single-line inference to return.
+    private val sessionLock = Mutex()
+    @Volatile private var engine: PaddleOCR? = null
 
     val isReady: Boolean
         get() = engine != null
@@ -43,13 +48,27 @@ class PaddleOcrEngine(context: Context) {
         )
     }
 
-    suspend fun recognize(bitmap: Bitmap): OCRRunResult {
-        val readyEngine = checkNotNull(engine) { "PP-OCRv6 is not initialized" }
-        return readyEngine.recognize(bitmap)
+    suspend fun recognize(bitmap: Bitmap): OCRRunResult = sessionLock.withLock {
+        checkNotNull(engine) { "PP-OCRv6 is not initialized" }.recognize(bitmap)
     }
 
-    suspend fun release() {
-        engine?.release()
+    internal suspend fun recognizeLine(source: Bitmap, box: MobileHudCrop): Pair<String, Float>? =
+        sessionLock.withLock {
+            val ready = engine ?: return@withLock null
+            if (box.left !in 0 until box.right || box.right > source.width ||
+                box.top !in 0 until box.bottom || box.bottom > source.height) return@withLock null
+            val crop = Bitmap.createBitmap(source, box.left, box.top, box.right - box.left, box.bottom - box.top)
+            try {
+                ready.recognizeLine(crop)
+            } finally {
+                if (crop !== source) crop.recycle()
+            }
+        }
+
+    suspend fun release() = sessionLock.withLock {
+        val current = engine
         engine = null
+        current?.release()
+        Unit
     }
 }
