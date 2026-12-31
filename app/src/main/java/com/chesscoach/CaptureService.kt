@@ -164,6 +164,7 @@ class CaptureService : Service() {
     @Volatile private var boardCalibrationActive = false
     @Volatile private var lastShopQualityDiagnosticReason: String? = null
     @Volatile private var lastShopAnalysisDiagnosticReason: String? = null
+    @Volatile private var lastShopCoverage: String? = null
     @Volatile private var lastHudAvailability: String? = null
     @Volatile private var lastBoardScanDiagnosticReason: String? = null
     @Volatile private var overlayCollapsed = false
@@ -254,7 +255,8 @@ class CaptureService : Service() {
         val stableRow: ShopRowStabilityTracker.StableCandidate?,
         val calibration: ShopRegionCalibration?,
         val validationReason: String?,
-        val evidence: FrameShopEvidence?
+        val evidence: FrameShopEvidence?,
+        val coverage: ShopNameCoverage.Result? = null
     )
     private var lastCaptureMetricsLogAt = 0L
     private var recognizerCreated = false
@@ -1087,13 +1089,19 @@ class CaptureService : Service() {
                     val calibration = shopAnalysis.calibration
                     val stable = shopAnalysis.stableRow
                     val first = stable?.row?.candidates?.minByOrNull { it.normalizedCenterX }
+                    val quote = shopAnalysis.coverage?.exactQuote()
+                    val verifiedQuote = shopAnalysis.evidence?.slots?.sortedBy { it.slotIndex }?.mapNotNull {
+                        val id = it.unitId
+                        val cost = it.cost
+                        if (id != null && cost != null) ShopNameCoverage.Key(id, cost) else null
+                    }
                     if (balance != null && stage != null && calibration != null && stable != null && first != null &&
                         stable.changedSlotIndices.isEmpty() && first.matchMethod == "exact" &&
-                        shopAnalysis.evidence != null && agentFrame.observation.shop.size == 5) {
+                        quote != null && quote == verifiedQuote && agentFrame.observation.shop.size == 5) {
                         trialCandidate = ShopTrial.Sample(ShopTrial.Offer(frameCaptureSessionId,
                             calibration.calibrationId, first.championName, first.cost, balance,
                             calibration.slotCentersX.first(), calibration.slotCenterY,
-                            calibration.screenAspectRatio, stage), captureFrameId, capturedAtElapsedMs, frameTrialGeneration)
+                            calibration.screenAspectRatio, stage, quote), captureFrameId, capturedAtElapsedMs, frameTrialGeneration)
                     }
                     val pending = pendingTrial
                     if (pending != null) {
@@ -1106,7 +1114,15 @@ class CaptureService : Service() {
                                     captureFrameId, capturedAtElapsedMs, stage, balance, SystemClock.elapsedRealtime())
                                 val message = when (result) {
                                     ShopTrial.GoldEvidence.WAIT -> null
-                                    ShopTrial.GoldEvidence.EXPECTED_COST -> "金币扣减与价格一致，持有棋子仍待核实"
+                                    ShopTrial.GoldEvidence.EXPECTED_COST -> when (
+                                        shopAnalysis.coverage?.compareFirstAfter(pending.sample.offer.quote)
+                                    ) {
+                                        ShopNameCoverage.FirstLabelChange.ABSENT_WITH_OTHERS_UNCHANGED ->
+                                            "金币扣减与价格一致，第一格未读到标签、另四格一致，持有仍待核实"
+                                        ShopNameCoverage.FirstLabelChange.UNCHANGED ->
+                                            "金币扣减与价格一致，但第一格原标签仍可见，结果未知"
+                                        else -> "金币扣减与价格一致，商店变化或持有棋子仍待核实"
+                                    }
                                     ShopTrial.GoldEvidence.DIFFERENT_CHANGE -> "金币变化与价格不一致，购买结果未知"
                                     ShopTrial.GoldEvidence.CONTEXT_CHANGED -> "对局阶段或采集状态变化，购买结果未知"
                                 }
@@ -1440,7 +1456,15 @@ class CaptureService : Service() {
                 analysisCode
             )
         }
-        return ShopFrameAnalysis(candidates, allRows, candidateRows, stable, calibration, reason, evidence)
+        val coverage = if (calibration != null && visualQuality != null) {
+            ShopNameCoverage.inspect(candidates, calibration, frameWidth, frameHeight, gameBuild, visualQuality)
+        } else null
+        val coverageCode = coverage?.slots?.joinToString("_") { it.state.name } ?: "unavailable"
+        if (coverageCode != lastShopCoverage) {
+            lastShopCoverage = coverageCode
+            log("SHOP_NAME_COVERAGE slots=$coverageCode; diagnostic_only=true")
+        }
+        return ShopFrameAnalysis(candidates, allRows, candidateRows, stable, calibration, reason, evidence, coverage)
     }
 
     private data class GameState(

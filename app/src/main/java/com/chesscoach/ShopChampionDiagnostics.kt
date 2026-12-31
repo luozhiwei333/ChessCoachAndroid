@@ -39,15 +39,17 @@ object ShopChampionDiagnostics {
             .sortedByDescending { normalize(it.key).length }
             .filter { normalize(it.key).length >= 2 }
         return lines.mapNotNull { line ->
-            if (line.confidence < minConfidence) return@mapNotNull null
+            if (!line.confidence.isFinite() || line.confidence !in minConfidence..1f ||
+                line.left < 0 || line.top < 0 || line.right > imageWidth || line.bottom > imageHeight ||
+                line.left >= line.right || line.top >= line.bottom) return@mapNotNull null
             val text = normalize(line.text)
             val match = findChampionMatch(text, aliases) ?: return@mapNotNull null
             Candidate(
                 championId = match.entry.id,
                 championName = match.entry.name,
                 cost = match.entry.cost,
-                normalizedCenterX = ((line.left + line.right) / 2f / imageWidth).coerceIn(0f, 1f),
-                normalizedCenterY = ((line.top + line.bottom) / 2f / imageHeight).coerceIn(0f, 1f),
+                normalizedCenterX = ((line.left.toFloat() + line.right) / 2f / imageWidth).coerceIn(0f, 1f),
+                normalizedCenterY = ((line.top.toFloat() + line.bottom) / 2f / imageHeight).coerceIn(0f, 1f),
                 confidence = (line.confidence * match.identityScore).coerceIn(0f, 1f),
                 text = line.text,
                 normalizedBoxWidth = ((line.right - line.left).coerceAtLeast(0)).toFloat() / imageWidth,

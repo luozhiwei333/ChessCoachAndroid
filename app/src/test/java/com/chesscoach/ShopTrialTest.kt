@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ShopTrialTest {
-    private val offer = ShopTrial.Offer("s", "cal", "贾克斯", 2, 10, .22f, .3f, 2.2f, "2-1")
+    private val offer = ShopTrial.Offer("s", "cal", "贾克斯", 2, 10, .22f, .3f, 2.2f, "2-1", (0..4).map { ShopNameCoverage.Key("unit$it", 2) })
     private val first = ShopTrial.Sample(offer, "a", 900L)
     private val next = ShopTrial.Sample(offer, "b", 1800L)
     @Test fun requiresNewCaptureAndLocksAfterOneAttempt() {
@@ -17,7 +17,7 @@ class ShopTrialTest {
     }
     @Test fun changesAlwaysRequireReview() {
         for (other in listOf(offer.copy(session="b"), offer.copy(name="巴德"), offer.copy(gold=9),
-            offer.copy(calibration="new"), offer.copy(x=.3f), offer.copy(stage="2-2"))) {
+            offer.copy(calibration="new"), offer.copy(x=.3f), offer.copy(stage="2-2"), offer.copy(quote=offer.quote.mapIndexed { i, key -> if (i == 4) key.copy(championId="other") else key }))) {
             val gate = ShopTrial()
             gate.press(first, 1000)
             assertEquals(ShopTrial.Decision.REVIEW, gate.press(next.copy(offer=other), 2000))

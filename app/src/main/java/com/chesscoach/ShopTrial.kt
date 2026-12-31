@@ -5,7 +5,7 @@ internal class ShopTrial {
     data class Offer(
         val session: String, val calibration: String, val name: String,
         val cost: Int, val gold: Int, val x: Float, val y: Float, val aspect: Float,
-        val stage: String
+        val stage: String, val quote: List<ShopNameCoverage.Key>
     )
     data class Sample(val offer: Offer, val frame: String, val captured: Long, val generation: Long = 0L)
     data class Pending(val sample: Sample, val completedAt: Long)
@@ -39,7 +39,8 @@ internal class ShopTrial {
     fun valid(sample: Sample, now: Long): Boolean = with(sample.offer) {
         sample.generation == generation &&
             session.isNotBlank() && calibration.isNotBlank() && name.isNotBlank() &&
-            Regex("[1-9]-[1-7]").matches(stage) &&
+            Regex("[1-9]-[1-7]").matches(stage) && quote.size == 5 &&
+            quote.all { it.championId.isNotBlank() && it.cost in 1..7 } && quote.first().cost == cost &&
             sample.frame.isNotBlank() && sample.captured > 0 && now - sample.captured in 0L..1500L &&
             cost in 1..7 && gold in cost..200 && x in 0.02f..0.98f && y in 0.02f..0.5f &&
             aspect.isFinite() && aspect > 1f

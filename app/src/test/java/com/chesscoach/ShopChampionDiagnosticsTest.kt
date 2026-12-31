@@ -204,4 +204,16 @@ class ShopChampionDiagnosticsTest {
         )
         assertTrue(candidates.isEmpty())
     }
+
+    @Test fun invalidBoxesAndConfidenceCannotBecomeShopLabels() {
+        val lines = listOf(
+            OcrLine("弈子0", -1, 10, 50, 30, .99f),
+            OcrLine("弈子0", 20, 10, 20, 30, .99f),
+            OcrLine("弈子0", 10, 10, 101, 30, .99f),
+            OcrLine("弈子0", 10, 10, 50, 51, .99f),
+            OcrLine("弈子0", 10, 10, 50, 30, Float.NaN),
+            OcrLine("弈子0", 10, 10, 50, 30, 1.1f)
+        )
+        assertTrue(ShopChampionDiagnostics.findCandidates(lines, 100, 50, catalog()).isEmpty())
+    }
 }
