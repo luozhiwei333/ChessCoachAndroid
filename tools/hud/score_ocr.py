@@ -39,6 +39,7 @@ def main(folder):
     opts.intra_op_num_threads = 2
     session = ort.InferenceSession(str(rec / "inference.onnx"), opts, providers=["CPUExecutionProvider"])
     stats = {k: Counter() for k in ("PURCHASE", "GOLD", "LEVEL", "XP")}
+    marker_variants = {k: Counter() for k in ('border', 'contrast', 'gray')}
     joint = visible = 0
     with Path("tools/hud/timeline.csv").open(encoding="utf-8") as stream:
         for row in csv.DictReader(stream):
@@ -49,7 +50,29 @@ def main(folder):
                 file = folder / (row["second"] + "-" + field + ".png")
                 if not file.exists():
                     continue
-                text, confidence = recognize(session, alphabet, cv2.imread(str(file)))
+                crop = cv2.imread(str(file))
+                if crop is None:
+                    raise RuntimeError("Unreadable crop")
+                text, confidence = recognize(session, alphabet, crop)
+                if field == "PURCHASE":
+                    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+                    variants = {
+                        "border": cv2.copyMakeBorder(crop, 2, 2, 2, 2, cv2.BORDER_REPLICATE),
+                        "contrast": cv2.cvtColor(cv2.createCLAHE(clipLimit=2.0, tileGridSize=(4, 4)).apply(gray), cv2.COLOR_GRAY2BGR),
+                        "gray": cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR),
+                    }
+                    for name, candidate in variants.items():
+                        value, conf = recognize(session, alphabet, candidate)
+                        counts_variant = marker_variants[name]
+                        counts_variant["crops"] += 1
+                        outcome = "uncertain" if not 0.90 <= conf <= 1 else (
+                            "agree" if value in ("购买经验", "买经验") else "disagree")
+                        counts_variant[outcome] += 1
+                        baseline_ok = 0.90 <= confidence <= 1 and text in ("购买经验", "买经验")
+                        if outcome == "agree" and not baseline_ok:
+                            counts_variant["rescued"] += 1
+                        elif outcome != "agree" and baseline_ok:
+                            counts_variant["regressed"] += 1
                 expected = ("购买经验", "买经验") if field == "PURCHASE" else (row[field.lower()],)
                 counts["crops"] += 1
                 if field == "GOLD" and text.startswith(("·", "•")):
@@ -65,6 +88,8 @@ def main(folder):
     for field, counts in stats.items():
         print("PP_ROI", field, dict(counts))
     print(f"PP_ROI marker_and_all_counters={joint}/{visible}")
+    for name, counts in marker_variants.items():
+        print("PP_MARKER_VARIANT", name, dict(counts))
     if any(stats[field]["crops"] == 0 for field in stats):
         raise RuntimeError("Incomplete crop replay")
 
