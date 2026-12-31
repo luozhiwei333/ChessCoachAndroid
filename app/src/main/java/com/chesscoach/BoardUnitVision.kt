@@ -75,7 +75,7 @@ object BoardUnitVision {
 
     fun detect(width: Int, height: Int, argb: IntArray): List<UnitCandidate> {
         require(width > 0 && height > 0)
-        require(argb.size == width * height)
+        require(argb.size.toLong() == width.toLong() * height)
         val scale = height / 1097f
         if (scale <= 0f) return emptyList()
 
@@ -142,8 +142,11 @@ object BoardUnitVision {
             // mobile captures these may be bench units. Their exact area remains
             // UNKNOWN until a JCC CN mobile layout calibration is available.
             if (bar.top.toFloat() / height > 0.94f) continue
-            if (!hasDarkFrame(argb, width, height, bar, scale)) continue
-            if (looksLikePlayerHealthBar(argb, width, height, bar, scale)) continue
+            val originalMatch = hasDarkFrame(argb, width, height, bar, scale) &&
+                !looksLikePlayerHealthBar(argb, width, height, bar, scale)
+            if (!originalMatch && !(isWideMobile && hasSegmentedMobileFrame(
+                    argb, width, height, bar
+                ))) continue
 
             // Port the upstream star-marker color classifier only on the same
             // calibrated PC aspect-ratio family. The mobile 2.2:1 layout has no
@@ -279,6 +282,62 @@ object BoardUnitVision {
 
     private fun overlap(a0: Int, a1: Int, b0: Int, b1: Int): Float =
         (min(a1, b1) - max(a0, b0)).coerceAtLeast(0).toFloat()
+
+    /**
+     * Compressed mobile footage can brighten the frame and the background behind
+     * the star badge. Require a framed, segmented fill instead of accepting an
+     * uninterrupted player bar or a cyan placement-grid edge on color alone.
+     */
+    private fun hasSegmentedMobileFrame(
+        pixels: IntArray, width: Int, height: Int, bar: Segment
+    ): Boolean {
+        val w = bar.right - bar.left
+        val h = bar.bottom - bar.top
+        if (w < 0.070f * height || w > 0.098f * height ||
+            h < 0.005f * height || h > 0.011f * height) return false
+        val pad = ceil(3f * height / 720f).toInt()
+        if (bar.left < pad || bar.top < pad || bar.bottom + pad > height) return false
+
+        fun border(y: Int): Boolean {
+            var dark = 0
+            for (x in bar.left until bar.right) if (maxRgb(pixels[y * width + x]) < 115) dark++
+            return dark >= 0.70f * w
+        }
+        if ((bar.top - pad until bar.top).none { border(it) } ||
+            (bar.bottom until bar.bottom + pad).none { border(it) }) return false
+
+        fun darkCount(x: Int, threshold: Int): Int {
+            var count = 0
+            for (y in bar.top until bar.bottom) {
+                if (maxRgb(pixels[y * width + x]) < threshold) count++
+            }
+            return count
+        }
+        if ((bar.left - pad until bar.left).none { darkCount(it, 115) >= 0.65f * h }) return false
+
+        val flank = (w * 0.15f).toInt()
+        if (flank < 1) return false
+        var mint = 0
+        var lastFill = -1
+        var divider = -1
+        var segmented = false
+        for (x in bar.left until bar.right) {
+            var fill = 0
+            for (y in bar.top until bar.bottom) {
+                if (isMintGreen(pixels[y * width + x])) fill++
+            }
+            mint += fill
+            if (fill >= 0.65f * h) {
+                if (divider >= 0 && x - divider <= flank) segmented = true
+                lastFill = x
+            } else if (x in bar.left + flank until bar.right - flank &&
+                lastFill >= 0 && x - lastFill <= flank && darkCount(x, 150) >= 0.60f * h
+            ) {
+                divider = x
+            }
+        }
+        return segmented && mint >= 0.55f * w * h
+    }
 
     private fun hasDarkFrame(
         pixels: IntArray, width: Int, height: Int, bar: Segment, scale: Float

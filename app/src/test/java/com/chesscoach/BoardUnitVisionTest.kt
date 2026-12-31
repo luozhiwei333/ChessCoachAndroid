@@ -172,6 +172,52 @@ class BoardUnitVisionTest {
         assertTrue(found.equipmentBoxes.isEmpty())
     }
 
+    private fun compressedBar(
+        height: Int = 720, width: Int = height * 20 / 9,
+        divider: Boolean = true, leftEdge: Boolean = true,
+        topEdge: Boolean = true, bottomEdge: Boolean = true
+    ): List<BoardUnitVision.UnitCandidate> {
+        val pixels = IntArray(width * height) { 0xffffeeee.toInt() }
+        val l = width / 3
+        val t = height / 2
+        val w = (height * 0.08f).toInt()
+        val h = (height * 0.009f).toInt()
+        val gray = 0xff626262.toInt()
+        for (x in l until l + w) {
+            if (topEdge) pixels[(t - 1) * width + x] = gray
+            if (bottomEdge) pixels[(t + h) * width + x] = gray
+        }
+        for (y in t until t + h) {
+            if (leftEdge) pixels[y * width + l - 1] = gray
+            for (x in l until l + w) {
+                pixels[y * width + x] = if (divider && x == l + w / 2) gray else 0xff70d980.toInt()
+            }
+        }
+        return BoardUnitVision.detect(width, height, pixels)
+    }
+
+    @Test fun recoversSegmentedMobileBarsAgainstBrightBackgrounds() {
+        for (height in listOf(288, 576, 720, 1152)) {
+            val candidate = compressedBar(height).single()
+            assertEquals(BoardUnitVision.Area.UNKNOWN, candidate.area)
+            assertEquals(null, candidate.starLevel)
+            assertEquals(0.5f, candidate.top, 0.001f)
+        }
+    }
+
+    @Test fun mobileRecoveryRequiresDividerAndThreeBorders() {
+        assertTrue(compressedBar(divider = false).isEmpty())
+        assertTrue(compressedBar(leftEdge = false).isEmpty())
+        assertTrue(compressedBar(topEdge = false).isEmpty())
+        assertTrue(compressedBar(bottomEdge = false).isEmpty())
+        assertTrue(compressedBar(width = 1280, height = 720).isEmpty())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsOverflowedSourceDimensions() {
+        BoardUnitVision.detect(65536, 65536, IntArray(0))
+    }
+
     private fun frameWithBar(
         width: Int, height: Int, x: Int, y: Int, barWidth: Int, barHeight: Int
     ): IntArray {
