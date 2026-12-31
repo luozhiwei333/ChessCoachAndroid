@@ -27,7 +27,7 @@ internal object ShopTrialPriceReader {
         val gaps = calibration.slotCentersX.zipWithNext { a,b -> b-a }
         val pitch = gaps.average().toFloat()
         if (pitch !in .10f.. .23f || gaps.any { !it.isFinite() || abs(it-pitch) > .20f*pitch } ||
-            first.normalizedBoxWidth !in .005f..(.60f*pitch) ||
+            first.normalizedBoxWidth !in .005f..(.74f*pitch) ||
             first.normalizedBoxHeight !in .01f.. .08f) return null
 
         // Use the actual left edge of this OCR name, not fixed recording pixels

@@ -39,6 +39,12 @@ jobs:
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18164487414/zip" \
             -o "$RUNNER_TEMP/jcc-native.zip"
           echo "8769df76f4a409942950391451275853adaa4444b1a67375d5a1627e447cdf5c  $RUNNER_TEMP/jcc-native.zip" | sha256sum -c -
+          curl -fsSL --retry 3 --connect-timeout 30 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18205172072/zip" \
+            -o "$RUNNER_TEMP/jcc-expanded.zip"
+          echo "66cc00cc52d77dafee74e46803df59f94f12956e1769b8fbfafa914744134fe9  $RUNNER_TEMP/jcc-expanded.zip" | sha256sum -c -
       - name: Run pinned recognition model on offline annotated crops
         shell: bash
         run: |
@@ -46,3 +52,4 @@ jobs:
           bash scripts/download_ppocrv6_models.sh
           python3 -m pip install --quiet numpy==1.26.4 opencv-python-headless==4.10.0.84 "onnxruntime>=1.21,<1.22" PyYAML==6.0.2 "Pillow>=10,<12"
           python3 tools/shop/score_shop_ocr.py "$RUNNER_TEMP/jcc-native.zip"
+          python3 tools/shop/score_shop_holdout.py "$RUNNER_TEMP/jcc-expanded.zip"

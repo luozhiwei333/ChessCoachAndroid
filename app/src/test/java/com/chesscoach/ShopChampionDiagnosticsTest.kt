@@ -216,4 +216,20 @@ class ShopChampionDiagnosticsTest {
         )
         assertTrue(ShopChampionDiagnostics.findCandidates(lines, 100, 50, catalog()).isEmpty())
     }
+
+    @Test fun singleCharacterS19NamesMatchOnlyWholeHighConfidenceLabels() {
+        val c=catalog().copy(entries=listOf(
+            ChampionCatalogEntry("vi","蔚",5,emptyList()),
+            ChampionCatalogEntry("jhin","烬",4,emptyList()),
+            ChampionCatalogEntry("renata","烈娜塔·戈拉斯克",2,listOf("烈娜塔"))
+        ))
+        fun find(text: String, confidence: Float=.99f) = ShopChampionDiagnostics.findCandidates(
+            listOf(OcrLine(text,10,10,70,35,confidence)),100,50,c)
+        assertEquals("vi",find("【蔚】").single().championId)
+        assertEquals("jhin",find("烬").single().championId)
+        assertEquals("exact",find("烈娜塔·戈拉斯克").single().matchMethod)
+        assertTrue(find("蔚蓝").isEmpty())
+        assertTrue(find("蔚烬").isEmpty())
+        assertTrue(find("蔚",.89f).isEmpty())
+    }
 }

@@ -25,17 +25,20 @@ object ShopChampionParser {
         }
         val aliases = catalog.nameToEntry().entries
             .sortedByDescending { normalize(it.key).length }
-            .filter { normalize(it.key).length >= 2 }
+            .filter { normalize(it.key).isNotEmpty() }
         val bySlot = (0..4).map { slot ->
             val left = slot * cropWidth / 5f
             val right = (slot + 1) * cropWidth / 5f
             val matches = lines.asSequence()
-                .filter { it.confidence >= minConfidence && it.left >= left && it.right <= right }
+                .filter { it.confidence in minConfidence..1f && it.left >= left && it.right <= right &&
+                    it.left < it.right && it.top >= 0 && it.top < it.bottom }
                 .flatMap { line ->
                     val text = normalize(line.text)
                     aliases.asSequence().filter { (alias, _) ->
                         val normalizedAlias = normalize(alias)
-                        normalizedAlias.isNotEmpty() && text.contains(normalizedAlias)
+                        if (normalizedAlias.length == 1) {
+                            text == normalizedAlias && line.confidence in .90f..1f
+                        } else normalizedAlias.isNotEmpty() && text.contains(normalizedAlias)
                     }.map { (_, entry) -> entry to line.confidence }
                 }
                 .groupBy { it.first.id }
@@ -78,7 +81,7 @@ object ShopChampionParser {
         }
         val ordered = row.candidates.sortedBy { it.normalizedCenterX }
         if (ordered.any { it.championId.isBlank() || it.cost !in 1..7 ||
-                it.confidence < minConfidence ||
+                it.confidence !in minConfidence..1f ||
                 it.normalizedCenterX !in 0f..1f || it.normalizedCenterY !in 0f..1f }) {
             return Result(emptyList(), false, "候选行包含低置信度或无效弈子")
         }

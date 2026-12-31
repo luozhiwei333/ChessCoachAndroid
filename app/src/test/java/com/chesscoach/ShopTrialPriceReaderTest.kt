@@ -46,4 +46,13 @@ class ShopTrialPriceReaderTest {
         assertNull(ShopTrialPriceReader.fromCrop("0" to .99f))
         assertNull(ShopTrialPriceReader.fromCrop("3" to Float.NaN))
     }
+
+    @Test fun longerVisibleNameStillLeavesASeparatePriceCrop() {
+        val long=first.copy(normalizedCenterX=377f/1600f, normalizedBoxWidth=170f/1600f)
+        val box=ShopTrialPriceReader.crop(calibration,long,1600,720)!!
+        assertTrue(box.left > 462)
+        assertTrue(box.left <= 499 && box.right >= 515)
+        assertNull(ShopTrialPriceReader.crop(calibration,
+            long.copy(normalizedCenterX=392f/1600f, normalizedBoxWidth=200f/1600f),1600,720))
+    }
 }

@@ -142,4 +142,15 @@ class ChampionCatalogAndShopParserTest {
         assertFalse(result.complete)
         assertTrue(result.slots.all { it.unitId == null })
     }
+
+    @Test fun calibratedCropKeepsSingleGlyphIdentityExactOnly() {
+        val catalog=ChampionCatalogLoader.parse(json(data="""{"id":"vi","name":"蔚","cost":5}"""))!!
+        fun parse(text: String, confidence: Float=.99f) = ShopChampionParser.parse(
+            listOf(OcrLine(text,10,10,30,32,confidence)),500,catalog)
+        assertEquals("vi",parse("蔚").slots[0].unitId)
+        assertNull(parse("蔚蓝").slots[0].unitId)
+        assertNull(parse("蔚",.89f).slots[0].unitId)
+        assertNull(parse("蔚",Float.NaN).slots[0].unitId)
+        assertNull(parse("蔚",1.1f).slots[0].unitId)
+    }
 }

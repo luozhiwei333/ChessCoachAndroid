@@ -37,12 +37,15 @@ object ShopChampionDiagnostics {
         if (imageWidth <= 0 || imageHeight <= 0 || minConfidence !in 0f..1f) return emptyList()
         val aliases = catalog.nameToEntry().entries
             .sortedByDescending { normalize(it.key).length }
-            .filter { normalize(it.key).length >= 2 }
+            .filter { normalize(it.key).isNotEmpty() }
         return lines.mapNotNull { line ->
             if (!line.confidence.isFinite() || line.confidence !in minConfidence..1f ||
                 line.left < 0 || line.top < 0 || line.right > imageWidth || line.bottom > imageHeight ||
                 line.left >= line.right || line.top >= line.bottom) return@mapNotNull null
             val text = normalize(line.text)
+            // Actual S19 includes 蔚、烬、霞、洛. Single glyphs are eligible
+            // only as whole labels with the stricter confidence floor.
+            if (text.length == 1 && line.confidence < .90f) return@mapNotNull null
             val match = findChampionMatch(text, aliases) ?: return@mapNotNull null
             Candidate(
                 championId = match.entry.id,
@@ -169,7 +172,7 @@ object ShopChampionDiagnostics {
 
         val containedMatches = aliases.filter { (alias, _) ->
             val key = normalize(alias)
-            key.isNotEmpty() && text.contains(key)
+            key.length >= 2 && text.contains(key)
         }.map { it.value }.distinctBy { it.id }
         if (containedMatches.size > 1) return null
         // Do not promote concatenated OCR to verified shop evidence (0.85 floor).
