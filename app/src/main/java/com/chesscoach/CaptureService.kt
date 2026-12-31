@@ -1038,6 +1038,37 @@ class CaptureService : Service() {
                     sourceBitmap.width, sourceBitmap.height, captureFrameId, sourceBitmap,
                     capturedAtElapsedMs, frameCaptureSessionId
                 )
+                // Experimental diagnostic-only wide name retry. Two exact name anchors
+                // establish the row's left-aligned label strip. Never manufacture OCR
+                // bounding boxes or feed retry text into a trusted shop/agent frame.
+                val retryCalibration = shopAnalysis.calibration
+                val retryCoverage = shopAnalysis.coverage
+                val retryCatalog = championCatalog
+                if (paddle != null && paddle.isReady && retryCalibration != null &&
+                    retryCoverage != null && retryCatalog != null && agentHud.isLikelyGameScreen &&
+                    initialForegroundStatus == "target_game_foreground" && frameActive()) {
+                    val start = SystemClock.elapsedRealtime()
+                    var attempted = 0
+                    var exact = 0
+                    val crops = ShopTargetedNameRetry.plan(retryCalibration, retryCoverage,
+                        shopAnalysis.candidates, sourceBitmap.width, sourceBitmap.height)
+                    for (crop in crops) {
+                        val now = SystemClock.elapsedRealtime()
+                        if (!frameActive() || now-start !in 0L until 150L ||
+                            now-capturedAtElapsedMs !in 0L..1_000L) break
+                        attempted++
+                        val reading = try {
+                            paddle.recognizeLineBounds(sourceBitmap,crop.left,crop.top,crop.right,crop.bottom)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) { null }
+                        if (!frameActive() || SystemClock.elapsedRealtime()-capturedAtElapsedMs !in 0L..1_500L) break
+                        val match = ShopTargetedNameRetry.exactCandidate(retryCatalog,reading)
+                        if (match != null) exact++
+                        log("SHOP_NAME_RETRY slot=${crop.slot+1} exact_candidate=${match!=null} diagnostic_only=true")
+                    }
+                    if (attempted > 0) log("SHOP_NAME_RETRY attempts=$attempted exact=$exact diagnostic_only=true")
+                }
                 // First-slot price must come from this image, not only the catalogue.
                 // One optional recognition-only crop, with the original freshness budget.
                 var displayedTrialPrice: Int? = null
