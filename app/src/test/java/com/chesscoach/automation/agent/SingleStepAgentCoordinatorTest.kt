@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SingleStepAgentCoordinatorTest {
-    private fun captured(frameId: String, time: Long, gold: Int): CapturedAgentFrame {
+    private fun captured(frameId: String, time: Long, gold: Int, sessionId: String = "session-1"): CapturedAgentFrame {
         val frame = FrameDescriptor(1280, 576, 0, time, frameId)
         val observation = GameObservation(
             frame, GameScreenState.IN_GAME, null,
@@ -22,7 +22,7 @@ class SingleStepAgentCoordinatorTest {
             emptyList(),
             true
         )
-        return CapturedAgentFrame(observation, CloudFramePayload(frameId, "image/jpeg", "AA==", 1280, 576))
+        return CapturedAgentFrame(observation, CloudFramePayload(frameId, "image/jpeg", "AA==", 1280, 576), sessionId)
     }
 
     @Test fun disallowedCloudActionNeverReachesExecutor() = runBlocking {
@@ -32,8 +32,8 @@ class SingleStepAgentCoordinatorTest {
         val coordinator = SingleStepAgentCoordinator(
             cloud = CloudDecisionProvider { CloudDecisionResponse(it.requestId, action, "buy", emptyList(), false) },
             observations = AgentObservationSource { before },
-            executor = AgentActionExecutor { _, _ -> executeCount++; ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", "f2", "ok") },
-            isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true }
+            executor = AgentActionExecutor { _, _, _ -> executeCount++; ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", "f2", "ok") },
+            currentCaptureSessionId = { "session-1" }, currentCaptureSessionId = { "session-1" }, isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true }
         )
         val result = coordinator.runOneStep("r1", emptyList(), setOf(GameActionType.NO_OP))
         assertEquals("action_not_allowed", result.stoppedReason)
@@ -49,7 +49,7 @@ class SingleStepAgentCoordinatorTest {
         val coordinator = SingleStepAgentCoordinator(
             cloud = CloudDecisionProvider { CloudDecisionResponse(it.requestId, action, "buy", emptyList(), false) },
             observations = AgentObservationSource { frames.getOrNull(captureCount++) },
-            executor = AgentActionExecutor { _, _ ->
+            executor = AgentActionExecutor { _, _, _ ->
                 executeCount++
                 ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", "f2", "gesture completed")
             },
@@ -73,7 +73,7 @@ class SingleStepAgentCoordinatorTest {
         val coordinator = SingleStepAgentCoordinator(
             cloud = CloudDecisionProvider { CloudDecisionResponse(it.requestId, action, "buy", emptyList(), false) },
             observations = AgentObservationSource { frames.getOrNull(captureCount++) },
-            executor = AgentActionExecutor { _, _ ->
+            executor = AgentActionExecutor { _, _, _ ->
                 ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", null, "gesture completed")
             },
             isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true }
@@ -93,10 +93,11 @@ class SingleStepAgentCoordinatorTest {
                 if (captureCount++ == 0) captured("f1", 10_000L, 10)
                 else throw IllegalStateException("capture failed")
             },
-            executor = AgentActionExecutor { _, _ ->
+            executor = AgentActionExecutor { _, _, _ ->
                 executeCount++
                 ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", null, "gesture completed")
             },
+            currentCaptureSessionId = { "session-1" },
             isAutomationEnabled = { true },
             currentTimeMs = { 10_100L },
             gamePatch = "19.2d",
@@ -109,13 +110,61 @@ class SingleStepAgentCoordinatorTest {
         assertEquals("action_not_confirmed:missing_after_frame", result.stoppedReason)
     }
 
+    @Test fun sessionChangeDuringCloudDecisionBlocksExecution() = runBlocking {
+        var currentSession = "session-1"
+        var executeCount = 0
+        val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f1")
+        val coordinator = SingleStepAgentCoordinator(
+            cloud = CloudDecisionProvider {
+                currentSession = "session-2"
+                CloudDecisionResponse(it.requestId, action, "buy", emptyList(), false)
+            },
+            observations = AgentObservationSource { captured("f1", 10_000L, 10) },
+            executor = AgentActionExecutor { _, _, _ -> executeCount++; ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", "f2", "gesture") },
+            currentCaptureSessionId = { currentSession },
+            isAutomationEnabled = { true },
+            currentTimeMs = { 10_100L },
+            gamePatch = "19.2d",
+            isNetworkAvailable = { true }
+        )
+        val result = coordinator.runOneStep("session-change", emptyList(), setOf(GameActionType.BUY_SHOP_SLOT))
+        assertEquals("capture_session_changed_during_decision", result.stoppedReason)
+        assertEquals(0, executeCount)
+    }
+
+    @Test fun sessionChangeDuringExecutionIsInconclusiveAndSkipsVerificationCapture() = runBlocking {
+        var currentSession = "session-1"
+        var captureCount = 0
+        val action = PlannedGameAction("a1", GameActionType.BUY_SHOP_SLOT, 0, rationale = "test", basedOnFrameId = "f1")
+        val coordinator = SingleStepAgentCoordinator(
+            cloud = CloudDecisionProvider { CloudDecisionResponse(it.requestId, action, "buy", emptyList(), false) },
+            observations = AgentObservationSource {
+                captureCount++
+                captured("f1", 10_000L, 10)
+            },
+            executor = AgentActionExecutor { _, _, _ ->
+                currentSession = "session-2"
+                ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", null, "gesture")
+            },
+            currentCaptureSessionId = { currentSession },
+            isAutomationEnabled = { true },
+            currentTimeMs = { 10_100L },
+            gamePatch = "19.2d",
+            isNetworkAvailable = { true }
+        )
+        val result = coordinator.runOneStep("session-change-exec", emptyList(), setOf(GameActionType.BUY_SHOP_SLOT))
+        assertEquals(VerificationStatus.INCONCLUSIVE, result.verification?.status)
+        assertEquals("capture_session_changed_during_execution", result.verification?.reason)
+        assertEquals(1, captureCount)
+    }
+
     @Test fun offlineNetworkBlocksBeforeScreenCapture() = runBlocking {
         var captureCount = 0
         var cloudCount = 0
         val coordinator = SingleStepAgentCoordinator(
             cloud = CloudDecisionProvider { cloudCount++; CloudDecisionResponse(it.requestId, PlannedGameAction("noop", GameActionType.NO_OP, rationale = "test", basedOnFrameId = "f1"), "wait", emptyList(), false) },
             observations = AgentObservationSource { captureCount++; captured("f1", 10_000L, 10) },
-            executor = AgentActionExecutor { _, _ -> throw AssertionError("must not execute") },
+            executor = AgentActionExecutor { _, _, _ -> throw AssertionError("must not execute") },
             isAutomationEnabled = { true },
             currentTimeMs = { 10_100L },
             gamePatch = "19.2d",
@@ -134,7 +183,7 @@ class SingleStepAgentCoordinatorTest {
         val coordinator = SingleStepAgentCoordinator(
             cloud = CloudDecisionProvider { CloudDecisionResponse(it.requestId, action, "buy", emptyList(), false) },
             observations = AgentObservationSource { captured("f1", 10_000L, 10) },
-            executor = AgentActionExecutor { _, _ -> executeCount++; throw AssertionError("must not execute") },
+            executor = AgentActionExecutor { _, _, _ -> executeCount++; throw AssertionError("must not execute") },
             isAutomationEnabled = { true },
             currentTimeMs = { 10_100L },
             gamePatch = "19.2d",

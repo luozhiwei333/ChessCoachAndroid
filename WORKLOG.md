@@ -2060,3 +2060,11 @@ For each future work session, append:
 - The publication gate now rejects any frame whose capture-time foreground status was not `target_game_foreground`, even if the app returns to the game before publication. Local OCR fallback remains diagnostic-only and cannot publish a cloud agent frame.
 - Added a regression test for capture-time foreground provenance.
 - Next: exact-HEAD CI; then continue action/observation freshness audit.
+
+
+## Session update — 2026-12-31 (bind one-step agent cycle to capture session)
+- Exact-HEAD run `52900532437` for `b706b8b4a6e2cb0701a81f2ee42c8ad19b338e2c` passed full CI. Artifact ID `18302503210`, size 52,728,424 bytes, SHA-256 `617297b635c0b7c33b81caa33b000133b35861ff74e42fbbfe95d5cc87ce602e`.
+- Audit of the currently standalone `SingleStepAgentCoordinator` found its precondition gate checked frame freshness and frame ID but did not bind the whole cloud-decision/execution/verification cycle to one MediaProjection capture session. A delayed cloud response could theoretically outlive a session restart.
+- CapturedAgentFrame now carries a required capture-session ID; the coordinator requires the current session to match after capture, after cloud decision, immediately before execution, after execution, and after verification capture. The action executor receives the session ID so a future Android executor can enforce it during gesture dispatch.
+- Added tests for session changes during cloud decision and during execution. This coordinator remains standalone and is not yet wired into CaptureService.
+- Next: exact-HEAD CI; continue runtime lifecycle and action-precondition audits before integrating the one-step coordinator.

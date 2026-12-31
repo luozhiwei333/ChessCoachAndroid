@@ -6,11 +6,13 @@ import kotlinx.coroutines.sync.withLock
 
 data class CapturedAgentFrame(
     val observation: GameObservation,
-    val image: CloudFramePayload
+    val image: CloudFramePayload,
+    val captureSessionId: String
 ) {
     init {
         require(observation.frame.frameId == image.frameId)
         require(observation.frame.width == image.width && observation.frame.height == image.height)
+        require(captureSessionId.isNotBlank())
     }
 }
 
@@ -19,7 +21,11 @@ fun interface AgentObservationSource {
 }
 
 fun interface AgentActionExecutor {
-    suspend fun execute(action: PlannedGameAction, frame: FrameDescriptor): ActionExecutionReport
+    suspend fun execute(
+        action: PlannedGameAction,
+        frame: FrameDescriptor,
+        captureSessionId: String
+    ): ActionExecutionReport
 }
 
 data class AgentCycleResult(
@@ -39,6 +45,7 @@ class SingleStepAgentCoordinator(
     private val cloud: CloudDecisionProvider,
     private val observations: AgentObservationSource,
     private val executor: AgentActionExecutor,
+    private val currentCaptureSessionId: () -> String?,
     private val isAutomationEnabled: () -> Boolean,
     private val currentTimeMs: () -> Long,
     private val gamePatch: String,
@@ -57,6 +64,10 @@ class SingleStepAgentCoordinator(
         if (allowedActions.isEmpty()) return@withLock stopped("no_allowed_actions")
         val captured = observations.capture() ?: return@withLock stopped("initial_capture_unavailable")
         val before = captured.observation
+        val captureSessionId = captured.captureSessionId
+        if (currentCaptureSessionId() != captureSessionId) {
+            return@withLock stopped("capture_session_changed_after_capture")
+        }
         if (before.screenState != GameScreenState.IN_GAME) return@withLock stopped("not_in_game")
         val request = try {
             CloudDecisionRequest(
@@ -77,6 +88,9 @@ class SingleStepAgentCoordinator(
         } catch (e: Exception) {
             return@withLock stopped("cloud_decision_failed:${e.message ?: "unknown"}")
         }
+        if (currentCaptureSessionId() != captureSessionId) {
+            return@withLock stopped("capture_session_changed_during_decision")
+        }
         if (decision.requestId != requestId) return@withLock stopped("cloud_request_id_mismatch")
         if (decision.requiresFreshObservation) return@withLock stopped("cloud_requires_fresh_observation")
         if (decision.action.type !in allowedActions) return@withLock stopped("action_not_allowed")
@@ -86,14 +100,25 @@ class SingleStepAgentCoordinator(
             is ActionGateResult.Rejected -> return@withLock stopped("precondition:${gate.reason}")
             ActionGateResult.Allowed -> Unit
         }
+        if (currentCaptureSessionId() != captureSessionId) {
+            return@withLock stopped("capture_session_changed_before_execution", decision.action, decision.strategicSummary)
+        }
         recordDiagnosticSafely(AgentDiagnosticEvent.Category.DECISION, AgentDiagnosticEvent.Outcome.SUCCEEDED, "decision_accepted", decision.action.type)
         if (decision.action.type == GameActionType.NO_OP) {
             return@withLock AgentCycleResult(decision.action, decision.strategicSummary, ActionVerification(VerificationStatus.CONFIRMED, "no_op"), null)
         }
-        val report = try { executor.execute(decision.action, before.frame) } catch (e: CancellationException) {
+        val report = try { executor.execute(decision.action, before.frame, captureSessionId) } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             return@withLock stopped("executor_failed:${e.message ?: "unknown"}", decision.action, decision.strategicSummary)
+        }
+        if (currentCaptureSessionId() != captureSessionId) {
+            return@withLock AgentCycleResult(
+                decision.action,
+                decision.strategicSummary,
+                ActionVerification(VerificationStatus.INCONCLUSIVE, "capture_session_changed_during_execution"),
+                "capture_session_changed_during_execution"
+            )
         }
         recordDiagnosticSafely(
             AgentDiagnosticEvent.Category.EXECUTION,
@@ -127,6 +152,16 @@ class SingleStepAgentCoordinator(
         // The coordinator owns the post-action capture, so it must bind that exact
         // fresh frame to the execution report when the executor cannot know its ID.
         // Preserve any executor-supplied ID so mismatches remain fail-closed.
+        if (after != null &&
+            (after.captureSessionId != captureSessionId || currentCaptureSessionId() != captureSessionId)
+        ) {
+            return@withLock AgentCycleResult(
+                decision.action,
+                decision.strategicSummary,
+                ActionVerification(VerificationStatus.INCONCLUSIVE, "capture_session_changed_during_verification"),
+                "capture_session_changed_during_verification"
+            )
+        }
         val reportWithObservedAfterFrame = if (report.afterFrameId == null && after != null) {
             report.copy(afterFrameId = after.observation.frame.frameId)
         } else report
