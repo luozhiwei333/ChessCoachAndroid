@@ -1991,3 +1991,12 @@ For each future work session, append:
 - Added a floating-assistant entry for “棋子落点校准”; it requires recognition enabled and the target game foreground, uses the existing fresh three-frame capture history, and requires the authenticated geometry profile.
 - Wired dismissal into screen-capture restart, assistant hide, other calibration overlays, recognition pause, capture release, and service destruction. Reset the temporal unit tracker when entering/leaving this calibration surface so pre-calibration detections cannot leak across the pause.
 - The overlay only derives and securely stores the ground-point profile; it does not enable board occupancy publication or game actions. Exact-HEAD CI is required before treating the integration as build-valid.
+
+
+## Session update — 2026-12-31 (connect ground-point mapping to same-frame scan)
+- Exact-HEAD run `52897217397` for `364ae19d82a0fa8c0c075f8f50f48b4c9c30ee98` passed the full CI workflow, including APK signing and identity checks. Artifact `ChessCoach-debug`, ID `18301513396`, size 52,729,996 bytes, SHA-256 `922f6bd6c20739bfb6ecebf082c76af0771031d5ad772f0e2bffded86769959c`.
+- CaptureService now loads the authenticated ground-point profile, detects health bars, obtains temporally stable candidates bound to the current capture frame ID, assembles unique cell evidence through the calibrated mapper, and passes that evidence into the same-frame 37-cell pixel scan.
+- The scan still requires the separate trusted empty-appearance profile. Changed pixel appearance alone remains UNKNOWN. The positive confidence floor is 0.65 (matching the mapper) and is separate from the 0.90 empty/coverage threshold.
+- Added a pipeline regression test for detector-range positive evidence. Updated classifier and calibration docs to reflect the now-connected diagnostic-only path.
+- No occlusion producer exists; no scan result is published to GameObservation/AgentFrameEncoder or action execution. No target-device profile or real-game accuracy validation has been performed.
+- Next: exact-HEAD CI; then inspect scan logs/diagnostic semantics and add a validated occlusion pathway before considering any agent observation integration.

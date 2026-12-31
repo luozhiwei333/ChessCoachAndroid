@@ -105,3 +105,8 @@ This is a manual acquisition path, not automatic grid detection. It has not yet 
 ## Stable empty-frame fingerprint semantics
 
 Three separately acquired empty-board frames may be pixel-identical when the board and UI are static. The stable empty-profile verifier therefore requires distinct frame IDs and strictly increasing positive capture timestamps, but does not require different pixel fingerprints. It still compares the 48-value per-cell descriptors across all frames and rejects any cell whose appearance varies beyond the stability threshold. Repeated pixels are not treated as repeated acquisitions because the ImageReader frame IDs/timestamps are captured independently.
+
+
+## Unit ground-point calibration
+
+The in-game “棋子落点校准” overlay requires a verified 37-anchor geometry profile and three recent MediaProjection frames from one capture session and game build. On each frame, the operator pairs a health-bar center with the corresponding numbered board or bench anchor. Each frame must contribute both regions. The verifier requires unique cell labels per frame, monotonic capture times spanning at least 1.2 seconds, matching frame dimensions/build/geometry, and bounded residuals. Separate board and bench vertical offsets are derived and stored with an Android Keystore HMAC. The resulting profile is not a champion identity model and does not itself enable automatic actions.

@@ -19,13 +19,13 @@ A changed pixel patch is never enough to infer an occupied unit. This avoids tre
 
 The classifier requires a complete 37-cell `BoardCellEmptyAppearanceProfile` marked device-verified and pinned to a game build and frame aspect ratio. Positive unit evidence must be produced by a separately calibrated detector/ground-point mapper. Occlusion evidence must come from a separately validated occlusion detector.
 
-CaptureService invokes the classifier through the 37-cell scan pipeline for diagnostic-only same-frame scans when authenticated profiles are available. No production profile or validated mobile positive-evidence producer currently exists. The current sparse mint-green health-bar detector must not be passed as if it were complete occupancy evidence. Scan output is not published into AgentFrameEncoder or action execution.
+CaptureService invokes the classifier through the 37-cell scan pipeline for diagnostic-only same-frame scans when authenticated geometry and empty-appearance profiles are available. A user-facing ground-point calibration overlay now labels health-bar centers against numbered cell anchors across three real capture frames; its verifier derives separate board/bench offsets and persists the profile with a Keystore HMAC. The stable unit tracker and ground-point evidence assembler now produce unique current-frame cell evidence only when the exact frame ID, game build, geometry identity, confidence floor, temporal support and non-colliding cell mapping all match. The current sparse mint-green detector still does not identify champions and has no validated occlusion producer. Scan output is not published into AgentFrameEncoder or action execution.
 
 ## Validation
 
 Synthetic unit tests cover descriptor dimensions/range, exact empty-reference matches, changed-patch UNKNOWN behavior, unique mapped-unit OCCUPIED behavior, duplicate evidence, explicit occlusion, conflicting signals, untrusted/mismatched profiles, and invalid frame/threshold inputs.
 
-These tests verify code semantics only. They do not establish accuracy on real JCC CN S19 screenshots. Before runtime use, create a labeled empty-reference profile from the target device/game build, validate it across multiple board themes and effects, and provide a separately verified positive-unit mapping and occlusion signal. The resulting 37 assessments must still pass `BoardFrameScanAssembler` and `BoardScanCoverageVerifier` on the same frame.
+These tests verify code semantics only. They do not establish accuracy on real JCC CN S19 screenshots. Before runtime use, create geometry, empty-appearance and ground-point profiles on the target device/game build, validate them across multiple board themes, unit sizes and effects, and add a separately validated occlusion signal. The resulting 37 assessments must still pass `BoardFrameScanAssembler` and `BoardScanCoverageVerifier` on the same frame.
 
 
 ## Additional trust-boundary hardening
@@ -66,3 +66,13 @@ A profile now defensively copies its 37 cell references and every nested RGB des
 ## Immutable geometry calibration
 
 The 37 board/bench center coordinates in `BoardGridGeometryCalibration` are now defensively copied and exposed as unmodifiable lists. A verified geometry object can no longer be altered through a mutable list originally supplied by its caller or through the public coordinate properties. This keeps geometry validation meaningful after verification and when the calibration is reused to create an empty-appearance profile.
+
+
+## Same-frame stable unit evidence assembly
+
+- CaptureService runs the health-bar detector and temporal tracker on the same MediaProjection-derived pixel buffer used by the 37-cell scan.
+- The temporal tracker attaches the current capture frame ID to each stable candidate. The assembler rejects candidates whose frame ID does not equal the scan frame.
+- Only a matching Keystore-authenticated ground-point profile and geometry profile may map a candidate. The mapper's 0.65 minimum confidence floor and at least two supporting frames are required.
+- If more than one candidate maps to the same cell, all candidates for that cell are withheld. The assembler emits no evidence for ambiguous, stale, low-confidence or uncalibrated candidates.
+- The positive-evidence confidence floor (0.65) is separate from the 0.90 cell appearance/coverage threshold. This does not lower the empty-cell threshold.
+- Output is currently diagnostic-only. No unit identity, complete board state, occlusion classification, AgentFrameEncoder publication, or game action is inferred from this integration.

@@ -66,6 +66,18 @@ class BoardCellScanPipelineTest {
         assertEquals(36, result.cells.count { it.state == BoardScanState.EMPTY })
     }
 
+    @Test fun detectorRangePositiveEvidenceCanMarkOneCellOccupied() {
+        val frame = pixels()
+        val cell = roi(0)
+        for (y in (cell.top * height).toInt() until (cell.bottom * height).toInt())
+            for (x in (cell.left * width).toInt() until (cell.right * width).toInt())
+                frame[y * width + x] = 0xffd02020.toInt()
+        val evidence = BoardCellPositiveEvidence(BoardScanRegion.BOARD, 0, "live-frame-1", "cal-1", 0.70f)
+        val result = scan(frame = frame, positives = listOf(evidence))
+        assertTrue(result.accepted)
+        assertEquals(BoardScanState.OCCUPIED, result.cells.first().state)
+    }
+
     @Test fun missingProfileLeavesEveryKnownCellUnknown() {
         val result = scan(p = null)
         assertFalse(result.accepted)

@@ -611,9 +611,9 @@ class CaptureService : Service() {
                         sourceBitmap.width, sourceBitmap.height
                     )
 
-                    // Reuse this exact MediaProjection frame and pixel buffer for the
-                    // calibrated 37-cell scan. Results remain diagnostic-only: no board
-                    // evidence is published to the agent and no action can consume them.
+                    // Reuse this exact MediaProjection frame and pixel buffer for unit
+                    // detection, calibrated ground-point mapping, and the 37-cell scan.
+                    // The resulting occupancy remains diagnostic-only.
                     val boardGeometry = if (boardGameBuild.isNotBlank()) {
                         BoardGridGeometrySecureStore.load(
                             this@CaptureService, sourceBitmap.width, sourceBitmap.height, boardGameBuild
@@ -625,6 +625,39 @@ class CaptureService : Service() {
                             boardGameBuild, geometry
                         )
                     }
+                    val rawCandidates = BoardUnitVision.detect(
+                        sourceBitmap.width, sourceBitmap.height, pixels
+                    )
+                    val stableCandidates = boardUnitTemporalTracker.observe(
+                        rawCandidates, SystemClock.elapsedRealtime(), captureFrameId
+                    )
+                    val candidates = stableCandidates.map { it.candidate }
+                    val unitGroundProfile = if (boardGeometry != null && boardGameBuild.isNotBlank()) {
+                        UnitGroundPointProfileSecureStore.load(
+                            this@CaptureService, sourceBitmap.width, sourceBitmap.height,
+                            boardGameBuild, boardGeometry
+                        )
+                    } else null
+                    val positiveEvidenceResult = if (boardGeometry != null && unitGroundProfile != null) {
+                        BoardUnitPositiveEvidenceAssembler.assemble(
+                            frameId = captureFrameId,
+                            width = sourceBitmap.width,
+                            height = sourceBitmap.height,
+                            gameBuild = boardGameBuild,
+                            stableCandidates = stableCandidates,
+                            profile = unitGroundProfile,
+                            geometry = boardGeometry
+                        )
+                    } else null
+                    val positiveEvidence = positiveEvidenceResult?.evidence.orEmpty()
+                    if (positiveEvidenceResult != null) {
+                        log(
+                            "BOARD_UNIT_POSITIVE frame=$captureFrameId evidence=${positiveEvidence.size} " +
+                                "rejected=${positiveEvidenceResult.rejectedCandidates} " +
+                                "cellCollisions=${positiveEvidenceResult.ambiguousCellCollisions} " +
+                                "reason=${positiveEvidenceResult.reason}"
+                        )
+                    }
                     val boardScan = if (boardGeometry != null && emptyAppearance != null) {
                         BoardCellScanPipeline.scan(
                             frameId = captureFrameId,
@@ -633,7 +666,8 @@ class CaptureService : Service() {
                             gameBuild = boardGameBuild,
                             argb = pixels,
                             geometry = boardGeometry,
-                            emptyProfile = emptyAppearance
+                            emptyProfile = emptyAppearance,
+                            positiveEvidence = positiveEvidence
                         )
                     } else null
                     val boardScanReason = when {
@@ -655,19 +689,13 @@ class CaptureService : Service() {
                         log(
                             "BOARD_CELL_SCAN frame=$captureFrameId accepted=${boardScan?.accepted == true} " +
                                 "reason=$boardScanReason cells=${boardScan?.cells?.size ?: 0} " +
+                                "positiveEvidence=${positiveEvidence.size} " +
                                 "empty=${counts[BoardScanState.EMPTY] ?: 0} " +
                                 "occupied=${counts[BoardScanState.OCCUPIED] ?: 0} " +
                                 "unknown=${counts[BoardScanState.UNKNOWN] ?: 0} " +
                                 "occluded=${counts[BoardScanState.OCCLUDED] ?: 0}"
                         )
                     }
-                    val rawCandidates = BoardUnitVision.detect(
-                        sourceBitmap.width, sourceBitmap.height, pixels
-                    )
-                    val stableCandidates = boardUnitTemporalTracker.observe(
-                        rawCandidates, SystemClock.elapsedRealtime(), captureFrameId
-                    )
-                    val candidates = stableCandidates.map { it.candidate }
                     // Templates are loaded only from the hash-pinned JCC CN S19 manifest;
                     // absent, unlicensed, stale-patch, or corrupt assets remain unavailable.
                     val portraitTemplates = championPortraitTemplates
