@@ -447,7 +447,7 @@ object BoardCellPixelClassifier {
                         val evidence = positives.single()
                         if (evidence.frameId == frameId &&
                             evidence.calibrationId == trustedProfile.calibrationId &&
-                            evidence.confidence >= minimumPositiveConfidence && !emptyMatch
+                            evidence.confidence >= minimumPositiveConfidence && patch != null && !emptyMatch
                         ) {
                             state = BoardScanState.OCCUPIED
                             confidence = evidence.confidence
