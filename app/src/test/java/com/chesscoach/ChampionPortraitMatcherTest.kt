@@ -94,4 +94,27 @@ class ChampionPortraitMatcherTest {
         val uniform = ChampionPortraitMatcher.ImageData(16, 16, IntArray(256) { 0xff777777.toInt() })
         assertEquals(null, ChampionPortraitMatcher.createTemplate("x", "未知", uniform))
     }
+
+    @Test fun requestingOnlyOneCandidateCannotHideAnIdentityTie() {
+        val source = image(3)
+        val templates = listOf("a", "b").map {
+            ChampionPortraitMatcher.createTemplate(it, it, source)!!
+        }
+        val result = ChampionPortraitMatcher.match(source, templates, topK = 1)
+        assertEquals(1, result.candidates.size)
+        assertEquals(0f, result.gap, 0.00001f)
+        assertFalse(result.reliable)
+    }
+
+    @Test fun absentTemplatesAreReportedEvenForAFlatCrop() {
+        val crop = ChampionPortraitMatcher.ImageData(16, 16, IntArray(256))
+        val result = ChampionPortraitMatcher.match(crop, emptyList())
+        assertFalse(result.reliable)
+        assertEquals("缺少当前国服赛季棋子模板", result.reason)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun invalidPortraitDimensionsCannotOverflow() {
+        ChampionPortraitMatcher.ImageData(65536, 65536, IntArray(0))
+    }
 }
