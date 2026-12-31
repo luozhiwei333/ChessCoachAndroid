@@ -60,6 +60,26 @@ class BoardFrameScanAssemblerTest {
         assertEquals(BoardScanState.OCCUPIED, result.cells[3].state)
     }
 
+    @Test fun occupiedEvidenceUsesSeparatePositiveThresholdWithoutWeakeningEmptyThreshold() {
+        val rows = assessments().toMutableList()
+        rows[3] = rows[3].copy(state = BoardScanState.OCCUPIED, confidence = 0.70f)
+        val result = assemble(rows)
+        assertTrue(result.coverage.complete)
+        assertEquals(BoardScanState.OCCUPIED, result.cells[3].state)
+
+        val lowEmpty = assessments().toMutableList()
+        lowEmpty[4] = lowEmpty[4].copy(confidence = 0.70f)
+        val rejectedEmpty = assemble(lowEmpty)
+        assertFalse(rejectedEmpty.coverage.complete)
+        assertEquals(BoardScanState.UNKNOWN, rejectedEmpty.cells[4].state)
+
+        val lowOccupied = assessments().toMutableList()
+        lowOccupied[3] = lowOccupied[3].copy(state = BoardScanState.OCCUPIED, confidence = 0.64f)
+        val rejectedOccupied = assemble(lowOccupied)
+        assertFalse(rejectedOccupied.coverage.complete)
+        assertEquals(BoardScanState.UNKNOWN, rejectedOccupied.cells[3].state)
+    }
+
     @Test fun missingAssessmentBecomesUnknownNotEmpty() {
         val result = assemble(assessments().dropLast(1))
         assertFalse(result.coverage.complete)

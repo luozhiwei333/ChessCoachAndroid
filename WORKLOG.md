@@ -2000,3 +2000,9 @@ For each future work session, append:
 - Added a pipeline regression test for detector-range positive evidence. Updated classifier and calibration docs to reflect the now-connected diagnostic-only path.
 - No occlusion producer exists; no scan result is published to GameObservation/AgentFrameEncoder or action execution. No target-device profile or real-game accuracy validation has been performed.
 - Next: exact-HEAD CI; then inspect scan logs/diagnostic semantics and add a validated occlusion pathway before considering any agent observation integration.
+
+
+### CI correction — separate occupied-cell coverage threshold
+- Exact-HEAD run for `26fffc3dde51f57f5316708f2b634db0832b4aba` compiled the app and ran 367 unit tests; one new pipeline test exposed that `BoardFrameScanAssembler` and `BoardScanCoverageVerifier` still applied the 0.90 empty/coverage threshold to OCCUPIED results.
+- Split coverage thresholds end-to-end: OCCUPIED requires the mapper-aligned 0.65 positive threshold; EMPTY continues to require 0.90. UNKNOWN/OCCLUDED remain incomplete. Added tests that 0.70 OCCUPIED passes, 0.64 OCCUPIED fails, and 0.70 EMPTY still fails.
+- No threshold was relaxed for empty appearance or occlusion. Re-run full CI on corrected HEAD.

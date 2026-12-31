@@ -42,7 +42,8 @@ object BoardScanCoverageVerifier {
         expectedCalibrationId: String,
         expectedGameBuild: String,
         results: List<BoardCellScanResult>,
-        minimumConfidence: Float = 0.90f
+        minimumConfidence: Float = 0.90f,
+        minimumPositiveConfidence: Float = 0.65f
     ): Result {
         fun reject(reason: String) = Result(false, reason, 0, 0)
         if (frameId.isBlank() || calibrationId.isBlank() || gameBuild.isBlank() ||
@@ -51,7 +52,9 @@ object BoardScanCoverageVerifier {
         if (calibrationId != expectedCalibrationId || gameBuild != expectedGameBuild) {
             return reject("calibration_or_build_mismatch")
         }
-        if (!minimumConfidence.isFinite() || minimumConfidence !in 0f..1f) {
+        if (!minimumConfidence.isFinite() || minimumConfidence !in 0f..1f ||
+            !minimumPositiveConfidence.isFinite() || minimumPositiveConfidence !in 0f..1f
+        ) {
             return reject("invalid_confidence_threshold")
         }
         if (results.size != 37) return reject("cell_count_mismatch")
@@ -59,7 +62,12 @@ object BoardScanCoverageVerifier {
         if (results.any { it.state == BoardScanState.OCCLUDED || it.state == BoardScanState.UNKNOWN }) {
             return reject("cell_not_classified")
         }
-        if (results.any { it.confidence < minimumConfidence }) return reject("low_confidence_cell")
+        if (results.any { result ->
+                result.confidence < if (result.state == BoardScanState.OCCUPIED) {
+                    minimumPositiveConfidence
+                } else minimumConfidence
+            }
+        ) return reject("low_confidence_cell")
         val board = results.filter { it.region == BoardScanRegion.BOARD }
         val bench = results.filter { it.region == BoardScanRegion.BENCH }
         if (board.size != 28 || board.map { it.index }.toSet() != (0..27).toSet()) {

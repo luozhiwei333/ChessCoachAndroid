@@ -49,7 +49,7 @@ object BoardCellScanPipeline {
         // if geometry is not trusted, no cell index is considered addressable.
         val assembled = BoardFrameScanAssembler.assemble(
             frameId, width, height, gameBuild, trustedGeometry,
-            classification.assessments, minimumConfidence
+            classification.assessments, minimumConfidence, minimumPositiveConfidence
         )
         val accepted = classification.accepted && assembled.coverage.complete
         val reason = when {

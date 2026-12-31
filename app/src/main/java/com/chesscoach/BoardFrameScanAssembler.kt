@@ -44,9 +44,11 @@ object BoardFrameScanAssembler {
         gameBuild: String,
         geometry: BoardGridGeometryCalibration?,
         assessments: List<BoardCellVisualAssessment>,
-        minimumConfidence: Float = 0.90f
+        minimumConfidence: Float = 0.90f,
+        minimumPositiveConfidence: Float = 0.65f
     ): Result {
-        val validMinimumConfidence = minimumConfidence.isFinite() && minimumConfidence in 0f..1f
+        val validMinimumConfidence = minimumConfidence.isFinite() && minimumConfidence in 0f..1f &&
+            minimumPositiveConfidence.isFinite() && minimumPositiveConfidence in 0f..1f
         val validGeometry = geometry?.takeIf {
             it.isValidFor(width, height, gameBuild)
         }
@@ -62,7 +64,9 @@ object BoardFrameScanAssembler {
             val assessment = matches.singleOrNull()
             val usable = assessment != null &&
                 assessment.frameId == frameId &&
-                assessment.confidence >= minimumConfidence &&
+                assessment.confidence >= if (assessment.state == BoardScanState.OCCUPIED) {
+                    minimumPositiveConfidence
+                } else minimumConfidence &&
                 assessment.state != BoardScanState.UNKNOWN &&
                 assessment.state != BoardScanState.OCCLUDED
             BoardCellScanResult(
@@ -80,7 +84,8 @@ object BoardFrameScanAssembler {
             expectedCalibrationId = validGeometry?.calibrationId.orEmpty(),
             expectedGameBuild = gameBuild,
             results = cells,
-            minimumConfidence = minimumConfidence
+            minimumConfidence = minimumConfidence,
+            minimumPositiveConfidence = minimumPositiveConfidence
         )
         return Result(cells, coverage)
     }
