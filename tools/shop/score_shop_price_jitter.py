@@ -14,7 +14,7 @@ from score_shop_ocr import ARCHIVE, CASES, scaled_image, recognize
 from score_shop_holdout import ARCHIVE as DENSE, CASES as HOLDOUT
 
 # Two ROI options. Do not adopt a wider crop if it introduces false evidence.
-PROFILES={"current":(.78,.89),"wider":(.75,.91)}
+PROFILES={"current":(.78,.89),"wider":(.75,.91),"shifted_right":(.805,.915)}
 JITTER={"nominal":(0,0,0),"left_up":(-6,-3,-2),"right_down":(6,3,2),
         "left_down":(-6,3,2),"right_up":(6,-3,-2)}
 
@@ -50,15 +50,19 @@ def main(a,b):
         width=1280
         stats={(p,j):Counter() for p in PROFILES for j in JITTER}
         robust={p:Counter() for p in PROFILES}
+        fallback_stats={j:Counter() for j in JITTER}
+        fallback_robust=Counter()
         for z,cases in [(first,CASES),(second,HOLDOUT)]:
             for folder,i,kind,slots in cases:
                 im=scaled_image(z,folder,i,width)
                 for k,label in enumerate(slots):
+                    outputs={}
                     for p,profile in PROFILES.items():
                         all_agree=True;any_wrong=False
                         for j,perturb in JITTER.items():
                             text,conf=recognize(session,alphabet,candidate_crop(im,width,k,profile,perturb))
                             reliable=.90<=conf<=1. and len(text)==1 and text in "1234567"
+                            outputs[p,j]=(text,reliable)
                             row=stats[p,j]
                             if label is None:
                                 row["negative"]+=1
@@ -74,6 +78,29 @@ def main(a,b):
                             robust[p]["labels"]+=1
                             robust[p]["all_jitters_agree"]+=int(all_agree)
                             robust[p]["any_jitter_wrong"]+=int(any_wrong)
+                    fallback_all=True
+                    fallback_wrong=False
+                    for j in JITTER:
+                        first,good=outputs["current",j]
+                        chosen,reliable=outputs["current",j] if good else outputs["shifted_right",j]
+                        row=fallback_stats[j]
+                        row["second_reads"]+=int(not good)
+                        if label is None:
+                            row["negative"]+=1
+                            row["negative_digit"]+=int(reliable)
+                            continue
+                        row["labels"]+=1
+                        agrees=reliable and chosen==str(label[1])
+                        wrong=reliable and not agrees
+                        row["agree" if agrees else "wrong" if wrong else "uncertain"]+=1
+                        fallback_all &= agrees
+                        fallback_wrong |= wrong
+                    if label is not None:
+                        fallback_robust["labels"]+=1
+                        fallback_robust["all_jitters_agree"]+=int(fallback_all)
+                        fallback_robust["any_jitter_wrong"]+=int(fallback_wrong)
+        for j,row in fallback_stats.items():print("PRICE_JITTER_FALLBACK",width,j,dict(row))
+        print("PRICE_JITTER_FALLBACK_ROBUST",width,dict(fallback_robust))
         for (p,j),row in stats.items():print("PRICE_JITTER",width,p,j,dict(row))
         for p,counts in robust.items():print("PRICE_JITTER_ROBUST",width,p,dict(counts))
         if any(r["labels"]!=64 or r["negative"]!=36 for r in stats.values()):

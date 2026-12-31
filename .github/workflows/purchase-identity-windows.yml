@@ -1,0 +1,45 @@
+name: Extract reviewed purchase identity windows from pinned user recording
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/purchase-identity-windows.yml'
+      - 'tools/board/extract_purchase_windows.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: purchase-identity-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Extract nine reviewed windows from the existing recording
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          url='https://github.com/luozhiwei333/ChessCoachAndroid/releases/download/video-test-2026-12-29/Screenrecording_20261229_140022_com.tencent.jkchess.mp4'
+          curl -fsSL --retry 3 --connect-timeout 30 "$url" -o "$RUNNER_TEMP/match.mp4"
+          python3 tools/board/extract_purchase_windows.py "$RUNNER_TEMP/match.mp4" "$RUNNER_TEMP/purchase-windows"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jcc-purchase-identity-windows
+          path: ${{ runner.temp }}/purchase-windows
+          if-no-files-found: error
+          retention-days: 7
