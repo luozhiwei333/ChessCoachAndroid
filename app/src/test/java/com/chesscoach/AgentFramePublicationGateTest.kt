@@ -47,6 +47,25 @@ class AgentFramePublicationGateTest {
     }
 
     @Test
+    fun captureSessionMismatchRejectsAndClearsFrame() {
+        val published = mutableListOf<String>()
+        val gate = AgentFramePublicationGate<String>(
+            onStateChanged = {},
+            onDisableAutomation = {},
+            onClear = { published.clear() },
+            onPublish = { published.add(it) }
+        )
+        gate.setEnabled(true)
+
+        val rejection = gate.publish("old-session-frame", { "capture_session_not_current" }) {
+            "agent_frame_encoder_rejected"
+        }
+
+        assertEquals("capture_session_not_current", rejection)
+        assertTrue(published.isEmpty())
+    }
+
+    @Test
     fun nullFrameUsesEncoderRejectionWhenHudLooksLikeGame() {
         val published = mutableListOf<String>()
         val gate = AgentFramePublicationGate<String>(

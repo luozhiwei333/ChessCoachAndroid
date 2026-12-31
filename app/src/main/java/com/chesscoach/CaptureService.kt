@@ -877,6 +877,16 @@ class CaptureService : Service() {
                 // BoardCellScanPipeline results above are diagnostic-only. Do not pass
                 // them to FrameBoardEvidence/AgentFrameEncoder until on-device geometry,
                 // empty appearance, ground-point mapping and occlusion are validated.
+                if (!CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId)) {
+                    LatestAgentFrameStore.clear()
+                    recordAgentDiagnostic(
+                        AgentDiagnosticEvent.Category.OBSERVATION,
+                        AgentDiagnosticEvent.Outcome.REJECTED,
+                        "capture_session_not_current"
+                    )
+                    log("OBSERVATION_SKIPPED reason=capture_session_not_current frame=$captureFrameId")
+                    return@launch
+                }
                 val agentFrame = AgentFrameEncoder.encode(
                     sourceBitmap, agentHud, captureFrameId,
                     capturedAtEpochMs = capturedAtEpochMs,
@@ -884,11 +894,16 @@ class CaptureService : Service() {
                     expectedCalibrationId = shopAnalysis.calibration?.calibrationId,
                     expectedGameBuild = shopAnalysis.calibration?.gameBuild
                 )
-                // The gate reads foreground state while holding the same monitor used by pause.
-                // A late OCR result therefore cannot republish after pause has completed.
+                // Recheck session identity under the publication gate's lock. A late
+                // OCR task from an old projection session must not publish after a new
+                // session has re-enabled recognition.
                 val gateRejection = agentFramePublicationGate.publish(
                     frame = agentFrame,
-                    foregroundStatus = { ChessCoachAccessibilityService.foregroundStatusCode() },
+                    foregroundStatus = {
+                        if (CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId)) {
+                            ChessCoachAccessibilityService.foregroundStatusCode()
+                        } else "capture_session_not_current"
+                    },
                     nullFrameReason = {
                         if (agentHud.isLikelyGameScreen) "agent_frame_encoder_rejected"
                         else "hud_not_likely_game_screen"

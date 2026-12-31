@@ -2044,3 +2044,11 @@ For each future work session, append:
 - Audited CaptureService's actual AgentFrameEncoder call and AgentFrameBridge: the new 37-cell scan result is local diagnostic data only and is not passed into GameObservation.board. The existing board observation adapter is a separate portrait-identity path requiring verified FrameBoardEvidence.
 - Added an explicit code comment and documentation boundary to prevent accidental publication of occupancy-only evidence as champion identity or actionable board state.
 - Next: exact-HEAD CI; continue toward robust board observation only after on-device calibration and a validated occlusion/unknown-state strategy.
+
+
+## Session update — 2026-12-31 (capture-session publication race)
+- Exact-HEAD run `52899816464` for `6713565ae19488136991b2b2e5735958c11bb142` passed full CI. Artifact ID `18302463215`, size 52,728,408 bytes, SHA-256 `e54bdf4d30d1f9d84584449cd55b1c19675072c7f15471ea010116e7ce9bf332`.
+- Concurrency audit found the publication gate serialized recognition pause and foreground checks, but did not bind a late OCR result to the MediaProjection capture session that produced it. An old OCR coroutine could theoretically finish after a new capture session re-enabled the gate.
+- CaptureService now drops a frame if its capture-session ID is already stale before encoding, and rechecks session identity inside the publication gate's synchronized foreground callback. The gate rejects with `capture_session_not_current` and clears the latest frame.
+- Added a regression test proving a session-mismatch publication is rejected and cleared.
+- Next: exact-HEAD CI; continue reviewing action/observation lifecycle races and stale-frame invalidation.
