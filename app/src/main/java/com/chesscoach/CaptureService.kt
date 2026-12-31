@@ -68,6 +68,7 @@ class CaptureService : Service() {
     private var shopCalibrationOverlay: ShopCalibrationOverlay? = null
     private var boardGeometryCalibrationOverlay: BoardGeometryCalibrationOverlay? = null
     private var boardEmptyAppearanceCalibrationOverlay: BoardEmptyAppearanceCalibrationOverlay? = null
+    private var unitGroundPointCalibrationOverlay: UnitGroundPointCalibrationOverlay? = null
     @Volatile private var shopCalibrationActive = false
     @Volatile private var boardCalibrationActive = false
     @Volatile private var lastShopQualityDiagnosticReason: String? = null
@@ -330,6 +331,8 @@ class CaptureService : Service() {
             boardGeometryCalibrationOverlay = null
             boardEmptyAppearanceCalibrationOverlay?.dismiss()
             boardEmptyAppearanceCalibrationOverlay = null
+            unitGroundPointCalibrationOverlay?.dismiss()
+            unitGroundPointCalibrationOverlay = null
             shopCalibrationActive = false
             boardCalibrationActive = false
             releaseCapture(true)
@@ -1306,6 +1309,8 @@ class CaptureService : Service() {
             boardGeometryCalibrationOverlay = null
             boardEmptyAppearanceCalibrationOverlay?.dismiss()
             boardEmptyAppearanceCalibrationOverlay = null
+            unitGroundPointCalibrationOverlay?.dismiss()
+            unitGroundPointCalibrationOverlay = null
             boardCalibrationActive = false
             try {
                 overlay?.let { if (it.isAttachedToWindow) windowManager?.removeView(it) }
@@ -1440,6 +1445,10 @@ class CaptureService : Service() {
                         LinearLayout.LayoutParams(0, dp(36), 1f)
                     )
                     panel.addView(boardCalibrationRow)
+                    panel.addView(
+                        overlayButton("棋子落点校准") { openUnitGroundPointCalibrationOverlay() },
+                        LinearLayout.LayoutParams(-1, dp(36))
+                    )
                     overlay = panel
 
                     val params = WindowManager.LayoutParams(
@@ -1590,6 +1599,8 @@ class CaptureService : Service() {
                 shopCalibrationActive = false
                 boardEmptyAppearanceCalibrationOverlay?.dismiss()
                 boardEmptyAppearanceCalibrationOverlay = null
+                unitGroundPointCalibrationOverlay?.dismiss()
+                unitGroundPointCalibrationOverlay = null
                 boardGeometryCalibrationOverlay?.dismiss()
                 val wm = windowManager ?: (getSystemService(WINDOW_SERVICE) as WindowManager).also {
                     windowManager = it
@@ -1650,6 +1661,8 @@ class CaptureService : Service() {
                 shopCalibrationActive = false
                 boardGeometryCalibrationOverlay?.dismiss()
                 boardGeometryCalibrationOverlay = null
+                unitGroundPointCalibrationOverlay?.dismiss()
+                unitGroundPointCalibrationOverlay = null
                 boardEmptyAppearanceCalibrationOverlay?.dismiss()
                 val wm = windowManager ?: (getSystemService(WINDOW_SERVICE) as WindowManager).also {
                     windowManager = it
@@ -1692,6 +1705,70 @@ class CaptureService : Service() {
         }
     }
 
+
+    private fun openUnitGroundPointCalibrationOverlay() {
+        if (!recognitionEnabled) {
+            android.widget.Toast.makeText(this, "请先在悬浮窗开启识别，再进行棋子落点校准。", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        if (ChessCoachAccessibilityService.foregroundStatusCode() != "target_game_foreground") {
+            android.widget.Toast.makeText(this, "请先切回金铲铲真实对局，再进行棋子落点校准。", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        mainHandler.post {
+            if (serviceDestroyed || !overlayEnabled) return@post
+            try {
+                shopCalibrationOverlay?.dismiss()
+                shopCalibrationOverlay = null
+                shopCalibrationActive = false
+                boardGeometryCalibrationOverlay?.dismiss()
+                boardGeometryCalibrationOverlay = null
+                boardEmptyAppearanceCalibrationOverlay?.dismiss()
+                boardEmptyAppearanceCalibrationOverlay = null
+                unitGroundPointCalibrationOverlay?.dismiss()
+                val wm = windowManager ?: (getSystemService(WINDOW_SERVICE) as WindowManager).also {
+                    windowManager = it
+                }
+                val calibration = UnitGroundPointCalibrationOverlay(
+                    context = this,
+                    windowManager = wm,
+                    onDismissed = {
+                        boardCalibrationActive = false
+                        boardUnitTemporalTracker.reset()
+                        unitGroundPointCalibrationOverlay = null
+                        log("游戏内棋子落点校准悬浮层已关闭")
+                    },
+                    onCalibrationSaved = {
+                        lastBoardScanDiagnosticReason = null
+                        recordAgentDiagnostic(
+                            AgentDiagnosticEvent.Category.CAPTURE,
+                            AgentDiagnosticEvent.Outcome.SUCCEEDED,
+                            "unit_ground_point_calibration_saved"
+                        )
+                    }
+                )
+                boardCalibrationActive = true
+                boardUnitTemporalTracker.reset()
+                if (calibration.show()) {
+                    unitGroundPointCalibrationOverlay = calibration
+                    recordAgentDiagnostic(
+                        AgentDiagnosticEvent.Category.CAPTURE,
+                        AgentDiagnosticEvent.Outcome.STARTED,
+                        "unit_ground_point_calibration_opened"
+                    )
+                    log("游戏内棋子落点校准已打开；使用三帧真实采集截图人工配对血条与格位")
+                } else {
+                    boardCalibrationActive = false
+                }
+            } catch (error: Exception) {
+                boardCalibrationActive = false
+                unitGroundPointCalibrationOverlay = null
+                log("打开棋子落点校准失败：" + (error.message ?: "unknown"))
+                android.widget.Toast.makeText(this, "打开棋子落点校准失败。", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private fun openShopCalibrationOverlay() {
         if (!recognitionEnabled) {
             android.widget.Toast.makeText(this, "请先在悬浮窗开启识别，再进行商店校准。", android.widget.Toast.LENGTH_LONG).show()
@@ -1712,6 +1789,8 @@ class CaptureService : Service() {
                 boardGeometryCalibrationOverlay = null
                 boardEmptyAppearanceCalibrationOverlay?.dismiss()
                 boardEmptyAppearanceCalibrationOverlay = null
+                unitGroundPointCalibrationOverlay?.dismiss()
+                unitGroundPointCalibrationOverlay = null
                 boardCalibrationActive = false
                 val wm = windowManager ?: (getSystemService(WINDOW_SERVICE) as WindowManager).also { windowManager = it }
                 shopCalibrationOverlay?.dismiss()
@@ -1819,6 +1898,8 @@ class CaptureService : Service() {
                 boardGeometryCalibrationOverlay = null
                 boardEmptyAppearanceCalibrationOverlay?.dismiss()
                 boardEmptyAppearanceCalibrationOverlay = null
+                unitGroundPointCalibrationOverlay?.dismiss()
+                unitGroundPointCalibrationOverlay = null
                 boardCalibrationActive = false
             }
         }
@@ -1854,6 +1935,8 @@ class CaptureService : Service() {
         boardGeometryCalibrationOverlay = null
         boardEmptyAppearanceCalibrationOverlay?.dismiss()
         boardEmptyAppearanceCalibrationOverlay = null
+        unitGroundPointCalibrationOverlay?.dismiss()
+        unitGroundPointCalibrationOverlay = null
         shopCalibrationActive = false
         boardCalibrationActive = false
         try {
@@ -1905,6 +1988,8 @@ class CaptureService : Service() {
         boardGeometryCalibrationOverlay = null
         boardEmptyAppearanceCalibrationOverlay?.dismiss()
         boardEmptyAppearanceCalibrationOverlay = null
+        unitGroundPointCalibrationOverlay?.dismiss()
+        unitGroundPointCalibrationOverlay = null
         releaseCapture(true)
 
         if (recognizerCreated) {

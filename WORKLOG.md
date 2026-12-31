@@ -1984,3 +1984,10 @@ For each future work session, append:
 - Tightened the temporal evidence contract: stable unit candidates now carry the ID of the exact frame in which they were most recently observed. The assembler rejects a candidate if that ID differs from the frame being scanned, preventing stale temporal state from being relabeled as current-frame evidence.
 - CaptureService now supplies its MediaProjection frame ID to the tracker. Added a regression test for stale candidate/frame mismatch.
 - This still does not publish board occupancy to GameObservation or enable actions. The next integration remains diagnostic-only until the target-device calibration and occlusion path are validated.
+
+
+## Session update — 2026-12-31 (wire ground-point overlay into capture lifecycle)
+- Added the new health-bar/cell pairing overlay as a mutually exclusive calibration surface in CaptureService.
+- Added a floating-assistant entry for “棋子落点校准”; it requires recognition enabled and the target game foreground, uses the existing fresh three-frame capture history, and requires the authenticated geometry profile.
+- Wired dismissal into screen-capture restart, assistant hide, other calibration overlays, recognition pause, capture release, and service destruction. Reset the temporal unit tracker when entering/leaving this calibration surface so pre-calibration detections cannot leak across the pause.
+- The overlay only derives and securely stores the ground-point profile; it does not enable board occupancy publication or game actions. Exact-HEAD CI is required before treating the integration as build-valid.
