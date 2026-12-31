@@ -62,6 +62,80 @@ class CaptureService : Service() {
     private var captureWidth = 0
     private var captureHeight = 0
     private var displayListener: DisplayManager.DisplayListener? = null
+    @Volatile private var trial = ShopTrial()
+    @Volatile private var trialSample: ShopTrial.Sample? = null
+    @Volatile private var pendingTrial: ShopTrial.Sample? = null
+
+    private fun tryShopOnce() {
+        val gate = trial
+        val sample = trialSample
+        fun notice(message: String) {
+            android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+            log("SHOP_TRIAL $message")
+        }
+        fun active(): Boolean = sample != null && trial === gate && trialSample == sample &&
+            !serviceDestroyed && recognitionEnabled && overlayEnabled && !overlayCollapsed &&
+            !boardCalibrationActive && !shopCalibrationActive && captureSessionId == sample.offer.session &&
+            gate.valid(sample, SystemClock.elapsedRealtime()) &&
+            ChessCoachAccessibilityService.isTargetGameForeground()
+        when (gate.press(sample?.takeIf { active() }, SystemClock.elapsedRealtime())) {
+            ShopTrial.Decision.BLOCKED -> return notice("等待前台对局、可靠金币和已校准的完整商店")
+            ShopTrial.Decision.LOCKED -> return notice("本轮试购已锁定，暂停再开启才能重试")
+            ShopTrial.Decision.WAIT -> return notice("请等待新画面后再次确认")
+            ShopTrial.Decision.REVIEW -> {
+                val item = sample?.offer ?: return
+                return notice("第一格 ${item.name}，花费 ${item.cost} 金币。6 秒内再按一次试购")
+            }
+            ShopTrial.Decision.SEND -> Unit
+        }
+        val item = sample?.offer ?: return
+        fun visibleTarget(): Boolean {
+            val panel = overlay ?: return false
+            if (!panel.isAttachedToWindow || !panel.isShown) return false
+            val metrics = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION")
+            (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+            val w = metrics.widthPixels
+            val h = metrics.heightPixels
+            if (h <= 0 || kotlin.math.abs(w.toFloat() / h - item.aspect) > .025f) return false
+            val xy = IntArray(2)
+            panel.getLocationOnScreen(xy)
+            val margin = dp(10)
+            return !(item.x * w in (xy[0] - margin).toFloat()..(xy[0] + panel.width + margin).toFloat() &&
+                item.y * h in (xy[1] - margin).toFloat()..(xy[1] + panel.height + margin).toFloat())
+        }
+        if (!active() || !visibleTarget() || ChessCoachAccessibilityService.isAutomationEnabled())
+            return notice("目标被遮挡、画面变化或执行器忙，已停止")
+        ChessCoachAccessibilityService.setAutomationEnabled(true)
+        var finished = false
+        val timeout = Runnable {
+            finished = true
+            ChessCoachAccessibilityService.setAutomationEnabled(false)
+            notice("手势回调超时，结果未知，不重试")
+        }
+        mainHandler.postDelayed(timeout, 2000L)
+        ChessCoachAccessibilityService.tap(item.x, item.y,
+            canDispatch = { active() && visibleTarget() }) { result ->
+            if (finished) return@tap
+            finished = true
+            mainHandler.removeCallbacks(timeout)
+            ChessCoachAccessibilityService.setAutomationEnabled(false)
+            if (trial !== gate) return@tap
+            if (!result.completedByAndroid) notice("未确认点击完成，不重试")
+            else {
+                pendingTrial = sample.copy(captured = SystemClock.elapsedRealtime())
+                val awaiting = pendingTrial
+                notice("点击完成，等待金币变化，不重复点击")
+                mainHandler.postDelayed({
+                    if (awaiting != null && pendingTrial === awaiting) {
+                        pendingTrial = null
+                        notice("未及时读到金币，购买结果未知")
+                    }
+                }, 5000L)
+            }
+        }
+    }
+
     private var overlay: LinearLayout? = null
     private var overlayText: TextView? = null
     private var compactBadge: TextView? = null
@@ -971,6 +1045,34 @@ class CaptureService : Service() {
                 )
                 val frameAgeMs = (SystemClock.elapsedRealtime() - capturedAtElapsedMs).coerceAtLeast(0L)
                 val publicationResult = gateRejection
+                trialSample = null
+                if (publicationResult == null && agentFrame != null && agentHud.gold.isReliable()) {
+                    val balance = agentHud.gold.value
+                    val calibration = shopAnalysis.calibration
+                    val stable = shopAnalysis.stableRow
+                    val first = stable?.row?.candidates?.minByOrNull { it.normalizedCenterX }
+                    if (balance != null && calibration != null && stable != null && first != null &&
+                        stable.changedSlotIndices.isEmpty() && first.matchMethod == "exact" &&
+                        shopAnalysis.evidence != null && agentFrame.observation.shop.size == 5 &&
+                        agentHud.stage.isReliable() && agentHud.isLikelyGameScreen) {
+                        trialSample = ShopTrial.Sample(ShopTrial.Offer(frameCaptureSessionId,
+                            calibration.calibrationId, first.championName, first.cost, balance,
+                            calibration.slotCentersX.first(), calibration.slotCenterY,
+                            calibration.screenAspectRatio), captureFrameId, capturedAtElapsedMs)
+                    }
+                    val pending = pendingTrial
+                    if (pending != null && balance != null && pending.offer.session == frameCaptureSessionId &&
+                        capturedAtElapsedMs > pending.captured && balance != pending.offer.gold) {
+                        mainHandler.post {
+                            if (pendingTrial === pending) {
+                                pendingTrial = null
+                                val message = "金币 ${pending.offer.gold} → $balance，持有棋子仍待核实"
+                                log("SHOP_TRIAL $message")
+                                android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                }
                 if (publicationResult == null && agentFrame != null) {
                     recordAgentDiagnostic(
                         AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.SUCCEEDED,
@@ -1603,6 +1705,7 @@ class CaptureService : Service() {
                     controls.addView(calibration, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(5) })
                     controls.addView(collapse, LinearLayout.LayoutParams(0, dp(38), 1f))
                     panel.addView(controls)
+                    panel.addView(overlayButton("试购第一格 · 二次确认") { tryShopOnce() }, LinearLayout.LayoutParams(-1, dp(38)))
                     val boardCalibrationRow = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
@@ -2058,6 +2161,11 @@ class CaptureService : Service() {
     }
 
     private fun setRecognitionEnabled(enabled: Boolean, source: String) {
+        if (!enabled) {
+            trial = ShopTrial()
+            trialSample = null
+            pendingTrial = null
+        }
         if (!enabled || !recognitionEnabled) lastOcrTime = 0L
         agentFramePublicationGate.setEnabled(enabled)
         lastHudAvailability = null
