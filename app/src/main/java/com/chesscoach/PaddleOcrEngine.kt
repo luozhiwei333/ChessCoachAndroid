@@ -53,11 +53,14 @@ class PaddleOcrEngine(context: Context) {
     }
 
     internal suspend fun recognizeLine(source: Bitmap, box: MobileHudCrop): Pair<String, Float>? =
+        recognizeLineBounds(source, box.left, box.top, box.right, box.bottom)
+
+    internal suspend fun recognizeLineBounds(source: Bitmap, left: Int, top: Int, right: Int, bottom: Int): Pair<String, Float>? =
         sessionLock.withLock {
             val ready = engine ?: return@withLock null
-            if (box.left !in 0 until box.right || box.right > source.width ||
-                box.top !in 0 until box.bottom || box.bottom > source.height) return@withLock null
-            val crop = Bitmap.createBitmap(source, box.left, box.top, box.right - box.left, box.bottom - box.top)
+            if (left !in 0 until right || right > source.width ||
+                top !in 0 until bottom || bottom > source.height) return@withLock null
+            val crop = Bitmap.createBitmap(source, left, top, right - left, bottom - top)
             try {
                 ready.recognizeLine(crop)
             } finally {

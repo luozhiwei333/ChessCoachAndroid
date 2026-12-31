@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ShopTrialTest {
-    private val offer = ShopTrial.Offer("s", "cal", "贾克斯", 2, 10, .22f, .3f, 2.2f, "2-1", (0..4).map { ShopNameCoverage.Key("unit$it", 2) })
+    private val offer = ShopTrial.Offer("s", "cal", "贾克斯", 2, 10, .22f, .3f, 2.2f, "2-1", (0..4).map { ShopNameCoverage.Key("unit$it", 2) }, 2)
     private val first = ShopTrial.Sample(offer, "a", 900L)
     private val next = ShopTrial.Sample(offer, "b", 1800L)
     @Test fun requiresNewCaptureAndLocksAfterOneAttempt() {
@@ -25,7 +25,8 @@ class ShopTrialTest {
     }
     @Test fun rejectsMissingStaleFutureUnaffordableAndInvalid() {
         for (sample in listOf(null, first.copy(captured=2500), first.copy(offer=offer.copy(gold=1)),
-            first.copy(offer=offer.copy(y=.8f)), first.copy(offer=offer.copy(x=Float.NaN)))) {
+            first.copy(offer=offer.copy(y=.8f)), first.copy(offer=offer.copy(x=Float.NaN)),
+            first.copy(offer=offer.copy(displayedPrice=null)), first.copy(offer=offer.copy(displayedPrice=3)))) {
             val gate = ShopTrial()
             assertEquals(ShopTrial.Decision.BLOCKED, gate.press(sample, 2000))
         }

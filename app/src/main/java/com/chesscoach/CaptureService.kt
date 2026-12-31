@@ -88,7 +88,7 @@ class CaptureService : Service() {
             gate.valid(sample, SystemClock.elapsedRealtime()) &&
             ChessCoachAccessibilityService.isTargetGameForeground()
         when (gate.press(sample?.takeIf { active() }, SystemClock.elapsedRealtime())) {
-            ShopTrial.Decision.BLOCKED -> return notice("等待前台对局、可靠金币和已校准的完整商店")
+            ShopTrial.Decision.BLOCKED -> return notice("等待前台对局、可靠金币、完整商店和实际价格")
             ShopTrial.Decision.LOCKED -> return notice("本轮试购已锁定，暂停再开启才能重试")
             ShopTrial.Decision.WAIT -> return notice("请等待新画面后再次确认")
             ShopTrial.Decision.REVIEW -> {
@@ -169,6 +169,7 @@ class CaptureService : Service() {
     @Volatile private var lastShopQualityDiagnosticReason: String? = null
     @Volatile private var lastShopAnalysisDiagnosticReason: String? = null
     @Volatile private var lastShopCoverage: String? = null
+    @Volatile private var lastTrialPriceStatus: String? = null
     @Volatile private var lastHudAvailability: String? = null
     @Volatile private var lastBoardScanDiagnosticReason: String? = null
     @Volatile private var overlayCollapsed = false
@@ -1037,6 +1038,49 @@ class CaptureService : Service() {
                     sourceBitmap.width, sourceBitmap.height, captureFrameId, sourceBitmap,
                     capturedAtElapsedMs, frameCaptureSessionId
                 )
+                // First-slot price must come from this image, not only the catalogue.
+                // One optional recognition-only crop, with the original freshness budget.
+                var displayedTrialPrice: Int? = null
+                if (initialForegroundStatus == "target_game_foreground" && frameActive() &&
+                    overlayEnabled && !overlayCollapsed && frameTrialGate.canCollectQuote() &&
+                    agentHud.isLikelyGameScreen && shopAnalysis.evidence != null &&
+                    shopAnalysis.coverage?.exactQuote() != null &&
+                    shopAnalysis.stableRow?.changedSlotIndices?.isEmpty() == true) {
+                    val calibration = shopAnalysis.calibration
+                    val first = shopAnalysis.stableRow?.row?.candidates?.minByOrNull { it.normalizedCenterX }
+                    val box = if (calibration != null && first != null) {
+                        ShopTrialPriceReader.crop(calibration, first, sourceBitmap.width, sourceBitmap.height)
+                    } else null
+                    var status = "price_geometry_unverified"
+                    if (box != null && first != null) {
+                        val full = ShopTrialPriceReader.fromLines(selectedLines, box, selectedWidth, selectedHeight,
+                            sourceBitmap.width, sourceBitmap.height)
+                        var price = full.price
+                        if (!full.conflict && price == null && paddle != null && paddle.isReady &&
+                            SystemClock.elapsedRealtime()-capturedAtElapsedMs in 0L..1_150L && frameActive()) {
+                            price = try {
+                                ShopTrialPriceReader.fromCrop(paddle.recognizeLineBounds(sourceBitmap,
+                                    box.left, box.top, box.right, box.bottom))
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) { null }
+                        }
+                        status = when {
+                            full.conflict -> "price_conflicting_digits"
+                            price == null -> "price_unreadable"
+                            price != first.cost -> "price_catalogue_disagreement"
+                            !frameActive() || SystemClock.elapsedRealtime()-capturedAtElapsedMs !in 0L..1_500L -> "price_stale"
+                            else -> {
+                                displayedTrialPrice = price
+                                "price_matches_display"
+                            }
+                        }
+                    }
+                    if (status != lastTrialPriceStatus) {
+                        lastTrialPriceStatus = status
+                        log("SHOP_TRIAL_PRICE state=$status")
+                    }
+                }
                 if (shopCalibrationActive) {
                     log("OBSERVATION_SKIPPED reason=shop_calibration_overlay_opened_during_ocr frame=$captureFrameId")
                     return@launch
@@ -1112,11 +1156,12 @@ class CaptureService : Service() {
                     }
                     if (balance != null && stage != null && calibration != null && stable != null && first != null &&
                         stable.changedSlotIndices.isEmpty() && first.matchMethod == "exact" &&
-                        quote != null && quote == verifiedQuote && agentFrame.observation.shop.size == 5) {
+                        quote != null && quote == verifiedQuote && displayedTrialPrice == first.cost &&
+                        agentFrame.observation.shop.size == 5) {
                         trialCandidate = ShopTrial.Sample(ShopTrial.Offer(frameCaptureSessionId,
                             calibration.calibrationId, first.championName, first.cost, balance,
                             calibration.slotCentersX.first(), calibration.slotCenterY,
-                            calibration.screenAspectRatio, stage, quote), captureFrameId, capturedAtElapsedMs,
+                            calibration.screenAspectRatio, stage, quote, displayedTrialPrice), captureFrameId, capturedAtElapsedMs,
                             frameTrialGeneration, trialBench)
                     }
                     val pending = pendingTrial

@@ -1,0 +1,49 @@
+package com.chesscoach
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class ShopTrialPriceReaderTest {
+    private val calibration = ShopRegionCalibration("cal","build",1600f/720f,
+        .12f,.25f,.95f,.50f,listOf(.20f,.36f,.52f,.68f,.84f),.43f,.05f,.05f,true)
+    // Native recording: name starts around x=292, baseline near y=310.
+    private val first = ShopChampionDiagnostics.Candidate("unit","贾克斯",2,
+        327f/1600f,310f/720f,.99f,"贾克斯",70f/1600f,24f/720f)
+
+    @Test fun calibratedCropKeepsActualPriceSeparateFromNameAcrossResolutions() {
+        for ((width,height) in listOf(1600 to 720,1280 to 576)) {
+            val box=ShopTrialPriceReader.crop(calibration,first,width,height)!!
+            val scale=width/1600f
+            assertTrue(box.left <= 499*scale && box.right >= 515*scale)
+            assertTrue(box.left > 362*scale)
+            assertTrue(box.top <= 308*scale && box.bottom >= 322*scale)
+        }
+        assertNull(ShopTrialPriceReader.crop(calibration,first,640,288))
+        assertNull(ShopTrialPriceReader.crop(calibration.copy(verifiedOnDevice=false),first,1280,576))
+        assertNull(ShopTrialPriceReader.crop(calibration,first.copy(matchMethod="fuzzy_1_edit"),1280,576))
+    }
+
+    @Test fun readsOnlySingleDigitInsideThePriceBoxAndRejectsConflicts() {
+        val box=ShopTrialPriceReader.crop(calibration,first,1600,720)!!
+        val good=OcrLine("2",499,296,515,325,.97f)
+        val wrongLocation=OcrLine("7",100,296,120,325,.99f)
+        val merged=OcrLine("贾克斯2",499,296,515,325,.99f)
+        assertEquals(2,ShopTrialPriceReader.fromLines(listOf(good,wrongLocation,merged),box,
+            1600,720,1600,720).price)
+        assertTrue(ShopTrialPriceReader.fromLines(listOf(good,good.copy(text="3")),box,
+            1600,720,1600,720).conflict)
+        assertNull(ShopTrialPriceReader.fromLines(listOf(good.copy(confidence=.89f)),box,
+            1600,720,1600,720).price)
+        assertEquals(2,ShopTrialPriceReader.fromLines(listOf(good.copy(left=998,top=592,right=1030,bottom=650)),
+            box,3200,1440,1600,720).price)
+    }
+
+    @Test fun cropRecognitionNeverAcceptsAnUncertainOrCombinedPrice() {
+        assertEquals(3,ShopTrialPriceReader.fromCrop("3" to .95f))
+        assertNull(ShopTrialPriceReader.fromCrop("3" to .89f))
+        assertNull(ShopTrialPriceReader.fromCrop("33" to .99f))
+        assertNull(ShopTrialPriceReader.fromCrop("3元" to .99f))
+        assertNull(ShopTrialPriceReader.fromCrop("0" to .99f))
+        assertNull(ShopTrialPriceReader.fromCrop("3" to Float.NaN))
+    }
+}
