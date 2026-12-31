@@ -128,8 +128,19 @@ object UnitGroundPointCalibrationVerifier {
             } else trustedGeometry.benchSlotCenters[sample.cellIndex]
             abs(center.y - (sample.healthBarCenter.y + offset))
         }
-        val tolerance = maxOf(0.01f, xResiduals.maxOrNull()!! + 0.005f, yResiduals.maxOrNull()!! + 0.005f)
-        if (!tolerance.isFinite() || tolerance > 0.08f) return reject("ground_point_residual_too_large")
+        val toleranceX = maxOf(
+            minOf(0.01f, trustedGeometry.detectionToleranceX),
+            xResiduals.maxOrNull()!! + 0.005f
+        )
+        val toleranceY = maxOf(
+            minOf(0.01f, trustedGeometry.detectionToleranceY),
+            yResiduals.maxOrNull()!! + 0.005f
+        )
+        val maximumToleranceX = minOf(0.04f, trustedGeometry.detectionToleranceX)
+        val maximumToleranceY = minOf(0.04f, trustedGeometry.detectionToleranceY)
+        if (!toleranceX.isFinite() || !toleranceY.isFinite() ||
+            toleranceX > maximumToleranceX || toleranceY > maximumToleranceY
+        ) return reject("ground_point_residual_too_large")
 
         val profile = UnitGroundPointProfile(
             calibrationId = draft.calibrationId,
@@ -137,8 +148,8 @@ object UnitGroundPointCalibrationVerifier {
             frameAspectRatio = draft.frameAspectRatio,
             boardOffsetY = boardOffset,
             benchOffsetY = benchOffset,
-            toleranceX = tolerance,
-            toleranceY = tolerance,
+            toleranceX = toleranceX,
+            toleranceY = toleranceY,
             verifiedOnDevice = true
         )
         return if (profile.isValidFor(first.width, first.height, draft.gameBuild)) {

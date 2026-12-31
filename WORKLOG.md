@@ -2010,3 +2010,10 @@ For each future work session, append:
 
 ### Source review correction — threshold expression grouping
 - Parenthesized the per-state threshold expression in `BoardFrameScanAssembler` so the confidence comparison is evaluated before the remaining Boolean eligibility checks. No threshold values or classification semantics changed.
+
+
+## Session update — 2026-12-31 (ground-point tolerance hardening)
+- Exact-HEAD run `52897978512` for `e397c6fc85d2565fdc113b983641d50521e59e2a` passed all CI steps, including the 367-test Android suite, APK build/signing/identity verification and artifact upload. Artifact ID `18301408987`, size 52,729,016 bytes, SHA-256 `692f77bf12ca93f8299944573f10ff6b63f3c101b06f52ff07c3da0ace1c8b32`.
+- Tightened ground-point mapping calibration: derive X and Y tolerances independently from measured residuals, add a small 0.005 margin, and cap each by the matching geometry detection tolerance and an absolute 0.04 normalized maximum. The profile model and JSON codec enforce the same 0.04 ceiling.
+- Added tests for independent axis tolerances and rejection of a loose mapping. This prevents one noisy axis from widening the other axis and reduces ambiguous neighboring-cell matches.
+- Next: exact-HEAD CI; continue auditing capture/scan lifecycle and conservative handling of unknown/occluded cells.

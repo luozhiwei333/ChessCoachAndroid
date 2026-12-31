@@ -31,8 +31,8 @@ data class UnitGroundPointProfile(
             abs(width.toFloat() / height - frameAspectRatio) <= 0.025f &&
             boardOffsetY.isFinite() && boardOffsetY in 0f..0.35f &&
             benchOffsetY.isFinite() && benchOffsetY in 0f..0.20f &&
-            toleranceX.isFinite() && toleranceX in 0.001f..0.08f &&
-            toleranceY.isFinite() && toleranceY in 0.001f..0.08f
+            toleranceX.isFinite() && toleranceX in 0.001f..0.04f &&
+            toleranceY.isFinite() && toleranceY in 0.001f..0.04f
 }
 
 object UnitGroundPointMapper {

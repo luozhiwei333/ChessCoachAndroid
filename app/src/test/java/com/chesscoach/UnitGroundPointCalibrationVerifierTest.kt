@@ -89,6 +89,33 @@ class UnitGroundPointCalibrationVerifierTest {
             UnitGroundPointCalibrationVerifier.verify(missingBoardInOneFrame, geometry).reason)
     }
 
+    @Test fun derivesIndependentAxisTolerancesAndRejectsLooseCalibration() {
+        val base = draft()
+        val offsetX = base.copy(samples = base.samples.mapIndexed { index, sample ->
+            if (index == 0) sample.copy(
+                healthBarCenter = NormalizedPoint(
+                    sample.healthBarCenter.x - 0.015f,
+                    sample.healthBarCenter.y
+                )
+            ) else sample
+        })
+        val result = UnitGroundPointCalibrationVerifier.verify(offsetX, geometry)
+        assertTrue(result.reason, result.accepted)
+        assertEquals(0.02f, result.profile!!.toleranceX, 0.0001f)
+        assertEquals(0.01f, result.profile.toleranceY, 0.0001f)
+
+        val tooLoose = base.copy(samples = base.samples.mapIndexed { index, sample ->
+            if (index == 0) sample.copy(
+                healthBarCenter = NormalizedPoint(
+                    sample.healthBarCenter.x - 0.045f,
+                    sample.healthBarCenter.y
+                )
+            ) else sample
+        })
+        assertEquals("ground_point_residual_too_large",
+            UnitGroundPointCalibrationVerifier.verify(tooLoose, geometry).reason)
+    }
+
     @Test fun rejectsDuplicateCellLabelsWithinOneFrame() {
         val base = draft()
         val duplicated = base.copy(samples = base.samples + base.samples.first())

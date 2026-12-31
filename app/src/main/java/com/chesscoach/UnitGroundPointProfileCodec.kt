@@ -12,8 +12,8 @@ object UnitGroundPointProfileCodec {
         require(profile.frameAspectRatio.isFinite() && profile.frameAspectRatio > 1f)
         require(profile.boardOffsetY.isFinite() && profile.boardOffsetY in 0f..0.35f)
         require(profile.benchOffsetY.isFinite() && profile.benchOffsetY in 0f..0.20f)
-        require(profile.toleranceX.isFinite() && profile.toleranceX in 0.001f..0.08f)
-        require(profile.toleranceY.isFinite() && profile.toleranceY in 0.001f..0.08f)
+        require(profile.toleranceX.isFinite() && profile.toleranceX in 0.001f..0.04f)
+        require(profile.toleranceY.isFinite() && profile.toleranceY in 0.001f..0.04f)
         return JSONObject().apply {
             put("schemaVersion", SCHEMA_VERSION)
             put("calibrationId", profile.calibrationId)
@@ -46,8 +46,8 @@ object UnitGroundPointProfileCodec {
                     it.frameAspectRatio.isFinite() && it.frameAspectRatio > 1f &&
                     it.boardOffsetY.isFinite() && it.boardOffsetY in 0f..0.35f &&
                     it.benchOffsetY.isFinite() && it.benchOffsetY in 0f..0.20f &&
-                    it.toleranceX.isFinite() && it.toleranceX in 0.001f..0.08f &&
-                    it.toleranceY.isFinite() && it.toleranceY in 0.001f..0.08f
+                    it.toleranceX.isFinite() && it.toleranceX in 0.001f..0.04f &&
+                    it.toleranceY.isFinite() && it.toleranceY in 0.001f..0.04f
             }
         } catch (_: Exception) {
             null

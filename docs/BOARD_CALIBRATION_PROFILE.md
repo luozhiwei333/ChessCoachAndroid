@@ -110,3 +110,8 @@ Three separately acquired empty-board frames may be pixel-identical when the boa
 ## Unit ground-point calibration
 
 The in-game “棋子落点校准” overlay requires a verified 37-anchor geometry profile and three recent MediaProjection frames from one capture session and game build. On each frame, the operator pairs a health-bar center with the corresponding numbered board or bench anchor. Each frame must contribute both regions. The verifier requires unique cell labels per frame, monotonic capture times spanning at least 1.2 seconds, matching frame dimensions/build/geometry, and bounded residuals. Separate board and bench vertical offsets are derived and stored with an Android Keystore HMAC. The resulting profile is not a champion identity model and does not itself enable automatic actions.
+
+
+## Ground-point tolerance bounds
+
+Ground-point X/Y tolerances are now derived independently from measured residuals, include a small measurement margin, and are capped by both the geometry profile's detection tolerance and an absolute 0.04 normalized maximum. Profiles with looser residuals are rejected rather than widening the mapper's acceptance window. The secure profile codec enforces the same bound.
