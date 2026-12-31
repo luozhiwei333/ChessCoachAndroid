@@ -18,7 +18,8 @@ internal class BoardUnitTemporalTracker(
     data class StableCandidate(
         val candidate: BoardUnitVision.UnitCandidate,
         val supportingFrames: Int,
-        val windowSize: Int
+        val windowSize: Int,
+        val frameId: String
     )
 
     private data class Frame(
@@ -38,7 +39,8 @@ internal class BoardUnitTemporalTracker(
     @Synchronized
     fun observe(
         candidates: List<BoardUnitVision.UnitCandidate>,
-        observedAtMs: Long
+        observedAtMs: Long,
+        frameId: String = ""
     ): List<StableCandidate> {
         val previous = history.lastOrNull()
         if (previous != null && (observedAtMs < previous.atMs ||
@@ -53,7 +55,7 @@ internal class BoardUnitTemporalTracker(
             val support = history.count { frame ->
                 frame.candidates.any { sameUnit(current, it) }
             }
-            if (support >= requiredFrames) StableCandidate(current, support, history.size) else null
+            if (support >= requiredFrames) StableCandidate(current, support, history.size, frameId) else null
         }
     }
 

@@ -1977,3 +1977,10 @@ For each future work session, append:
 ### CI correction — positive evidence assembler visibility
 - Exact-HEAD run `52895970644` compiled dependencies and reached Kotlin compilation, then failed on the expected visibility boundary: the public assembler API exposed `BoardUnitTemporalTracker.StableCandidate`, whose containing tracker is internal.
 - Made the assembler internal to match the tracker visibility. No runtime logic or evidence threshold was changed. Re-run CI on the corrected HEAD.
+
+
+## Session update — 2026-12-31 (bind stable candidates to exact capture frame)
+- Exact-HEAD run `52896173742` for `319775b47b8d728dcf2cf53a5feb3941f58d9fdb` passed the full workflow, including Android tests/build, signing and package identity verification, and APK upload. Artifact ID `18301902690`, size 52,711,610 bytes, SHA-256 `c161786eba1aafaab5be8810c21ffd2c98f9a75c9a02124f5501803a48245583`.
+- Tightened the temporal evidence contract: stable unit candidates now carry the ID of the exact frame in which they were most recently observed. The assembler rejects a candidate if that ID differs from the frame being scanned, preventing stale temporal state from being relabeled as current-frame evidence.
+- CaptureService now supplies its MediaProjection frame ID to the tracker. Added a regression test for stale candidate/frame mismatch.
+- This still does not publish board occupancy to GameObservation or enable actions. The next integration remains diagnostic-only until the target-device calibration and occlusion path are validated.

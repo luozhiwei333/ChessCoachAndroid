@@ -662,7 +662,7 @@ class CaptureService : Service() {
                         sourceBitmap.width, sourceBitmap.height, pixels
                     )
                     val stableCandidates = boardUnitTemporalTracker.observe(
-                        rawCandidates, SystemClock.elapsedRealtime()
+                        rawCandidates, SystemClock.elapsedRealtime(), captureFrameId
                     )
                     val candidates = stableCandidates.map { it.candidate }
                     // Templates are loaded only from the hash-pinned JCC CN S19 manifest;

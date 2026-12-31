@@ -34,7 +34,7 @@ class BoardUnitPositiveEvidenceAssemblerTest {
             point.x + 0.015f, point.y + 0.005f,
             null, BoardUnitVision.Area.UNKNOWN, confidence
         ),
-        supportingFrames, 3
+        supportingFrames, 3, "frame-live"
     )
 
     @Test fun emitsCurrentFrameEvidenceForStableUnambiguousBoardAndBenchMatches() {
@@ -67,6 +67,18 @@ class BoardUnitPositiveEvidenceAssemblerTest {
         )
         assertTrue(result.evidence.isEmpty())
         assertEquals(3, result.rejectedCandidates)
+    }
+
+    @Test fun rejectsStableCandidatesFromAnotherCaptureFrame() {
+        val board = geometry.boardCellCenters[3]
+        val stale = stableAt(
+            NormalizedPoint(board.x, board.y - profile.boardOffsetY)
+        ).copy(frameId = "previous-frame")
+        val result = BoardUnitPositiveEvidenceAssembler.assemble(
+            "frame-live", width, height, build, listOf(stale), profile, geometry
+        )
+        assertTrue(result.evidence.isEmpty())
+        assertEquals(1, result.rejectedCandidates)
     }
 
     @Test fun duplicateCandidatesForOneCellAreBothRejected() {
