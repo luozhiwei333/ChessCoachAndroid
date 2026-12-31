@@ -36,6 +36,8 @@ data class UnitGroundPointProfile(
 }
 
 object UnitGroundPointMapper {
+    const val MIN_CANDIDATE_CONFIDENCE = 0.65f
+
     enum class Region { BOARD, BENCH }
 
     data class Candidate(
@@ -71,7 +73,7 @@ object UnitGroundPointMapper {
         if (!p.x.isFinite() || !p.y.isFinite() || p.x !in 0f..1f || p.y !in 0f..1f ||
             !candidate.confidence.isFinite() || candidate.confidence !in 0f..1f
         ) return reject("invalid_candidate")
-        if (candidate.confidence < 0.65f) return reject("low_candidate_confidence")
+        if (candidate.confidence < MIN_CANDIDATE_CONFIDENCE) return reject("low_candidate_confidence")
 
         data class Option(val region: Region, val index: Int, val point: NormalizedPoint, val score: Float)
         val options = ArrayList<Option>()

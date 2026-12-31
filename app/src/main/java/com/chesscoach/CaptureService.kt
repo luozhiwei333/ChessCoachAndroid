@@ -753,7 +753,10 @@ class CaptureService : Service() {
                             "portrait=${unit.champion.reason ?: "unknown"}," +
                             "items=${unit.equipment.size},conf=${"%.2f".format(candidate.confidence)}"
                     }
-                    log("BOARD_CV_META size=${sourceBitmap.width}x${sourceBitmap.height} raw=${rawCandidates.size} stable=${candidates.size} analyzed=${analyzed.size} ${preview}")
+                    val strongBars = candidates.count {
+                        it.confidence >= UnitGroundPointMapper.MIN_CANDIDATE_CONFIDENCE
+                    }
+                    log("BOARD_CV_META size=${sourceBitmap.width}x${sourceBitmap.height} raw=${rawCandidates.size} stable=${candidates.size} aboveMappingFloor=$strongBars analyzed=${analyzed.size} ${preview}")
                 } else {
                     boardUnitTemporalTracker.reset()
                     shopRowStabilityTracker.reset()

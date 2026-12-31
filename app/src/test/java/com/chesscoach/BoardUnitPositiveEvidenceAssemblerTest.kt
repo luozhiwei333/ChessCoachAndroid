@@ -114,4 +114,42 @@ class BoardUnitPositiveEvidenceAssemblerTest {
             profile.copy(calibrationId = "other"), geometry
         ).evidence.isEmpty())
     }
+
+    @Test fun segmentedBarCanReachCalibratedScanButCannotOverrideEmptyPixels() {
+        val pixels = IntArray(width * height) { 0xffffeeee.toInt() }
+        val rois = (geometry.boardCellCenters + geometry.benchSlotCenters).map {
+            BoardCellPixelRoi(it.x - 0.012f, it.y - 0.018f, it.x + 0.012f, it.y + 0.018f)
+        }
+        val empty = requireNotNull(BoardCellEmptyAppearanceProfile.fromExplicitlyLabeledEmptyFrame(
+            "empty", width, height, build, pixels, geometry, rois, true
+        ))
+        // Bar centered at (768,230), above board index 3 at (768,288).
+        for (y in 225..234) for (x in 737..798) {
+            val fill = y in 227..232 && x in 739..796 && x !in 767..768
+            pixels[y * width + x] = if (fill) 0xff70d980.toInt() else 0xff626262.toInt()
+        }
+        val tracker = BoardUnitTemporalTracker()
+        fun capture(id: String, time: Long) = tracker.observe(
+            BoardUnitVision.detect(width, height, pixels), time, id, build, "session"
+        )
+        assertTrue(capture("first", 1000L).isEmpty())
+        val stable = capture("second", 1200L)
+        assertEquals(null, stable.single().candidate.starLevel)
+        fun scan(id: String, candidates: List<BoardUnitTemporalTracker.StableCandidate>): BoardCellScanPipeline.Result {
+            val evidence = BoardUnitPositiveEvidenceAssembler.assemble(
+                id, width, height, build, candidates, profile, geometry
+            ).evidence
+            assertEquals(3, evidence.single().index)
+            assertEquals(BoardScanRegion.BOARD, evidence.single().region)
+            return BoardCellScanPipeline.scan(id, width, height, build, pixels, geometry, empty, evidence)
+        }
+        val conflict = scan("second", stable)
+        assertTrue(!conflict.accepted)
+        assertEquals(1, conflict.cells.count { it.state == BoardScanState.UNKNOWN })
+        for (y in 271..305) for (x in 745..791) pixels[y * width + x] = 0xff502020.toInt()
+        val confirmed = scan("third", capture("third", 1400L))
+        assertTrue(confirmed.accepted)
+        assertEquals(1, confirmed.cells.count { it.state == BoardScanState.OCCUPIED })
+        assertEquals(36, confirmed.cells.count { it.state == BoardScanState.EMPTY })
+    }
 }

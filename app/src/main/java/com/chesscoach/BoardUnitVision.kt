@@ -144,9 +144,8 @@ object BoardUnitVision {
             if (bar.top.toFloat() / height > 0.94f) continue
             val originalMatch = hasDarkFrame(argb, width, height, bar, scale) &&
                 !looksLikePlayerHealthBar(argb, width, height, bar, scale)
-            if (!originalMatch && !(isWideMobile && hasSegmentedMobileFrame(
-                    argb, width, height, bar
-                ))) continue
+            val mobileScore = if (isWideMobile) segmentedMobileScore(argb, width, height, bar) else null
+            if (!originalMatch && mobileScore == null) continue
 
             // Port the upstream star-marker color classifier only on the same
             // calibrated PC aspect-ratio family. The mobile 2.2:1 layout has no
@@ -171,7 +170,7 @@ object BoardUnitVision {
                     bottom = bar.bottom.toFloat() / height,
                     starLevel = star,
                     area = area,
-                    confidence = if (star == null) geometryScore * 0.85f else geometryScore,
+                    confidence = mobileScore ?: (if (star == null) geometryScore * 0.85f else geometryScore),
                     equipmentBoxes = findItemBoxes(argb, width, height, bar, scale)
                 )
             )
@@ -288,15 +287,15 @@ object BoardUnitVision {
      * the star badge. Require a framed, segmented fill instead of accepting an
      * uninterrupted player bar or a cyan placement-grid edge on color alone.
      */
-    private fun hasSegmentedMobileFrame(
+    private fun segmentedMobileScore(
         pixels: IntArray, width: Int, height: Int, bar: Segment
-    ): Boolean {
+    ): Float? {
         val w = bar.right - bar.left
         val h = bar.bottom - bar.top
         if (w < 0.070f * height || w > 0.098f * height ||
-            h < 0.005f * height || h > 0.011f * height) return false
+            h < 0.005f * height || h > 0.011f * height) return null
         val pad = ceil(3f * height / 720f).toInt()
-        if (bar.left < pad || bar.top < pad || bar.bottom + pad > height) return false
+        if (bar.left < pad || bar.top < pad || bar.bottom + pad > height) return null
 
         fun border(y: Int): Boolean {
             var dark = 0
@@ -304,7 +303,7 @@ object BoardUnitVision {
             return dark >= 0.70f * w
         }
         if ((bar.top - pad until bar.top).none { border(it) } ||
-            (bar.bottom until bar.bottom + pad).none { border(it) }) return false
+            (bar.bottom until bar.bottom + pad).none { border(it) }) return null
 
         fun darkCount(x: Int, threshold: Int): Int {
             var count = 0
@@ -313,10 +312,10 @@ object BoardUnitVision {
             }
             return count
         }
-        if ((bar.left - pad until bar.left).none { darkCount(it, 115) >= 0.65f * h }) return false
+        if ((bar.left - pad until bar.left).none { darkCount(it, 115) >= 0.65f * h }) return null
 
         val flank = (w * 0.15f).toInt()
-        if (flank < 1) return false
+        if (flank < 1) return null
         var mint = 0
         var lastFill = -1
         var divider = -1
@@ -336,7 +335,10 @@ object BoardUnitVision {
                 divider = x
             }
         }
-        return segmented && mint >= 0.55f * w * h
+        if (!segmented || mint < 0.55f * w * h) return null
+        // Geometry support, not an identity probability. Only structured bars
+        // qualify. Both fill density and row coverage must support the score.
+        return min(mint.toFloat() / (w * h), bar.rows.toFloat() / h).coerceAtMost(0.85f)
     }
 
     private fun hasDarkFrame(

@@ -43,7 +43,7 @@ def probe(im):
         f = white[max(0, t - int(6 * s)):d + int(6 * s), max(0, l - int((d - t) * 4.5)):l].sum()
         yield [l, t, z, d, n, min(u, v) >= 0.55 and f <= max(5, int(25 * s * s))]
 
-def rescue(im, bar):
+def segmented_score(im, bar):
     h, w = im.shape[:2]
     s = h / 720
     l, t, z, d, n = bar[:5]
@@ -68,7 +68,7 @@ def rescue(im, bar):
         return False
     for x in range(a, z - l - a):
         if (strip[:, x].max(1) < 150).mean() >= 0.6 and cols[x - a:x].max() >= 0.65 and (cols[x + 1:x + a + 1].max() >= 0.65):
-            return True
+            return min(float(m.mean()), n / (d - t), 0.85)
     return False
 
 
@@ -108,9 +108,9 @@ def match(candidates, truth):
 
 def run(archive, floor_sampling):
     print("floor" if floor_sampling else "bilinear")
-    print("width frame labels baselineHits baselineExtra newHits newExtra")
+    print("width frame labels baselineHits baselineExtra newHits newExtra eligibleHits eligibleExtra")
     for width in (1600, 1280, 640):
-        total = np.zeros(5, dtype=int)
+        total = np.zeros(7, dtype=int)
         for name, truth in CASES.items():
             with archive.open(name) as stream, Image.open(stream) as source:
                 if source.size != (1600, 720):
@@ -125,15 +125,18 @@ def run(archive, floor_sampling):
                     im = np.asarray(rgb)[ys[:, None], xs]
                 else:
                     im = np.asarray(rgb.resize((width, height), Image.Resampling.BILINEAR))
-            old, updated = [], []
+            old, updated, eligible = [], [], []
             for bar in probe(im):
                 left, top, right, bottom = bar[:4]
                 center = ((left + right) * 800 / width, (top + bottom) * 800 / width)
                 if bar[-1]:
                     old.append(center)
-                if bar[-1] or rescue(im, bar):
+                score = segmented_score(im, bar)
+                if score >= 0.65:
+                    eligible.append(center)
+                if bar[-1] or score:
                     updated.append(center)
-            row = [len(truth), *match(old, truth), *match(updated, truth)]
+            row = [len(truth), *match(old, truth), *match(updated, truth), *match(eligible, truth)]
             print(width, name, *row)
             total += row
         print(width, "total", *total)
