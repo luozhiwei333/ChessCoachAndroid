@@ -2006,3 +2006,7 @@ For each future work session, append:
 - Exact-HEAD run for `26fffc3dde51f57f5316708f2b634db0832b4aba` compiled the app and ran 367 unit tests; one new pipeline test exposed that `BoardFrameScanAssembler` and `BoardScanCoverageVerifier` still applied the 0.90 empty/coverage threshold to OCCUPIED results.
 - Split coverage thresholds end-to-end: OCCUPIED requires the mapper-aligned 0.65 positive threshold; EMPTY continues to require 0.90. UNKNOWN/OCCLUDED remain incomplete. Added tests that 0.70 OCCUPIED passes, 0.64 OCCUPIED fails, and 0.70 EMPTY still fails.
 - No threshold was relaxed for empty appearance or occlusion. Re-run full CI on corrected HEAD.
+
+
+### Source review correction — threshold expression grouping
+- Parenthesized the per-state threshold expression in `BoardFrameScanAssembler` so the confidence comparison is evaluated before the remaining Boolean eligibility checks. No threshold values or classification semantics changed.

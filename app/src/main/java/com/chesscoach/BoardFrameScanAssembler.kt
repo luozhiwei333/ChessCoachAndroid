@@ -64,9 +64,9 @@ object BoardFrameScanAssembler {
             val assessment = matches.singleOrNull()
             val usable = assessment != null &&
                 assessment.frameId == frameId &&
-                assessment.confidence >= if (assessment.state == BoardScanState.OCCUPIED) {
+                assessment.confidence >= (if (assessment.state == BoardScanState.OCCUPIED) {
                     minimumPositiveConfidence
-                } else minimumConfidence &&
+                } else minimumConfidence) &&
                 assessment.state != BoardScanState.UNKNOWN &&
                 assessment.state != BoardScanState.OCCLUDED
             BoardCellScanResult(
