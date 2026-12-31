@@ -34,7 +34,7 @@ class BoardUnitPositiveEvidenceAssemblerTest {
             point.x + 0.015f, point.y + 0.005f,
             null, BoardUnitVision.Area.UNKNOWN, confidence
         ),
-        supportingFrames, 3, "frame-live"
+        supportingFrames, 3, "frame-live", build
     )
 
     @Test fun emitsCurrentFrameEvidenceForStableUnambiguousBoardAndBenchMatches() {

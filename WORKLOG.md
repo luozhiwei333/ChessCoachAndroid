@@ -2032,3 +2032,8 @@ For each future work session, append:
 - When foreground state is not positively verified as the target game, or a shop/board calibration overlay is active, CaptureService now clears the latest agent frame and resets unit/shop/frame-change trackers. Board-unit detection and the 37-cell scan run only for a verified target-game foreground and current MediaProjection session. Local OCR fallback remains available under explicit consent, but it cannot generate board-cell evidence.
 - Added regression tests for build-bound temporal support and stale-build candidate rejection.
 - Next: exact-HEAD CI; then audit that no diagnostic-only board scan data can reach the agent observation/action path.
+
+
+### Source review correction — verified-frame guard block structure
+- While reviewing the foreground/build guard before CI, found the existing vision `try/catch` had remained nested inside the new `if` and would not correctly pair with its `else`. Moved the guard inside the existing vision `try` block.
+- Updated the assembler test fixture for the new stable-candidate game-build field. No runtime policy changed.

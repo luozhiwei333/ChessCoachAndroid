@@ -623,12 +623,12 @@ class CaptureService : Service() {
                         frameCaptureSessionId, boardGameBuild
                     )
                 }
-                val boardFrameTrusted =
-                    initialForegroundStatus == "target_game_foreground" &&
-                        CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId) &&
-                        boardGameBuild.isNotBlank()
-                if (boardFrameTrusted) {
                 try {
+                    val boardFrameTrusted =
+                        initialForegroundStatus == "target_game_foreground" &&
+                            CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId) &&
+                            boardGameBuild.isNotBlank()
+                    if (boardFrameTrusted) {
                     val pixels = IntArray(sourceBitmap.width * sourceBitmap.height)
                     sourceBitmap.getPixels(
                         pixels, 0, sourceBitmap.width, 0, 0,
