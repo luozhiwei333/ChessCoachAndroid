@@ -1972,3 +1972,8 @@ For each future work session, append:
 - Separated positive-evidence confidence threshold (default 0.65, matching the mapper) from the existing 0.90 per-cell appearance/coverage threshold; added tests proving weak positives remain UNKNOWN and the empty-cell threshold is unchanged.
 - Added board+bench mapping, unstable/low-confidence/unmapped candidate, duplicate-cell collision, and missing/mismatched calibration tests.
 - This assembler is not yet connected to CaptureService or AgentFrameEncoder. It cannot infer occlusion; all scan results remain diagnostic-only and no action path consumes them.
+
+
+### CI correction — positive evidence assembler visibility
+- Exact-HEAD run `52895970644` compiled dependencies and reached Kotlin compilation, then failed on the expected visibility boundary: the public assembler API exposed `BoardUnitTemporalTracker.StableCandidate`, whose containing tracker is internal.
+- Made the assembler internal to match the tracker visibility. No runtime logic or evidence threshold was changed. Re-run CI on the corrected HEAD.

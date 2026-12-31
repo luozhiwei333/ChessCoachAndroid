@@ -6,7 +6,7 @@ import com.chesscoach.automation.agent.NormalizedPoint
  * Converts only temporally confirmed, current-frame unit bars into cell evidence.
  * It does not infer identities, occupancy from pixel changes, or occlusion.
  */
-object BoardUnitPositiveEvidenceAssembler {
+internal object BoardUnitPositiveEvidenceAssembler {
     data class Result(
         val evidence: List<BoardCellPositiveEvidence>,
         val rejectedCandidates: Int,
