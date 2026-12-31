@@ -2124,3 +2124,8 @@ For each future work session, append:
 ## 2026-12-31 — Offline purchase marker preprocessing experiment
 - Commit `6f2b2eaa0be91b0ac0174e35e5d776798736a34a` extends tools/hud/score_ocr.py with three independent offline marker variants: replicated 2-pixel border, grayscale CLAHE and grayscale only. Logs aggregate agreement, uncertainty, disagreement, baseline rescues and regressions at the unchanged 0.90 confidence floor. Rejects unreadable crops explicitly.
 - Baseline and runtime behavior unchanged. This is an exploratory comparison on existing labelled samples, not independent validation; no variant selected or deployed. CI/replay results pending. Next verify replay workflow trigger and inspect results; validate any promising variant on held-out samples before runtime integration.
+
+
+## 2026-12-31 — Marker experiment results and handoff refresh
+- Replay 52973106994 / job 164013663212 succeeded. Baseline 94/99; replicated border 94/99; grayscale CLAHE 95/99 (one rescue, no observed regression); grayscale 94/99 (one uncertain, four disagreements). Joint baseline 87/91. No runtime change justified by a single rescue on reused samples; retain original gate and evaluate independent samples before adopting CLAHE.
+- Handoff document refreshed in ae9ce93f49a339fa42412c4744c027271cb9681d. Android run 52973122376 cancelled; subsequent 52973445474 failed at WORKLOG freshness before compilation because the handoff-only commit did not update WORKLOG. This checkpoint updates WORKLOG; verify the next exact-HEAD run. Last verified APK remains artifact 18332996075. No new device evidence or production code changes.
