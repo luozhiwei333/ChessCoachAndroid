@@ -2070,3 +2070,10 @@ For each future work session, append:
 - Next: exact-HEAD CI; continue runtime lifecycle and action-precondition audits before integrating the one-step coordinator.
 
 - Completed all standalone coordinator fixtures with the required current capture-session supplier and removed the duplicate named argument. Verified each of the eight constructor call sites now supplies exactly one session source.
+
+
+## Session update — 2026-12-31 (cross-conversation consolidated handoff)
+- User requested a consolidated recovery of prior conversations and work progress after subscribing to Plus. Added PROJECT_HANDOFF_ZH.md as a concise Chinese master index of project direction, decisions, historical evidence, current module status, verification limitations, and prioritized next steps. This is a summary of accessible records, not a verbatim full account chat export. Historical WORKLOG entries remain intact.
+- Reconciled actual branch HEAD before this documentation checkpoint: `51bb60396a6fe9e90b37185458373e72c54a31d2`. Exact-source CI `52901074932` completed FAILURE at `:app:compileDebugKotlin`, job `163775791754`; no artifacts. Log confirms AgentFrameBridge.kt:251 missing captureSessionId and CalibratedShopGestureExecutor.kt:94/101 not implementing the new AgentActionExecutor.execute signature. Python, gateway, model verification and signing setup passed; APK signing/identity check/upload were skipped. The preceding `6085153` run was cancelled. Do not distribute an APK for either SHA.
+- Last independently verified successful full CI remains `52900532437` for `b706b8b4a6e2cb0701a81f2ee42c8ad19b338e2c`; artifact `ChessCoach-debug` ID `18302503210`, 52,728,424 bytes, ZIP SHA-256 `617297b635c0b7c33b81caa33b000133b35861ff74e42fbbfe95d5cc87ce602e`, non-expired at check. No new real-device evidence or full automation result.
+- Next work starts with fixing the source interface mismatch, auditing all call sites and retaining fail-closed session provenance, then exact-HEAD CI. No production code changed during this handoff consolidation. No additional user device test requested.
