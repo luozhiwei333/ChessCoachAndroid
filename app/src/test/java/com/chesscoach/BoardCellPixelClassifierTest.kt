@@ -137,6 +137,39 @@ class BoardCellPixelClassifierTest {
         assertEquals(0f, result.assessments.last().confidence, 0f)
     }
 
+    @Test fun changeAcrossTileCornersIsNotDilutedAtDifferentCaptureSizes() {
+        for (w in listOf(640, 1280, 2560)) {
+            val h = w * 9 / 20
+            val pixels = IntArray(w * h) { 0xff606060.toInt() }
+            val bounds = BoardCellPixelRoi(0.25f, 0.25f, 0.375f, 0.5f)
+            val baseline = BoardCellPixelClassifier.describePatch(w, h, pixels, bounds)!!
+            val tileW = w / 32
+            val tileH = h / 16
+            for (gy in 1..3) for (gx in 1..3) {
+                val left = w / 4 + gx * tileW - tileW / 2
+                val top = h / 4 + gy * tileH - tileH / 2
+                fun paint(color: Int) {
+                    for (y in top until top + tileH) {
+                        pixels.fill(color, y * w + left, y * w + left + tileW)
+                    }
+                }
+                paint(0xff808080.toInt())
+                val patch = BoardCellPixelClassifier.describePatch(w, h, pixels, bounds)!!
+                assertTrue(patch.indices.all { kotlin.math.abs(patch[it] - baseline[it]) < 0.10f })
+                assertFalse(BoardCellPixelClassifier.tilesWithinLimit(patch, baseline, 0.10f))
+                paint(0xff606060.toInt())
+            }
+        }
+    }
+
+    @Test fun uniformChangeIsCountedOnceAndScatteredNoiseIsNotGrouped() {
+        val base = List(48) { 0f }
+        val drift = List(48) { 0.03f }
+        assertTrue(BoardCellPixelClassifier.tilesWithinLimit(drift, base, 0.035f))
+        val corners = List(48) { if (it / 3 in listOf(0, 3, 12, 15)) 0.032f else 0f }
+        assertTrue(BoardCellPixelClassifier.tilesWithinLimit(corners, base, 0.10f))
+    }
+
     @Test fun minorUniformDriftRemainsEmpty() {
         val result = classify(IntArray(width * height) { 0xff616161.toInt() })
         assertEquals(37, result.assessments.count { it.state == BoardScanState.EMPTY })

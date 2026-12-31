@@ -326,11 +326,24 @@ object BoardCellPixelClassifier {
     internal fun tilesWithinLimit(
         patch: List<Float>, reference: List<Float>, limit: Float
     ): Boolean {
+        val differences = FloatArray(GRID_SIDE * GRID_SIDE)
+        var total = 0f
         for (i in 0 until DESCRIPTOR_SIZE step 3) {
             val delta = kotlin.math.abs(patch[i] - reference[i]) +
                 kotlin.math.abs(patch[i + 1] - reference[i + 1]) +
                 kotlin.math.abs(patch[i + 2] - reference[i + 2])
             if (delta > 3f * limit) return false
+            differences[i / 3] = delta
+            total += delta
+        }
+        // A tile-sized change straddling a corner is split across four tiles.
+        // Subtract three background tiles so uniform drift still counts once.
+        for (y in 0 until GRID_SIDE - 1) for (x in 0 until GRID_SIDE - 1) {
+            val i = y * GRID_SIDE + x
+            val group = differences[i] + differences[i + 1] +
+                differences[i + GRID_SIDE] + differences[i + GRID_SIDE + 1]
+            val background = (total - group) / (differences.size - 4)
+            if (group - 3f * background > 3f * limit) return false
         }
         return true
     }
