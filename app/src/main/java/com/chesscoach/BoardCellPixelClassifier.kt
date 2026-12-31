@@ -217,16 +217,36 @@ class BoardCellEmptyAppearanceProfile private constructor(
                 val mean = List(BoardCellPixelClassifier.DESCRIPTOR_SIZE) { component ->
                     descriptors.sumOf { it[component].toDouble() }.div(descriptors.size).toFloat()
                 }
-                val stable = descriptors.all { descriptor ->
+                // Never rescue an unstable capture set. Only compare alternative
+                // references after all original mean-based checks have passed.
+                fun stableAround(candidate: List<Float>) = descriptors.all { descriptor ->
                     descriptor.indices.sumOf { component ->
-                        kotlin.math.abs(descriptor[component] - mean[component]).toDouble()
+                        kotlin.math.abs(descriptor[component] - candidate[component]).toDouble()
                     }.div(descriptor.size) <= stabilityMeanDifference.toDouble() &&
-                        BoardCellPixelClassifier.tilesWithinLimit(descriptor, mean, stabilityMeanDifference)
+                        BoardCellPixelClassifier.tilesWithinLimit(descriptor, candidate, stabilityMeanDifference)
                 }
-                if (!stable) return null
+                if (!stableAround(mean)) return null
+                fun supported(candidate: List<Float>) = descriptors.count { descriptor ->
+                    val distance = BoardCellPixelClassifier.meanDifference(descriptor, candidate)
+                    BoardCellPixelClassifier.matchesEmpty(
+                        descriptor, candidate, distance, maximumMeanDifference,
+                        BoardCellPixelClassifier.DEFAULT_EMPTY_CONFIDENCE
+                    )
+                } > descriptors.size / 2
+
+                // Keep a working mean. A small lighting transient can otherwise
+                // make the mean fail even on the original confirmed-empty frames.
+                val chosen = if (supported(mean)) mean else {
+                    val median = List(BoardCellPixelClassifier.DESCRIPTOR_SIZE) { component ->
+                        val values = descriptors.map { it[component] }.sorted()
+                        (values[(values.size - 1) / 2] + values[values.size / 2]) / 2f
+                    }
+                    if (!stableAround(median) || !supported(median)) return null
+                    median
+                }
                 val region = if (index < 28) BoardScanRegion.BOARD else BoardScanRegion.BENCH
                 val localIndex = if (index < 28) index else index - 28
-                references += BoardCellEmptyReference(region, localIndex, roi, mean, maximumMeanDifference)
+                references += BoardCellEmptyReference(region, localIndex, roi, chosen, maximumMeanDifference)
             }
             return BoardCellEmptyAppearanceProfile(
                 trustedGeometry.calibrationId, gameBuild, width.toFloat() / height,
@@ -312,7 +332,18 @@ data class BoardCellOcclusionEvidence(
  * do not establish real-game accuracy, and no target-device profile is available.
  */
 object BoardCellPixelClassifier {
+    internal const val DEFAULT_EMPTY_CONFIDENCE = 0.90f
     const val DESCRIPTOR_SIZE = 48
+
+    internal fun meanDifference(patch: List<Float>, reference: List<Float>): Float =
+        patch.indices.sumOf { i -> kotlin.math.abs(patch[i] - reference[i]).toDouble() }
+            .toFloat() / DESCRIPTOR_SIZE
+
+    internal fun matchesEmpty(
+        patch: List<Float>, reference: List<Float>, distance: Float, limit: Float, confidence: Float
+    ): Boolean = distance <= limit && 1f - distance / limit >= confidence &&
+        tilesWithinLimit(patch, reference, limit)
+
     private const val GRID_SIDE = 4
 
     data class Result(
@@ -399,7 +430,7 @@ object BoardCellPixelClassifier {
         profile: BoardCellEmptyAppearanceProfile?,
         positiveEvidence: List<BoardCellPositiveEvidence> = emptyList(),
         occlusionEvidence: List<BoardCellOcclusionEvidence> = emptyList(),
-        minimumConfidence: Float = 0.90f,
+        minimumConfidence: Float = DEFAULT_EMPTY_CONFIDENCE,
         minimumPositiveConfidence: Float = 0.65f
     ): Result {
         fun reject(reason: String) = Result(emptyList(), false, reason)
@@ -443,10 +474,7 @@ object BoardCellPixelClassifier {
                 val validOcclusions = occlusions.filter { it.confidence >= minimumConfidence }
                 val reference = references[region to index]
                 val patch = reference?.let { describePatch(width, height, argb, it.roi) }
-                val distance = if (patch != null && reference != null) {
-                    patch.indices.sumOf { i -> kotlin.math.abs(patch[i] - reference.rgbGridDescriptor[i]).toDouble() }
-                        .toFloat() / DESCRIPTOR_SIZE
-                } else null
+                val distance = if (patch != null) meanDifference(patch, reference.rgbGridDescriptor) else null
                 val emptyMatch = distance != null && reference != null &&
                     distance <= reference.maximumMeanDifference
 
@@ -484,18 +512,12 @@ object BoardCellPixelClassifier {
                             confidence = 0f
                         }
                     }
-                    emptyMatch && distance != null && reference != null -> {
-                        val similarity = (1f - distance / reference.maximumMeanDifference)
-                            .coerceIn(0f, 1f)
-                        if (similarity >= minimumConfidence && patch != null &&
-                            tilesWithinLimit(patch, reference.rgbGridDescriptor, reference.maximumMeanDifference)
-                        ) {
-                            state = BoardScanState.EMPTY
-                            confidence = similarity
-                        } else {
-                            state = BoardScanState.UNKNOWN
-                            confidence = 0f
-                        }
+                    patch != null && distance != null && matchesEmpty(
+                        patch, reference.rgbGridDescriptor, distance,
+                        reference.maximumMeanDifference, minimumConfidence
+                    ) -> {
+                        state = BoardScanState.EMPTY
+                        confidence = (1f - distance / reference.maximumMeanDifference).coerceIn(0f, 1f)
                     }
                     else -> {
                         state = BoardScanState.UNKNOWN

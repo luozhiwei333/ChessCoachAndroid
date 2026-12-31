@@ -175,6 +175,38 @@ class BoardCellPixelClassifierTest {
         assertEquals(37, result.assessments.count { it.state == BoardScanState.EMPTY })
     }
 
+    private fun stableGray(vararg levels: Int): BoardCellEmptyAppearanceProfile? {
+        val samples = levels.mapIndexed { i, gray ->
+            val pixels = IntArray(width * height) { 0xff000000.toInt() or (gray * 0x010101) }
+            BoardCellEmptyFrameSample("stable-$i", "b".repeat(64), 100L + i * 700L,
+                width, height, "cn-s19-build", pixels)
+        }
+        return BoardCellEmptyAppearanceProfile.fromStableExplicitlyLabeledEmptyFrames(
+            samples, width, height, "cn-s19-build", geometry(), (0 until 37).map(::roiFor), true
+        )
+    }
+
+    @Test fun dimTransientCanUseMedianOnlyAfterPassingOriginalStabilityChecks() {
+        for (levels in listOf(intArrayOf(104, 96, 96), intArrayOf(96, 104, 96), intArrayOf(96, 96, 104))) {
+            val trusted = requireNotNull(stableGray(*levels))
+            assertTrue(classify(profile = trusted).assessments.all {
+                it.state == BoardScanState.EMPTY && it.confidence == 1f
+            })
+        }
+        assertTrue(stableGray(96, 96, 120) == null) // Mean-based stability fails.
+        assertTrue(stableGray(96, 96, 106) == null) // Median-based stability fails.
+    }
+
+    @Test fun supportedMeanIsPreservedEvenWhenMedianDiffers() {
+        val trusted = requireNotNull(stableGray(96, 96, 99))
+        assertEquals(97f / 255f, trusted.references.first().rgbGridDescriptor.first(), 0.00001f)
+    }
+
+    @Test fun unsupportedReferencesAndEvenSplitsAreRejected() {
+        assertTrue(stableGray(90, 96, 102) == null)
+        assertTrue(stableGray(96, 96, 104, 104) == null)
+    }
+
     @Test fun transientTileChangeCannotPolluteStableCalibration() {
         fun calibrate(middle: IntArray) =
             BoardCellEmptyAppearanceProfile.fromStableExplicitlyLabeledEmptyFrames(
