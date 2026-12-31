@@ -2113,3 +2113,9 @@ For each future work session, append:
 - Verified source HEAD `c2cfa877a6c99026a52eaaa0c76389ef755c7f3e`: Android run `52971514617`, job `164008393434`, completed successfully. All listed build steps, model verification, signing and app identity verification passed.
 - Confirmed nonexpired `ChessCoach-debug` artifact `18332996075`, 52,761,702 bytes, ZIP SHA-256 `96625e4285f1af2ca0a074578686da014c0ac7acedac65da2e33c93a467435bb`. This is CI evidence only; no new device test or live OCR accuracy claim.
 - No production code changed in this checkpoint. Next: inspect desktop OCR comparison results and assess crop agreement and missed fields before further recognition changes. Preserve the diagnostic/action boundary.
+
+
+## 2026-12-31 — Desktop OCR replay verification
+- Recovered completed replay run `52971002475`, job `164006685714`, source `f2de795da541561ffa6b693a792bc555435537bd`. Both pinned recording sweep and PP-OCRv6 single-line evaluation succeeded. No artifacts published by replay workflow.
+- Actual job log: PURCHASE 94/99 agree, 5 disagree; GOLD 91/92 agree, 1 uncertain; LEVEL 99/99 agree; XP 95/95 agree; marker plus all economy counters 87/91. These are offline conditional crop agreement counts, not independent live Android accuracy. The 1 Hz sweep reproduced 1933 frames and 1503 complete economy candidates.
+- Purchase marker disagreement is the largest observed crop agreement gap; next inspect marker crop/preprocessing and compare bounded alternatives offline before changing runtime gating. Preserve unknown on disagreement. No production code changed in this checkpoint; no new device validation. Do not infer the interrupted model's unsaved work.
