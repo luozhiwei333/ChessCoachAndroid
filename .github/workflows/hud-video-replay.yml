@@ -1,0 +1,46 @@
+name: Replay mobile HUD on the pinned recording
+
+# Keep the 1.95 GB recording out of the normal Android build.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/hud-video-replay.yml'
+      - 'tools/hud/**'
+      - 'app/src/main/java/com/chesscoach/MobileHudReader.java'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hud-video-replay-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify recording and stream each 1 Hz sample through the Android reader
+        shell: bash
+        run: |
+          set -euo pipefail
+          javac -d "$RUNNER_TEMP" app/src/main/java/com/chesscoach/MobileHudReader.java tools/hud/*.java
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          url='https://github.com/luozhiwei333/ChessCoachAndroid/releases/download/video-test-2026-12-29/Screenrecording_20261229_140022_com.tencent.jkchess.mp4'
+          curl -fsSL --retry 3 --connect-timeout 30 "$url" -o match.mp4
+          echo 'a8b1bbccc009645feb87d8008ad8e34e2e36fd4c72cf3b48a28a71bb48b3479b  match.mp4' | sha256sum -c -
+          ffmpeg -nostdin -hide_banner -loglevel error -i match.mp4 -an \
+            -vf 'fps=1,scale=1280:576:flags=bilinear' -pix_fmt bgra -f rawvideo - |
+            java -cp "$RUNNER_TEMP" com.chesscoach.HudVideoSweep
