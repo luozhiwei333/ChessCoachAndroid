@@ -2037,3 +2037,10 @@ For each future work session, append:
 ### Source review correction — verified-frame guard block structure
 - While reviewing the foreground/build guard before CI, found the existing vision `try/catch` had remained nested inside the new `if` and would not correctly pair with its `else`. Moved the guard inside the existing vision `try` block.
 - Updated the assembler test fixture for the new stable-candidate game-build field. No runtime policy changed.
+
+
+## Session update — 2026-12-31 (audit agent observation boundary)
+- Exact-HEAD run `52899400347` for `05f850ad3b743a49fbce49899dc085230a4a9146` passed full CI. Artifact `ChessCoach-debug`, ID `18302622860`, size 52,728,458 bytes, SHA-256 `f7341a34465c6999996d9629a743335cb66f7054e9316abc0fae128a04478e43`.
+- Audited CaptureService's actual AgentFrameEncoder call and AgentFrameBridge: the new 37-cell scan result is local diagnostic data only and is not passed into GameObservation.board. The existing board observation adapter is a separate portrait-identity path requiring verified FrameBoardEvidence.
+- Added an explicit code comment and documentation boundary to prevent accidental publication of occupancy-only evidence as champion identity or actionable board state.
+- Next: exact-HEAD CI; continue toward robust board observation only after on-device calibration and a validated occlusion/unknown-state strategy.

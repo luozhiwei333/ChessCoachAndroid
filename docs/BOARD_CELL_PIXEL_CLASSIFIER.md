@@ -83,3 +83,8 @@ The 37 board/bench center coordinates in `BoardGridGeometryCalibration` are now 
 - Unit temporal support is reset whenever the foreground app cannot be confirmed as the target game, any calibration overlay pauses recognition, or the capture resolution changes.
 - Board-unit detection and 37-cell scanning now run only when the target game foreground and current MediaProjection capture session are both verified. Local OCR may still run under explicit user consent when Accessibility foreground state is unavailable, but that fallback cannot produce board-cell evidence.
 - Stable unit candidates also carry the current game build. The temporal tracker resets its history on a build change, and the cell evidence assembler rejects mismatched build provenance.
+
+
+## Agent observation boundary
+
+The 37-cell pixel scan and stable health-bar ground-point evidence are currently diagnostic-only. CaptureService does not pass them into `AgentFrameEncoder` or `GameObservation.board`. The existing board observation adapter is a separate portrait-identity path and requires a verified `FrameBoardEvidence`; it must not be populated from cell occupancy alone. Before connecting board scan output to agent decisions, validate device calibration, empty-cell references, same-frame unit mapping, unknown/occlusion behavior, and full 37-cell coverage on real S19 game frames.

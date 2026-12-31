@@ -874,6 +874,9 @@ class CaptureService : Service() {
                     log("OBSERVATION_SKIPPED reason=shop_calibration_overlay_opened_during_ocr frame=$captureFrameId")
                     return@launch
                 }
+                // BoardCellScanPipeline results above are diagnostic-only. Do not pass
+                // them to FrameBoardEvidence/AgentFrameEncoder until on-device geometry,
+                // empty appearance, ground-point mapping and occlusion are validated.
                 val agentFrame = AgentFrameEncoder.encode(
                     sourceBitmap, agentHud, captureFrameId,
                     capturedAtEpochMs = capturedAtEpochMs,
