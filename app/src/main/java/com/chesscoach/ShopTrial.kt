@@ -7,8 +7,13 @@ internal class ShopTrial {
         val cost: Int, val gold: Int, val x: Float, val y: Float, val aspect: Float,
         val stage: String, val quote: List<ShopNameCoverage.Key>
     )
-    data class Sample(val offer: Offer, val frame: String, val captured: Long, val generation: Long = 0L)
-    data class Pending(val sample: Sample, val completedAt: Long)
+    data class Sample(val offer: Offer, val frame: String, val captured: Long, val generation: Long = 0L,
+                      val bench: TrialBenchEvidence.Snapshot? = null)
+    class Pending(val sample: Sample, val completedAt: Long) {
+        // Main-thread diagnostics only; this never unlocks the sent trial.
+        var expectedDebitSeen = false
+        var lastBenchChange = TrialBenchEvidence.Change.INCONCLUSIVE
+    }
     enum class Decision { BLOCKED, REVIEW, WAIT, SEND, LOCKED }
     enum class GoldEvidence { WAIT, EXPECTED_COST, DIFFERENT_CHANGE, CONTEXT_CHANGED }
     @Volatile private var generation = 0L

@@ -147,7 +147,10 @@ class CaptureService : Service() {
                 mainHandler.postDelayed({
                     if (pendingTrial === awaiting) {
                         pendingTrial = null
-                        notice("未及时读到金币，购买结果未知")
+                        if (awaiting.expectedDebitSeen) {
+                            log("SHOP_TRIAL_BENCH state=${awaiting.lastBenchChange.name}; diagnostic_only=true; identity_unverified=true")
+                            notice("曾读到与价格一致的扣减，但备战席和持有仍未核实")
+                        } else notice("未及时读到金币，购买结果未知")
                     }
                 }, 5000L)
             }
@@ -733,6 +736,7 @@ class CaptureService : Service() {
                     )
                 }
                 var hudPixels: MobileHudEvidence? = null
+                var trialBench: TrialBenchEvidence.Snapshot? = null
                 try {
                     val boardFrameTrusted =
                         initialForegroundStatus == "target_game_foreground" &&
@@ -809,6 +813,16 @@ class CaptureService : Service() {
                             positiveEvidence = positiveEvidence
                         )
                     } else null
+                    // Only collect this optional comparison around an explicit trial.
+                    // Even complete bench coverage is still local occupancy, not identity.
+                    if (boardScan != null && boardGeometry != null && emptyAppearance != null &&
+                        unitGroundProfile != null &&
+                        (frameTrialGate.needsFreshFrame(capturedAtElapsedMs) || pendingTrial != null)) {
+                        trialBench = TrialBenchEvidence.Snapshot.fromScan(
+                            TrialBenchEvidence.Context(boardGeometry, emptyAppearance.calibrationFrameId,
+                                unitGroundProfile, sourceBitmap.width, sourceBitmap.height, boardGameBuild),
+                            captureFrameId, capturedAtElapsedMs, boardScan.cells)
+                    }
                     val boardScanReason = when {
                         boardGameBuild.isBlank() -> "board_game_build_unavailable"
                         boardGeometry == null -> "board_geometry_missing_or_untrusted"
@@ -1102,7 +1116,8 @@ class CaptureService : Service() {
                         trialCandidate = ShopTrial.Sample(ShopTrial.Offer(frameCaptureSessionId,
                             calibration.calibrationId, first.championName, first.cost, balance,
                             calibration.slotCentersX.first(), calibration.slotCenterY,
-                            calibration.screenAspectRatio, stage, quote), captureFrameId, capturedAtElapsedMs, frameTrialGeneration)
+                            calibration.screenAspectRatio, stage, quote), captureFrameId, capturedAtElapsedMs,
+                            frameTrialGeneration, trialBench)
                     }
                     val pending = pendingTrial
                     if (pending != null) {
@@ -1113,6 +1128,20 @@ class CaptureService : Service() {
                                 LatestAgentFrameStore.isCurrent(captureFrameId, frameCaptureSessionId)) {
                                 val result = frameTrialGate.observeGold(pending, frameCaptureSessionId,
                                     captureFrameId, capturedAtElapsedMs, stage, balance, SystemClock.elapsedRealtime())
+                                val benchChange = if (result == ShopTrial.GoldEvidence.EXPECTED_COST) {
+                                    TrialBenchEvidence.compare(pending.sample.bench, trialBench)
+                                } else TrialBenchEvidence.Change.INCONCLUSIVE
+                                if (result == ShopTrial.GoldEvidence.EXPECTED_COST) {
+                                    pending.expectedDebitSeen = true
+                                    pending.lastBenchChange = benchChange
+                                    if (pending.sample.bench != null &&
+                                        (benchChange == TrialBenchEvidence.Change.UNCHANGED ||
+                                            benchChange == TrialBenchEvidence.Change.INCONCLUSIVE)) {
+                                        // Give the existing bounded five-second observation window
+                                        // time to see the occupancy change; do not send another tap.
+                                        return@post
+                                    }
+                                }
                                 val message = when (result) {
                                     ShopTrial.GoldEvidence.WAIT -> null
                                     ShopTrial.GoldEvidence.EXPECTED_COST -> when (
@@ -1129,6 +1158,7 @@ class CaptureService : Service() {
                                 }
                                 if (message != null) {
                                     pendingTrial = null
+                                    log("SHOP_TRIAL_BENCH state=${benchChange.name}; diagnostic_only=true; identity_unverified=true")
                                     log("SHOP_TRIAL $message")
                                     android.widget.Toast.makeText(this@CaptureService, message, android.widget.Toast.LENGTH_LONG).show()
                                 }
