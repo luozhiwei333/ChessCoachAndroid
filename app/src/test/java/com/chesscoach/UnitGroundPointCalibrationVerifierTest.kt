@@ -75,6 +75,20 @@ class UnitGroundPointCalibrationVerifierTest {
             UnitGroundPointCalibrationVerifier.verify(draft(), geometry.copy(calibrationId = "other")).reason)
     }
 
+    @Test fun rejectsFramesMissingBoardOrBenchCorrespondence() {
+        val base = draft()
+        val missingBenchInOneFrame = base.copy(samples = base.samples.filterNot {
+            it.frameId == "frame-2" && it.region == UnitGroundPointMapper.Region.BENCH
+        })
+        assertEquals("incomplete_region_coverage_per_frame",
+            UnitGroundPointCalibrationVerifier.verify(missingBenchInOneFrame, geometry).reason)
+        val missingBoardInOneFrame = base.copy(samples = base.samples.filterNot {
+            it.frameId == "frame-1" && it.region == UnitGroundPointMapper.Region.BOARD
+        })
+        assertEquals("incomplete_region_coverage_per_frame",
+            UnitGroundPointCalibrationVerifier.verify(missingBoardInOneFrame, geometry).reason)
+    }
+
     @Test fun rejectsDuplicateCellLabelsWithinOneFrame() {
         val base = draft()
         val duplicated = base.copy(samples = base.samples + base.samples.first())

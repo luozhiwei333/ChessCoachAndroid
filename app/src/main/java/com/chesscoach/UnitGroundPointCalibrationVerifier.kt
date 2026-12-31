@@ -82,6 +82,15 @@ object UnitGroundPointCalibrationVerifier {
             it.isValidFor(first.width, first.height, draft.gameBuild) &&
                 it.calibrationId == draft.calibrationId
         } ?: return reject("geometry_not_trusted_for_frame")
+        val samplesByFrame = samples.groupBy { it.frameId }
+        // Every independent frame must contribute both board and bench correspondences.
+        // Otherwise a nominally multi-frame draft could derive one offset from a single
+        // frame while unrelated labels merely satisfy the temporal-span requirement.
+        if (samplesByFrame.values.any { frameSamples ->
+                frameSamples.none { it.region == UnitGroundPointMapper.Region.BOARD } ||
+                    frameSamples.none { it.region == UnitGroundPointMapper.Region.BENCH }
+            }
+        ) return reject("incomplete_region_coverage_per_frame")
         val board = samples.filter { it.region == UnitGroundPointMapper.Region.BOARD }
         val bench = samples.filter { it.region == UnitGroundPointMapper.Region.BENCH }
         if (board.size < minimumBoardSamples || bench.size < minimumBenchSamples) {
@@ -112,7 +121,7 @@ object UnitGroundPointCalibrationVerifier {
             } else trustedGeometry.benchSlotCenters[sample.cellIndex]
             abs(center.x - sample.healthBarCenter.x)
         }
-        val yResiduals = samples.mapIndexed { index, sample ->
+        val yResiduals = samples.map { sample ->
             val offset = if (sample.region == UnitGroundPointMapper.Region.BOARD) boardOffset else benchOffset
             val center = if (sample.region == UnitGroundPointMapper.Region.BOARD) {
                 trustedGeometry.boardCellCenters[sample.cellIndex]

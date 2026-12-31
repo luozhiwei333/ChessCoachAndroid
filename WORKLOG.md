@@ -1956,3 +1956,10 @@ For each future work session, append:
 
 ### Source review correction — profile codec
 - Converted the authenticated decoder to a block-bodied function so its early schema rejection is valid Kotlin syntax. This is a compile-safety correction only; trust restoration remains behind the Keystore MAC check.
+
+
+## Session update — 2026-12-31 (ground-point calibration coverage hardening)
+- Confirmed exact HEAD `457802f01d4231a2a5f160a2136b76bd9657fca6` CI run `52809948887` completed successfully, including all build/signing/artifact steps. Artifact ID `18264797874`, size 52,711,836 bytes, SHA-256 `a32fe5af059beab12e805ac75292e357f65387dc96092e83bf6fc06a062932bc`.
+- Review found the ground-point verifier required three independent frames and board/bench labels in aggregate, but did not require each frame to contain both regions. That allowed a weak draft to satisfy the temporal check while deriving one region's offset from only a subset of frames.
+- Hardened verification: every independent frame must now contain at least one board and one bench correspondence. Added rejection tests for each missing-region case. This is conservative and still does not produce or authorize occupancy evidence.
+- Next: validate the UI/sample source contract and build a safe user labeling flow that binds annotations to the exact immutable capture frame; do not synthesize timestamps, fingerprints, or frame IDs.
