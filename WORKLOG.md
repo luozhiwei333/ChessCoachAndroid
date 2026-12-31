@@ -2068,3 +2068,5 @@ For each future work session, append:
 - CapturedAgentFrame now carries a required capture-session ID; the coordinator requires the current session to match after capture, after cloud decision, immediately before execution, after execution, and after verification capture. The action executor receives the session ID so a future Android executor can enforce it during gesture dispatch.
 - Added tests for session changes during cloud decision and during execution. This coordinator remains standalone and is not yet wired into CaptureService.
 - Next: exact-HEAD CI; continue runtime lifecycle and action-precondition audits before integrating the one-step coordinator.
+
+- Completed all standalone coordinator fixtures with the required current capture-session supplier and removed the duplicate named argument. Verified each of the eight constructor call sites now supplies exactly one session source.

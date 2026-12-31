@@ -33,7 +33,7 @@ class SingleStepAgentCoordinatorTest {
             cloud = CloudDecisionProvider { CloudDecisionResponse(it.requestId, action, "buy", emptyList(), false) },
             observations = AgentObservationSource { before },
             executor = AgentActionExecutor { _, _, _ -> executeCount++; ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", "f2", "ok") },
-            currentCaptureSessionId = { "session-1" }, currentCaptureSessionId = { "session-1" }, isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true }
+            currentCaptureSessionId = { "session-1" }, isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true }
         )
         val result = coordinator.runOneStep("r1", emptyList(), setOf(GameActionType.NO_OP))
         assertEquals("action_not_allowed", result.stoppedReason)
@@ -53,6 +53,7 @@ class SingleStepAgentCoordinatorTest {
                 executeCount++
                 ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", "f2", "gesture completed")
             },
+            currentCaptureSessionId = { "session-1" },
             isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true },
             recordDiagnostic = { diagnostics.add(it) }
         )
@@ -76,6 +77,7 @@ class SingleStepAgentCoordinatorTest {
             executor = AgentActionExecutor { _, _, _ ->
                 ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", null, "gesture completed")
             },
+            currentCaptureSessionId = { "session-1" },
             isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true }
         )
         val result = coordinator.runOneStep("r2", emptyList(), setOf(GameActionType.BUY_SHOP_SLOT))
@@ -165,6 +167,7 @@ class SingleStepAgentCoordinatorTest {
             cloud = CloudDecisionProvider { cloudCount++; CloudDecisionResponse(it.requestId, PlannedGameAction("noop", GameActionType.NO_OP, rationale = "test", basedOnFrameId = "f1"), "wait", emptyList(), false) },
             observations = AgentObservationSource { captureCount++; captured("f1", 10_000L, 10) },
             executor = AgentActionExecutor { _, _, _ -> throw AssertionError("must not execute") },
+            currentCaptureSessionId = { "session-1" },
             isAutomationEnabled = { true },
             currentTimeMs = { 10_100L },
             gamePatch = "19.2d",
@@ -184,6 +187,7 @@ class SingleStepAgentCoordinatorTest {
             cloud = CloudDecisionProvider { CloudDecisionResponse(it.requestId, action, "buy", emptyList(), false) },
             observations = AgentObservationSource { captured("f1", 10_000L, 10) },
             executor = AgentActionExecutor { _, _, _ -> executeCount++; throw AssertionError("must not execute") },
+            currentCaptureSessionId = { "session-1" },
             isAutomationEnabled = { true },
             currentTimeMs = { 10_100L },
             gamePatch = "19.2d",
