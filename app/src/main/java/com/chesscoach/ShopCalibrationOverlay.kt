@@ -57,7 +57,7 @@ class ShopCalibrationOverlay(
         points.clear()
         closed = false
 
-        val container = FrameLayout(context).apply { setBackgroundColor(Color.argb(238, 4, 9, 17)) }
+        val container = CalibrationWindow(context).apply { setBackgroundColor(Color.argb(238, 4, 9, 17)) }
         val canvas = CalibrationCanvas(context, sample).apply {
             onPoint = { point ->
                 if (points.size < 5) {
@@ -86,10 +86,9 @@ class ShopCalibrationOverlay(
             setTextColor(Color.rgb(215, 225, 240))
             setPadding(0, dp(5), 0, 0)
         })
-        container.addView(top, FrameLayout.LayoutParams(-1, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
 
         val bottom = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(7), dp(10), dp(7))
             background = panelBackground()
@@ -99,12 +98,12 @@ class ShopCalibrationOverlay(
             textSize = 14f
             setTextColor(Color.rgb(116, 225, 175))
         }
-        bottom.addView(progress, LinearLayout.LayoutParams(0, dp(48), 1f))
+        bottom.addView(progress, LinearLayout.LayoutParams(-1, dp(34)))
         bottom.addView(actionButton("重置") {
             points.clear()
             canvas.setPoints(emptyList())
             progress?.text = "已选择 0 / 5"
-        }, LinearLayout.LayoutParams(dp(82), dp(46)))
+        }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(4) })
         bottom.addView(actionButton("保存五格位置", true) {
             if (points.size != 5) {
                 Toast.makeText(context, "请先从左到右点选五张卡牌的中间区域。", Toast.LENGTH_SHORT).show()
@@ -136,9 +135,10 @@ class ShopCalibrationOverlay(
             onCalibrationSaved()
             Toast.makeText(context, "商店校准已保存。", Toast.LENGTH_SHORT).show()
             dismiss()
-        }, LinearLayout.LayoutParams(dp(142), dp(46)).apply { marginStart = dp(7) })
-        bottom.addView(actionButton("取消") { dismiss() }, LinearLayout.LayoutParams(dp(72), dp(46)).apply { marginStart = dp(7) })
-        container.addView(bottom, FrameLayout.LayoutParams(-1, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(4) })
+        bottom.addView(actionButton("取消") { dismiss() }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(4) })
+        top.addView(bottom, LinearLayout.LayoutParams(-1, -2))
+        container.addControls(top)
 
         root = container
         val params = WindowManager.LayoutParams(

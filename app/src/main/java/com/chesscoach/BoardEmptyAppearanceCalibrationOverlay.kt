@@ -84,7 +84,7 @@ class BoardEmptyAppearanceCalibrationOverlay(
         allCellsConfirmedEmpty = false
         closed = false
 
-        val container = FrameLayout(context).apply { setBackgroundColor(Color.rgb(4, 8, 15)) }
+        val container = CalibrationWindow(context).apply { setBackgroundColor(Color.rgb(4, 8, 15)) }
         preview = EmptyAppearancePreview(context, snapshots[0].previewBitmap, cellRois).also {
             container.addView(it, FrameLayout.LayoutParams(-1, -1))
         }
@@ -141,7 +141,7 @@ class BoardEmptyAppearanceCalibrationOverlay(
         actions.addView(saveButton, LinearLayout.LayoutParams(0, dp(38), 2f).apply { marginEnd = dp(5) })
         actions.addView(actionButton("取消") { dismiss() }, LinearLayout.LayoutParams(0, dp(38), 1f))
         panel.addView(actions)
-        container.addView(panel, FrameLayout.LayoutParams(-1, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        container.addControls(panel)
 
         root = container
         val params = WindowManager.LayoutParams(

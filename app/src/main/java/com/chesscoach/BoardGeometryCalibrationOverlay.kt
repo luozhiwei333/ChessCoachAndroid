@@ -72,7 +72,7 @@ class BoardGeometryCalibrationOverlay(
         latticeVisibilityConfirmed = false
         closed = false
 
-        val container = FrameLayout(context).apply { setBackgroundColor(Color.rgb(4, 8, 15)) }
+        val container = CalibrationWindow(context).apply { setBackgroundColor(Color.rgb(4, 8, 15)) }
         preview = GeometryPreview(context, snapshots[0].previewBitmap).apply {
             onPointAdded = { point ->
                 val points = pointsByFrame[frameIndex]
@@ -155,7 +155,7 @@ class BoardGeometryCalibrationOverlay(
         })
         secondRow.addView(actionButton("取消") { dismiss() }, LinearLayout.LayoutParams(0, dp(38), 1f))
         topPanel.addView(secondRow)
-        container.addView(topPanel, FrameLayout.LayoutParams(-1, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        container.addControls(topPanel)
 
         root = container
         val params = WindowManager.LayoutParams(

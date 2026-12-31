@@ -78,7 +78,7 @@ class UnitGroundPointCalibrationOverlay(
         pendingHealthBarCenter = null
         closed = false
 
-        val container = FrameLayout(context).apply { setBackgroundColor(Color.rgb(4, 8, 15)) }
+        val container = CalibrationWindow(context).apply { setBackgroundColor(Color.rgb(4, 8, 15)) }
         preview = GroundPointPreview(context, snapshots[0].previewBitmap, trustedGeometry).apply {
             onPointTapped = ::onPreviewPointTapped
             container.addView(this, FrameLayout.LayoutParams(-1, -1))
@@ -142,7 +142,7 @@ class UnitGroundPointCalibrationOverlay(
         panel.addView(actionButton("取消") { dismiss() }, LinearLayout.LayoutParams(-1, dp(34)).apply {
             topMargin = dp(4)
         })
-        container.addView(panel, FrameLayout.LayoutParams(-1, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        container.addControls(panel)
 
         root = container
         val params = WindowManager.LayoutParams(
