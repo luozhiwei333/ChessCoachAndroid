@@ -2017,3 +2017,10 @@ For each future work session, append:
 - Tightened ground-point mapping calibration: derive X and Y tolerances independently from measured residuals, add a small 0.005 margin, and cap each by the matching geometry detection tolerance and an absolute 0.04 normalized maximum. The profile model and JSON codec enforce the same 0.04 ceiling.
 - Added tests for independent axis tolerances and rejection of a loose mapping. This prevents one noisy axis from widening the other axis and reduces ambiguous neighboring-cell matches.
 - Next: exact-HEAD CI; continue auditing capture/scan lifecycle and conservative handling of unknown/occluded cells.
+
+
+## Session update — 2026-12-31 (capture resize temporal invalidation)
+- Exact-HEAD run `52898352193` for `ced62bb1bec596a497ee926b779dfe234c457bad` passed all CI steps. Artifact `ChessCoach-debug`, ID `18302885640`, size 52,728,970 bytes, SHA-256 `79ea500c05e4a9bf82291a93cba3ff10397385f6b53310be890ab123262d9ace`.
+- Lifecycle audit found display-size changes replaced ImageReader/VirtualDisplay surfaces but retained temporal unit/shop trackers and the latest agent observation. That could let evidence from the prior capture geometry influence the resized stream.
+- On resize, now reset shop/unit temporal trackers and frame-change baseline, clear the latest agent frame, and reset board/shop diagnostic reason caches. This prevents cross-resolution temporal support and stale agent observations.
+- Next: exact-HEAD CI; continue checking session/rotation invalidation and board scan's diagnostic-only boundary.

@@ -495,6 +495,16 @@ class CaptureService : Service() {
                         imageReader = newReader
                         captureWidth = size.first
                         captureHeight = size.second
+                        // A resolution change breaks temporal comparability. Do not let
+                        // old-layout detections or agent observations survive into the
+                        // resized capture stream.
+                        shopRowStabilityTracker.reset()
+                        boardUnitTemporalTracker.reset()
+                        frameChangeMonitor.reset()
+                        LatestAgentFrameStore.clear()
+                        lastBoardScanDiagnosticReason = null
+                        lastShopQualityDiagnosticReason = null
+                        lastShopAnalysisDiagnosticReason = null
                         oldReader?.setOnImageAvailableListener(null, null)
                         oldReader?.close()
                         log("屏幕方向/尺寸变化，采集已适配：${captureWidth}x${captureHeight}")
