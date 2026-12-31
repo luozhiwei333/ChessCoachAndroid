@@ -56,10 +56,17 @@ object BoardUnitVision {
         val barWidth = barRight - barLeft
         if (barWidth < 2f) return null
         val pad = barWidth * padRatio
-        val left = (barLeft - pad).toInt().coerceIn(0, imageWidth)
-        val right = (barRight + pad).toInt().coerceIn(0, imageWidth)
-        val top = (barTop - barWidth * aboveBarWidth).toInt().coerceIn(0, imageHeight)
-        val bottom = (barTop + barWidth * belowBarWidth).toInt().coerceIn(0, imageHeight)
+        val requestedLeft = barLeft - pad
+        val requestedRight = barRight + pad
+        val requestedTop = barTop - barWidth * aboveBarWidth
+        val requestedBottom = barTop + barWidth * belowBarWidth
+        // Keep geometry, but never stretch a clipped body into a full template.
+        if (requestedLeft < 0f || requestedTop < 0f ||
+            requestedRight > imageWidth.toFloat() || requestedBottom > imageHeight.toFloat()) return null
+        val left = requestedLeft.toInt()
+        val right = requestedRight.toInt()
+        val top = requestedTop.toInt()
+        val bottom = requestedBottom.toInt()
         if (right <= left || bottom <= top) return null
         return NormalizedBox(left.toFloat() / imageWidth, top.toFloat() / imageHeight,
             right.toFloat() / imageWidth, bottom.toFloat() / imageHeight)

@@ -6,7 +6,7 @@ package com.chesscoach
  */
 object BoardVisionAnalyzer {
     data class PixelCrop(val width: Int, val height: Int, val argb: IntArray) {
-        init { require(width > 0 && height > 0 && argb.size == width * height) }
+        init { require(width > 0 && height > 0 && argb.size.toLong() == width.toLong() * height) }
         fun championImage() = ChampionPortraitMatcher.ImageData(width, height, argb)
         fun equipmentImage() = EquipmentIconMatcher.ImageData(width, height, argb)
     }
@@ -23,7 +23,7 @@ object BoardVisionAnalyzer {
     )
 
     fun crop(width: Int, height: Int, pixels: IntArray, box: BoardUnitVision.NormalizedBox): PixelCrop? {
-        if (width <= 0 || height <= 0 || pixels.size != width * height) return null
+        if (width <= 0 || height <= 0 || pixels.size.toLong() != width.toLong() * height) return null
         if (box.left !in 0f..1f || box.top !in 0f..1f ||
             box.right !in 0f..1f || box.bottom !in 0f..1f ||
             box.right <= box.left || box.bottom <= box.top) return null
@@ -48,16 +48,18 @@ object BoardVisionAnalyzer {
         championTemplates: List<ChampionPortraitMatcher.Template>,
         equipmentTemplates: List<EquipmentIconMatcher.Template>
     ): List<UnitRecognition> {
-        if (width <= 0 || height <= 0 || pixels.size != width * height) return emptyList()
+        if (width <= 0 || height <= 0 || pixels.size.toLong() != width.toLong() * height) return emptyList()
         return candidates.map { unit ->
             val portraitBounds = BoardUnitVision.portraitCropBounds(unit, width, height)
-            val portraitCrop = portraitBounds?.let { crop(width, height, pixels, it) }
-            val championResult = if (portraitCrop == null) {
-                ChampionPortraitMatcher.Result(emptyList(), false, "无法生成有效棋子本体裁剪")
-            } else {
-                ChampionPortraitMatcher.match(
-                    portraitCrop.championImage(), championTemplates, expectedStarLevel = unit.starLevel
-                )
+            val championResult = when {
+                portraitBounds == null ->
+                    ChampionPortraitMatcher.Result(emptyList(), false, "无法生成有效棋子本体裁剪")
+                championTemplates.isEmpty() ->
+                    ChampionPortraitMatcher.Result(emptyList(), false, "缺少当前国服赛季棋子模板")
+                else -> crop(width, height, pixels, portraitBounds)?.let {
+                    ChampionPortraitMatcher.match(it.championImage(), championTemplates,
+                        expectedStarLevel = unit.starLevel)
+                } ?: ChampionPortraitMatcher.Result(emptyList(), false, "无法生成有效棋子本体裁剪")
             }
             val equipmentResults = unit.equipmentBoxes.map { box ->
                 val normalized = BoardUnitVision.NormalizedBox(box.left, box.top, box.right, box.bottom)

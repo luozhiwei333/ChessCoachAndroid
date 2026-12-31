@@ -150,7 +150,8 @@ object ShopChampionDiagnostics {
     )
 
     /**
-     * Exact alias matching remains primary. A one-edit fallback is allowed
+     * Whole normalized label matching remains primary; a uniquely embedded alias
+     * is diagnostic-only. A one-edit fallback is allowed
      * only for aliases of 3+ characters and only when one champion is uniquely
      * closest. Fuzzy matches are down-weighted rather than treated as exact.
      */
@@ -158,10 +159,21 @@ object ShopChampionDiagnostics {
         text: String,
         aliases: List<Map.Entry<String, ChampionCatalogEntry>>
     ): ChampionTextMatch? {
-        aliases.firstOrNull { (alias, _) ->
+        // Only a complete normalized label can supply exact trial identity.
+        val wholeMatches = aliases.filter { (alias, _) -> normalize(alias) == text }
+            .map { it.value }.distinctBy { it.id }
+        if (wholeMatches.size > 1) return null
+        wholeMatches.singleOrNull()?.let { return ChampionTextMatch(it, "exact", 1f) }
+
+        val containedMatches = aliases.filter { (alias, _) ->
             val key = normalize(alias)
             key.isNotEmpty() && text.contains(key)
-        }?.let { return ChampionTextMatch(it.value, "exact", 1f) }
+        }.map { it.value }.distinctBy { it.id }
+        if (containedMatches.size > 1) return null
+        // Do not promote concatenated OCR to verified shop evidence (0.85 floor).
+        containedMatches.singleOrNull()?.let {
+            return ChampionTextMatch(it, "contained_alias", 0.80f)
+        }
 
         val bestByChampion = mutableMapOf<String, Pair<ChampionCatalogEntry, Int>>()
         for ((alias, entry) in aliases) {

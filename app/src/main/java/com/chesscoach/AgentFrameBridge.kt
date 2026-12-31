@@ -68,6 +68,10 @@ object LatestAgentFrameStore {
     fun publish(frame: CapturedAgentFrame) { latest = frame }
     fun clear() { latest = null }
 
+    fun isCurrent(frameId: String, sessionId: String): Boolean = latest?.let {
+        it.observation.frame.frameId == frameId && it.captureSessionId == sessionId
+    } == true
+
     suspend fun awaitNext(afterFrameId: String?, timeoutMs: Long = 6_000L): CapturedAgentFrame? =
         withTimeoutOrNull(timeoutMs) {
             while (true) {

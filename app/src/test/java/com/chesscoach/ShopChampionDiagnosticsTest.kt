@@ -173,4 +173,35 @@ class ShopChampionDiagnosticsTest {
         assertEquals(listOf(0.18f, 0.38f, 0.82f), filtered.map { it.normalizedCenterY })
     }
 
+
+    @Test fun onlyWholeNormalizedNameIsExactAndContainedAliasIsDiagnosticOnly() {
+        val c = catalog()
+        val exact = ShopChampionDiagnostics.findCandidates(
+            listOf(OcrLine("【弈子0】", 10, 10, 70, 35, 0.99f)), 100, 50, c
+        ).single()
+        assertEquals("exact", exact.matchMethod)
+        val contained = ShopChampionDiagnostics.findCandidates(
+            listOf(OcrLine("购买弈子0", 10, 10, 70, 35, 0.99f)), 100, 50, c
+        ).single()
+        assertEquals("contained_alias", contained.matchMethod)
+        assertTrue(contained.confidence < 0.85f)
+    }
+
+    @Test fun rejectsCombinedNamesInsteadOfPickingAnArbitraryChampion() {
+        val candidates = ShopChampionDiagnostics.findCandidates(
+            listOf(OcrLine("弈子0、弈子1", 10, 10, 70, 35, 0.99f)), 100, 50, catalog()
+        )
+        assertTrue(candidates.isEmpty())
+    }
+
+    @Test fun rejectsDistinctChampionsWithSameNormalizedAlias() {
+        val c = catalog().copy(entries = listOf(
+            ChampionCatalogEntry("a", "阿卡丽", 2, emptyList()),
+            ChampionCatalogEntry("b", "其他", 2, listOf("阿卡-丽"))
+        ))
+        val candidates = ShopChampionDiagnostics.findCandidates(
+            listOf(OcrLine("阿卡丽", 10, 10, 70, 35, 0.99f)), 100, 50, c
+        )
+        assertTrue(candidates.isEmpty())
+    }
 }

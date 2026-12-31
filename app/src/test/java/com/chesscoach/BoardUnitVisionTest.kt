@@ -227,4 +227,15 @@ class BoardUnitVisionTest {
         }
         return pixels
     }
+
+    @Test fun rejectsClippedChampionBodyCropsAtEveryFrameEdge() {
+        val unit = BoardUnitVision.UnitCandidate(0.40f, 0.40f, 0.55f, 0.42f, null,
+            BoardUnitVision.Area.UNKNOWN, 0.8f)
+        assertTrue(BoardUnitVision.portraitCropBounds(unit, 1280, 576) != null)
+        for (edge in listOf(unit.copy(left = 0.001f, right = 0.151f),
+            unit.copy(left = 0.849f, right = 0.999f), unit.copy(top = 0.001f, bottom = 0.021f),
+            unit.copy(top = 0.90f, bottom = 0.92f))) {
+            assertEquals(null, BoardUnitVision.portraitCropBounds(edge, 1280, 576))
+        }
+    }
 }

@@ -77,4 +77,17 @@ class BoardVisionAnalyzerTest {
         assertFalse(result.equipment.single().result.reliable)
         assertTrue(result.equipment.single().result.reason!!.contains("模板"))
     }
+
+    @Test fun clippedBodyDoesNotBecomeReliableEvenWithAnIdenticalFragmentTemplate() {
+        val width = 128; val height = 96; val pixels = frame(width, height)
+        val unit = BoardUnitVision.UnitCandidate(0.40f, 0.90f, 0.55f, 0.92f, 1,
+            BoardUnitVision.Area.UNKNOWN, 0.8f)
+        val oldCrop = BoardVisionAnalyzer.crop(width, height, pixels,
+            BoardUnitVision.NormalizedBox(49f/width, 84f/height, 72f/width, 1f))!!
+        val template = ChampionPortraitMatcher.createTemplate("fragment", "测试片段", oldCrop.championImage(), 1)!!
+        val result = BoardVisionAnalyzer.analyze(width, height, pixels, listOf(unit), listOf(template), emptyList()).single()
+        assertEquals(unit, result.geometry)
+        assertFalse(result.champion.reliable)
+        assertEquals(null, result.champion.best)
+    }
 }

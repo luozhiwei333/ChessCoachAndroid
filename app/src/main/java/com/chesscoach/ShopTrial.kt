@@ -1,21 +1,47 @@
 package com.chesscoach
 
-/** Manual trial only. A new session of recognition is required after any dispatch attempt. */
+/** Explicit, double-confirmed test purchase. A dispatch attempt locks this recognition run. */
 internal class ShopTrial {
     data class Offer(
         val session: String, val calibration: String, val name: String,
-        val cost: Int, val gold: Int, val x: Float, val y: Float, val aspect: Float
+        val cost: Int, val gold: Int, val x: Float, val y: Float, val aspect: Float,
+        val stage: String
     )
-    data class Sample(val offer: Offer, val frame: String, val captured: Long)
+    data class Sample(val offer: Offer, val frame: String, val captured: Long, val generation: Long = 0L)
+    data class Pending(val sample: Sample, val completedAt: Long)
     enum class Decision { BLOCKED, REVIEW, WAIT, SEND, LOCKED }
+    enum class GoldEvidence { WAIT, EXPECTED_COST, DIFFERENT_CHANGE, CONTEXT_CHANGED }
+    @Volatile private var generation = 0L
+    @Volatile var latestSample: Sample? = null
+        private set
     private var armed: Sample? = null
     private var armedAt = 0L
     private var sent = false
 
+    fun generation(): Long = generation
+
+    @Synchronized fun needsFreshFrame(now: Long): Boolean =
+        !sent && armed != null && now - armedAt in 0L..6000L
+
+    /** Invalidate old OCR and the first confirmation, but never unlock a sent gesture. */
+    @Synchronized fun invalidate() {
+        generation++
+        latestSample = null
+        armed = null
+    }
+
+    @Synchronized fun publish(sample: Sample?, expectedGeneration: Long) {
+        if (generation != expectedGeneration) return
+        latestSample = sample?.takeIf { it.generation == generation }
+        if (latestSample == null) armed = null
+    }
+
     fun valid(sample: Sample, now: Long): Boolean = with(sample.offer) {
-        session.isNotBlank() && calibration.isNotBlank() && name.isNotBlank() &&
+        sample.generation == generation &&
+            session.isNotBlank() && calibration.isNotBlank() && name.isNotBlank() &&
+            Regex("[1-9]-[1-7]").matches(stage) &&
             sample.frame.isNotBlank() && sample.captured > 0 && now - sample.captured in 0L..1500L &&
-            cost in 1..7 && gold >= cost && x in 0.02f..0.98f && y in 0.02f..0.5f &&
+            cost in 1..7 && gold in cost..200 && x in 0.02f..0.98f && y in 0.02f..0.5f &&
             aspect.isFinite() && aspect > 1f
     }
 
@@ -36,5 +62,23 @@ internal class ShopTrial {
         sent = true
         armed = null
         return Decision.SEND
+    }
+
+    /** A same-stage, fresh exact debit is only economic evidence, never proof of ownership. */
+    fun observeGold(
+        pending: Pending, session: String, frame: String, captured: Long,
+        stage: String?, gold: Int?, now: Long
+    ): GoldEvidence {
+        val sample = pending.sample
+        if (sample.generation != generation || sample.offer.session != session)
+            return GoldEvidence.CONTEXT_CHANGED
+        if (frame == sample.frame || captured <= pending.completedAt ||
+            now - captured !in 0L..1500L || now - pending.completedAt !in 0L..5000L)
+            return GoldEvidence.WAIT
+        if (stage == null) return GoldEvidence.WAIT
+        if (stage != sample.offer.stage) return GoldEvidence.CONTEXT_CHANGED
+        if (gold == null || gold !in 0..200 || gold == sample.offer.gold) return GoldEvidence.WAIT
+        return if (sample.offer.gold - gold == sample.offer.cost) GoldEvidence.EXPECTED_COST
+        else GoldEvidence.DIFFERENT_CHANGE
     }
 }

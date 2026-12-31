@@ -63,17 +63,26 @@ class CaptureService : Service() {
     private var captureHeight = 0
     private var displayListener: DisplayManager.DisplayListener? = null
     @Volatile private var trial = ShopTrial()
-    @Volatile private var trialSample: ShopTrial.Sample? = null
-    @Volatile private var pendingTrial: ShopTrial.Sample? = null
+    @Volatile private var pendingTrial: ShopTrial.Pending? = null
+    // Main-thread owner prevents a previous callback/timeout from disabling a new trial.
+    private var trialDispatchInFlight: ShopTrial? = null
+
+    private fun invalidateTrialContext() {
+        trial.invalidate()
+        pendingTrial = null
+    }
 
     private fun tryShopOnce() {
         val gate = trial
-        val sample = trialSample
+        val sample = gate.latestSample
         fun notice(message: String) {
-            android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
             log("SHOP_TRIAL $message")
+            if (!serviceDestroyed) android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
         }
-        fun active(): Boolean = sample != null && trial === gate && trialSample == sample &&
+        if (trialDispatchInFlight != null || pendingTrial != null)
+            return notice("上一次试购仍在等待结果，禁止重复点击")
+        fun active(): Boolean = sample != null && trial === gate && gate.latestSample === sample &&
+            LatestAgentFrameStore.isCurrent(sample.frame, sample.offer.session) &&
             !serviceDestroyed && recognitionEnabled && overlayEnabled && !overlayCollapsed &&
             !boardCalibrationActive && !shopCalibrationActive && captureSessionId == sample.offer.session &&
             gate.valid(sample, SystemClock.elapsedRealtime()) &&
@@ -106,28 +115,36 @@ class CaptureService : Service() {
         }
         if (!active() || !visibleTarget() || ChessCoachAccessibilityService.isAutomationEnabled())
             return notice("目标被遮挡、画面变化或执行器忙，已停止")
+        trialDispatchInFlight = gate
         ChessCoachAccessibilityService.setAutomationEnabled(true)
-        var finished = false
         val timeout = Runnable {
-            finished = true
-            ChessCoachAccessibilityService.setAutomationEnabled(false)
-            notice("手势回调超时，结果未知，不重试")
+            if (trialDispatchInFlight === gate) {
+                trialDispatchInFlight = null
+                ChessCoachAccessibilityService.setAutomationEnabled(false)
+                notice("手势回调超时，结果未知，不重试")
+            }
         }
         mainHandler.postDelayed(timeout, 2000L)
         ChessCoachAccessibilityService.tap(item.x, item.y,
-            canDispatch = { active() && visibleTarget() }) { result ->
-            if (finished) return@tap
-            finished = true
+            canDispatch = { trialDispatchInFlight === gate && active() && visibleTarget() }) { result ->
+            if (trialDispatchInFlight !== gate) return@tap
+            trialDispatchInFlight = null
             mainHandler.removeCallbacks(timeout)
             ChessCoachAccessibilityService.setAutomationEnabled(false)
-            if (trial !== gate) return@tap
+            if (trial !== gate || serviceDestroyed || !recognitionEnabled ||
+                sample.generation != gate.generation() ||
+                captureSessionId != item.session ||
+                !ChessCoachAccessibilityService.isTargetGameForeground()) {
+                notice("试购期间对局或识别状态变化，结果未知")
+                return@tap
+            }
             if (!result.completedByAndroid) notice("未确认点击完成，不重试")
             else {
-                pendingTrial = sample.copy(captured = SystemClock.elapsedRealtime())
-                val awaiting = pendingTrial
-                notice("点击完成，等待金币变化，不重复点击")
+                val awaiting = ShopTrial.Pending(sample, SystemClock.elapsedRealtime())
+                pendingTrial = awaiting
+                notice("点击完成，等待同回合金币变化，不重复点击")
                 mainHandler.postDelayed({
-                    if (awaiting != null && pendingTrial === awaiting) {
+                    if (pendingTrial === awaiting) {
                         pendingTrial = null
                         notice("未及时读到金币，购买结果未知")
                     }
@@ -355,7 +372,10 @@ class CaptureService : Service() {
             "com.chesscoach.TOGGLE_OVERLAY" -> {
                 overlayEnabled = intent.getBooleanExtra("visible", false)
                 if (overlayEnabled) showOverlay("识别状态")
-                else hideOverlay()
+                else {
+                    invalidateTrialContext()
+                    hideOverlay()
+                }
                 return START_STICKY
             }
             "com.chesscoach.UPDATE_OVERLAY" -> {
@@ -517,8 +537,12 @@ class CaptureService : Service() {
                         capturePipelineMetrics.recordLandscapeEligible()
                         val capturedAtEpochMs = System.currentTimeMillis()
                         val now = SystemClock.elapsedRealtime()
+                        val frameTrialGate = trial
+                        val frameTrialGeneration = frameTrialGate.generation()
                         val shouldRunOcr = isOcrDue(lastOcrTime, now, ocrBusy.get()) {
-                            frameChangeMonitor.shouldAnalyze(image)
+                            frameChangeMonitor.shouldAnalyze(image) ||
+                                frameTrialGate.needsFreshFrame(now) ||
+                                (pendingTrial?.let { now - it.completedAt in 0L..5000L } == true)
                         }
                         if (shouldRunOcr && ocrBusy.compareAndSet(false, true)) {
                             val changedRegions = frameChangeMonitor.changedRegionNames()
@@ -527,7 +551,8 @@ class CaptureService : Service() {
                             if (changedRegions.isNotEmpty()) log("画面关键区域发生变化，触发识别 regions=${changedRegions.joinToString(",")}")
                             processImage(
                                 image, changedRegions.toSet(), capturedAtEpochMs,
-                                UUID.randomUUID().toString(), now, sessionId
+                                UUID.randomUUID().toString(), now, sessionId,
+                                frameTrialGate, frameTrialGeneration
                             )
                         } else {
                             capturePipelineMetrics.recordOcrSkipped()
@@ -577,6 +602,7 @@ class CaptureService : Service() {
                         boardUnitTemporalTracker.reset()
                         frameChangeMonitor.reset()
                         LatestAgentFrameStore.clear()
+                        invalidateTrialContext()
                         lastBoardScanDiagnosticReason = null
                         lastShopQualityDiagnosticReason = null
                         lastShopAnalysisDiagnosticReason = null
@@ -620,7 +646,9 @@ class CaptureService : Service() {
         capturedAtEpochMs: Long,
         captureFrameId: String,
         capturedAtElapsedMs: Long,
-        frameCaptureSessionId: String
+        frameCaptureSessionId: String,
+        frameTrialGate: ShopTrial,
+        frameTrialGeneration: Long
     ) {
         val sourceBitmap = try {
             imageToSmallBitmap(image)
@@ -651,6 +679,7 @@ class CaptureService : Service() {
                 // publication unless foreground can be verified as the target game.
                 val initialForegroundStatus = ChessCoachAccessibilityService.foregroundStatusCode()
                 if (!RecognitionForegroundPolicy.shouldRunLocalOcr(initialForegroundStatus)) {
+                    frameTrialGate.publish(null, frameTrialGeneration)
                     LatestAgentFrameStore.clear()
                     boardUnitTemporalTracker.reset()
                     shopRowStabilityTracker.reset()
@@ -664,6 +693,7 @@ class CaptureService : Service() {
                     return@launch
                 }
                 if (shopCalibrationActive) {
+                    frameTrialGate.publish(null, frameTrialGeneration)
                     LatestAgentFrameStore.clear()
                     boardUnitTemporalTracker.reset()
                     shopRowStabilityTracker.reset()
@@ -672,6 +702,7 @@ class CaptureService : Service() {
                     return@launch
                 }
                 if (boardCalibrationActive) {
+                    frameTrialGate.publish(null, frameTrialGeneration)
                     LatestAgentFrameStore.clear()
                     boardUnitTemporalTracker.reset()
                     shopRowStabilityTracker.reset()
@@ -945,6 +976,7 @@ class CaptureService : Service() {
                 }
 
                 fun frameActive() = recognitionEnabled && !boardCalibrationActive && !shopCalibrationActive &&
+                    trial === frameTrialGate && frameTrialGate.generation() == frameTrialGeneration &&
                     CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId)
                 if (!frameActive()) return@launch
                 var agentHud = HudObservationParser.parseFrame(
@@ -1027,6 +1059,8 @@ class CaptureService : Service() {
                         when {
                             !CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId) ->
                                 "capture_session_not_current"
+                            trial !== frameTrialGate || frameTrialGate.generation() != frameTrialGeneration ->
+                                "capture_trial_context_changed"
                             initialForegroundStatus != "target_game_foreground" ->
                                 "capture_foreground_not_verified"
                             boardCalibrationActive || shopCalibrationActive -> "calibration_in_progress"
@@ -1045,34 +1079,47 @@ class CaptureService : Service() {
                 )
                 val frameAgeMs = (SystemClock.elapsedRealtime() - capturedAtElapsedMs).coerceAtLeast(0L)
                 val publicationResult = gateRejection
-                trialSample = null
-                if (publicationResult == null && agentFrame != null && agentHud.gold.isReliable()) {
-                    val balance = agentHud.gold.value
+                var trialCandidate: ShopTrial.Sample? = null
+                if (publicationResult == null && agentFrame != null && trial === frameTrialGate &&
+                    frameTrialGate.generation() == frameTrialGeneration && agentHud.isLikelyGameScreen) {
+                    val balance = agentHud.gold.value?.takeIf { agentHud.gold.isReliable() }
+                    val stage = agentHud.stage.value?.takeIf { agentHud.stage.isReliable() }
                     val calibration = shopAnalysis.calibration
                     val stable = shopAnalysis.stableRow
                     val first = stable?.row?.candidates?.minByOrNull { it.normalizedCenterX }
-                    if (balance != null && calibration != null && stable != null && first != null &&
+                    if (balance != null && stage != null && calibration != null && stable != null && first != null &&
                         stable.changedSlotIndices.isEmpty() && first.matchMethod == "exact" &&
-                        shopAnalysis.evidence != null && agentFrame.observation.shop.size == 5 &&
-                        agentHud.stage.isReliable() && agentHud.isLikelyGameScreen) {
-                        trialSample = ShopTrial.Sample(ShopTrial.Offer(frameCaptureSessionId,
+                        shopAnalysis.evidence != null && agentFrame.observation.shop.size == 5) {
+                        trialCandidate = ShopTrial.Sample(ShopTrial.Offer(frameCaptureSessionId,
                             calibration.calibrationId, first.championName, first.cost, balance,
                             calibration.slotCentersX.first(), calibration.slotCenterY,
-                            calibration.screenAspectRatio), captureFrameId, capturedAtElapsedMs)
+                            calibration.screenAspectRatio, stage), captureFrameId, capturedAtElapsedMs, frameTrialGeneration)
                     }
                     val pending = pendingTrial
-                    if (pending != null && balance != null && pending.offer.session == frameCaptureSessionId &&
-                        capturedAtElapsedMs > pending.captured && balance != pending.offer.gold) {
+                    if (pending != null) {
                         mainHandler.post {
-                            if (pendingTrial === pending) {
-                                pendingTrial = null
-                                val message = "金币 ${pending.offer.gold} → $balance，持有棋子仍待核实"
-                                log("SHOP_TRIAL $message")
-                                android.widget.Toast.makeText(this@CaptureService, message, android.widget.Toast.LENGTH_LONG).show()
+                            if (pendingTrial === pending && trial === frameTrialGate &&
+                                recognitionEnabled && !serviceDestroyed &&
+                                ChessCoachAccessibilityService.isTargetGameForeground() &&
+                                LatestAgentFrameStore.isCurrent(captureFrameId, frameCaptureSessionId)) {
+                                val result = frameTrialGate.observeGold(pending, frameCaptureSessionId,
+                                    captureFrameId, capturedAtElapsedMs, stage, balance, SystemClock.elapsedRealtime())
+                                val message = when (result) {
+                                    ShopTrial.GoldEvidence.WAIT -> null
+                                    ShopTrial.GoldEvidence.EXPECTED_COST -> "金币扣减与价格一致，持有棋子仍待核实"
+                                    ShopTrial.GoldEvidence.DIFFERENT_CHANGE -> "金币变化与价格不一致，购买结果未知"
+                                    ShopTrial.GoldEvidence.CONTEXT_CHANGED -> "对局阶段或采集状态变化，购买结果未知"
+                                }
+                                if (message != null) {
+                                    pendingTrial = null
+                                    log("SHOP_TRIAL $message")
+                                    android.widget.Toast.makeText(this@CaptureService, message, android.widget.Toast.LENGTH_LONG).show()
+                                }
                             }
                         }
                     }
                 }
+                frameTrialGate.publish(trialCandidate, frameTrialGeneration)
                 if (publicationResult == null && agentFrame != null) {
                     recordAgentDiagnostic(
                         AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.SUCCEEDED,
@@ -1698,6 +1745,7 @@ class CaptureService : Service() {
                     }
                     val collapse = overlayButton("最小化") {
                         overlayCollapsed = true
+                        invalidateTrialContext()
                         renderOverlay(lastOverlayMessage)
                         log("用户通过悬浮窗收起助手")
                     }
@@ -1897,6 +1945,7 @@ class CaptureService : Service() {
                     }
                 )
                 boardCalibrationActive = true
+                invalidateTrialContext()
                 if (calibration.show()) {
                     boardGeometryCalibrationOverlay = calibration
                     recordAgentDiagnostic(
@@ -1959,6 +2008,7 @@ class CaptureService : Service() {
                     }
                 )
                 boardCalibrationActive = true
+                invalidateTrialContext()
                 if (calibration.show()) {
                     boardEmptyAppearanceCalibrationOverlay = calibration
                     recordAgentDiagnostic(
@@ -2022,6 +2072,7 @@ class CaptureService : Service() {
                     }
                 )
                 boardCalibrationActive = true
+                invalidateTrialContext()
                 boardUnitTemporalTracker.reset()
                 if (calibration.show()) {
                     unitGroundPointCalibrationOverlay = calibration
@@ -2087,6 +2138,7 @@ class CaptureService : Service() {
                     }
                 )
                 shopCalibrationActive = true
+                invalidateTrialContext()
                 if (calibration.show()) {
                     shopCalibrationOverlay = calibration
                     recordAgentDiagnostic(AgentDiagnosticEvent.Category.CAPTURE, AgentDiagnosticEvent.Outcome.STARTED, "shop_calibration_opened")
@@ -2163,7 +2215,6 @@ class CaptureService : Service() {
     private fun setRecognitionEnabled(enabled: Boolean, source: String) {
         if (!enabled) {
             trial = ShopTrial()
-            trialSample = null
             pendingTrial = null
         }
         if (!enabled || !recognitionEnabled) lastOcrTime = 0L
@@ -2202,6 +2253,8 @@ class CaptureService : Service() {
         lastOcrTime = 0L
         lastHudAvailability = null
         agentFramePublicationGate.setEnabled(false)
+        trial = ShopTrial()
+        pendingTrial = null
         getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
             .putBoolean("recognition_enabled", false).apply()
         shopRowStabilityTracker.reset()
@@ -2262,6 +2315,9 @@ class CaptureService : Service() {
 
     override fun onDestroy() {
         serviceDestroyed = true
+        // Old callbacks must not disable a gesture from a replacement service.
+        trialDispatchInFlight = null
+        ChessCoachAccessibilityService.setAutomationEnabled(false)
         mainHandler.removeCallbacks(accessibilityHealthPoll)
         overlayEnabled = false
         log("服务销毁")
