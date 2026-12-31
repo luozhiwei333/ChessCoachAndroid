@@ -1963,3 +1963,12 @@ For each future work session, append:
 - Review found the ground-point verifier required three independent frames and board/bench labels in aggregate, but did not require each frame to contain both regions. That allowed a weak draft to satisfy the temporal check while deriving one region's offset from only a subset of frames.
 - Hardened verification: every independent frame must now contain at least one board and one bench correspondence. Added rejection tests for each missing-region case. This is conservative and still does not produce or authorize occupancy evidence.
 - Next: validate the UI/sample source contract and build a safe user labeling flow that binds annotations to the exact immutable capture frame; do not synthesize timestamps, fingerprints, or frame IDs.
+
+
+## Session update — 2026-12-31 (stable unit-to-cell evidence assembly)
+- Exact-HEAD CI for the preceding per-frame board/bench coverage hardening is running as workflow run `52895692235`; all setup, Python, gateway, model and signing setup steps passed, with Android build still running at the time of this update.
+- Audited the live detector/classifier score contract: mobile-layout unit candidates intentionally remain area UNKNOWN and have heuristic confidence below 0.90, while the pixel classifier previously required 0.90 for positive evidence. That made the current detector unable to contribute positive occupancy evidence even with a valid ground-point calibration.
+- Added a conservative positive-evidence assembler that requires temporal support from at least two frames, a matching trusted geometry+ground-point profile, valid normalized bar bounds, the mapper's existing 0.65 confidence floor, and a unique cell match. Multiple candidates colliding on one cell are all withheld. Evidence is stamped only with the current frame ID and matching calibration ID.
+- Separated positive-evidence confidence threshold (default 0.65, matching the mapper) from the existing 0.90 per-cell appearance/coverage threshold; added tests proving weak positives remain UNKNOWN and the empty-cell threshold is unchanged.
+- Added board+bench mapping, unstable/low-confidence/unmapped candidate, duplicate-cell collision, and missing/mismatched calibration tests.
+- This assembler is not yet connected to CaptureService or AgentFrameEncoder. It cannot infer occlusion; all scan results remain diagnostic-only and no action path consumes them.

@@ -125,6 +125,25 @@ class BoardCellPixelClassifierTest {
         assertEquals(BoardScanState.OCCUPIED, result.assessments.first().state)
     }
 
+    @Test fun detectorRangePositiveConfidenceCanBeUsedWithoutWeakeningEmptyThreshold() {
+        val pixels = emptyFrame()
+        val left = (roi.left * width).toInt()
+        val top = (roi.top * height).toInt()
+        val right = (roi.right * width).toInt()
+        val bottom = (roi.bottom * height).toInt()
+        for (y in top until bottom) for (x in left until right) {
+            pixels[y * width + x] = 0xffd02020.toInt()
+        }
+        val evidence = BoardCellPositiveEvidence(
+            BoardScanRegion.BOARD, 0, "frame-1", "device-cal-1", 0.70f
+        )
+        val result = classify(frame = pixels, positives = listOf(evidence))
+        assertEquals(BoardScanState.OCCUPIED, result.assessments.first().state)
+        val tooWeak = evidence.copy(confidence = 0.64f)
+        assertEquals(BoardScanState.UNKNOWN,
+            classify(frame = pixels, positives = listOf(tooWeak)).assessments.first().state)
+    }
+
     @Test fun duplicatePositiveEvidenceRemainsUnknown() {
         val evidence = BoardCellPositiveEvidence(
             BoardScanRegion.BOARD, 0, "frame-1", "device-cal-1", 0.99f

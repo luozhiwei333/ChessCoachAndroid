@@ -371,14 +371,17 @@ object BoardCellPixelClassifier {
         profile: BoardCellEmptyAppearanceProfile?,
         positiveEvidence: List<BoardCellPositiveEvidence> = emptyList(),
         occlusionEvidence: List<BoardCellOcclusionEvidence> = emptyList(),
-        minimumConfidence: Float = 0.90f
+        minimumConfidence: Float = 0.90f,
+        minimumPositiveConfidence: Float = 0.65f
     ): Result {
         fun reject(reason: String) = Result(emptyList(), false, reason)
         if (frameId.isBlank() || width <= 0 || height <= 0 ||
             argb.size.toLong() != width.toLong() * height.toLong() ||
             gameBuild.isBlank()
         ) return reject("invalid_frame")
-        if (!minimumConfidence.isFinite() || minimumConfidence !in 0f..1f) {
+        if (!minimumConfidence.isFinite() || minimumConfidence !in 0f..1f ||
+            !minimumPositiveConfidence.isFinite() || minimumPositiveConfidence !in 0f..1f
+        ) {
             return reject("invalid_confidence_threshold")
         }
         val trustedProfile = profile?.takeIf { it.isValid() }
@@ -444,7 +447,7 @@ object BoardCellPixelClassifier {
                         val evidence = positives.single()
                         if (evidence.frameId == frameId &&
                             evidence.calibrationId == trustedProfile.calibrationId &&
-                            evidence.confidence >= minimumConfidence && !emptyMatch
+                            evidence.confidence >= minimumPositiveConfidence && !emptyMatch
                         ) {
                             state = BoardScanState.OCCUPIED
                             confidence = evidence.confidence

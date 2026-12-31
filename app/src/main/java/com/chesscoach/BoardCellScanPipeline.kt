@@ -21,7 +21,8 @@ object BoardCellScanPipeline {
         emptyProfile: BoardCellEmptyAppearanceProfile?,
         positiveEvidence: List<BoardCellPositiveEvidence> = emptyList(),
         occlusionEvidence: List<BoardCellOcclusionEvidence> = emptyList(),
-        minimumConfidence: Float = 0.90f
+        minimumConfidence: Float = 0.90f,
+        minimumPositiveConfidence: Float = 0.65f
     ): Result {
         val trustedGeometry = geometry?.takeIf { it.isValidFor(width, height, gameBuild) }
         val profile = emptyProfile?.takeIf { candidate ->
@@ -40,7 +41,7 @@ object BoardCellScanPipeline {
         val classification = if (rejection == null) {
             BoardCellPixelClassifier.classify(
                 frameId, width, height, gameBuild, argb, profile,
-                positiveEvidence, occlusionEvidence, minimumConfidence
+                positiveEvidence, occlusionEvidence, minimumConfidence, minimumPositiveConfidence
             )
         } else BoardCellPixelClassifier.Result(emptyList(), false, rejection)
 
