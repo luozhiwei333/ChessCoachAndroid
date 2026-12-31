@@ -175,3 +175,18 @@ These are candidate-count comparisons, not a precise false-negative rate: own/op
 Some recurring candidate centers are horizontally close to the fitted static grid/bench centers, but their vertical offsets vary. For example, a candidate near normalized (0.381, 0.373) aligns horizontally with a top-row cell center near x≈0.378, while a candidate near (0.237, 0.793) aligns with bench slot 0 near x≈0.247. The candidate y coordinates are above the corresponding static centers by roughly 0.09–0.13 in these examples. Other candidates show different offsets. Therefore a unit health-bar center is not itself a static cell center; the mapper needs calibrated per-unit detection regions or a body/ground-contact anchor, and must return UNKNOWN when multiple rows/slots are plausible.
 
 This is why `BoardGridGeometryCalibration` is separate from unit detection. The next mapper should use x/row geometry plus measured health-bar offset ranges or sprite-footpoint evidence, not 37 fixed health-bar centers. Until that is validated, do not convert partial green-bar detections into complete board evidence.
+
+## 2027-01-01 · 逐格复核与空格回放
+
+重新检查 A05、C08、D12 的可见边界（窗口代号见 tools/board/replay_empty.py）。旧版 88 px 行距、末行 y≈599 的假设与画面不符，请勿用于裁剪。1600×720 画面四行中心目测约 y=351、411、475、541，第二行相对第一行向右错开，近端格距较宽。脚本只取 9 个可定位棋盘格和 7 个备战席位置的 48×40 中心区域。其余位置没有据此取得校准资格。
+
+使用 Python 3、NumPy、Pillow，执行 `python3 tools/board/replay_empty.py /path/to/18164487414.zip`。输入为 run 52558421012 的原始归档，工具先验 SHA-256。按 1 起算的帧号读图，格位索引从 0 起算。四张参考画面与 16 张评分画面互斥，标签由目视判读得出。单场粉色场景，存在相邻帧相关性。脚本模拟像素分支，不启用全盘校准、身份检测或执行。
+
+| 真值 | 数量 | 旧规则判空 | 新规则判空 | 仅备战席 6 改三帧中位数 |
+|---|---:|---:|---:|---:|
+| 棋盘空 | 87 | 64 | 64 | 64 |
+| 备战席空 | 44 | 26 | 26 | 35 |
+| 有单位 | 99 | 0 | 0 | 0 |
+| 面板遮挡 | 8 | 0 | 0 | 0 |
+
+1600×720、1280×576、640×288 各自结果相同，不能相加计为独立样本。18 处不明确标注排除。这里未判空即未知。旧规则只检查整格差，新规则额外检查逐块及跨界差。两者在该批次没有差别。观察 A09 星形底纹亮度变化后尝试 A09/B09/D09 的逐分量中位数，属于事后探索，跨时间窗口参考不能写入设备校准。需与同帧组均值对照并留出新画面。
