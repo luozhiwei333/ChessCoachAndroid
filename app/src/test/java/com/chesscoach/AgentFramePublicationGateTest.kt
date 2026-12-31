@@ -66,6 +66,28 @@ class AgentFramePublicationGateTest {
     }
 
     @Test
+    fun unverifiedCaptureForegroundCannotPublishAfterReturningToGame() {
+        val published = mutableListOf<String>()
+        val gate = AgentFramePublicationGate<String>(
+            onStateChanged = {},
+            onDisableAutomation = {},
+            onClear = { published.clear() },
+            onPublish = { published.add(it) }
+        )
+        gate.setEnabled(true)
+
+        // This frame was captured while foreground verification was unavailable.
+        // Even if the app is back in-game at publication time, its original frame
+        // provenance cannot be upgraded retroactively.
+        val rejection = gate.publish("unverified-capture-frame", { "capture_foreground_not_verified" }) {
+            "agent_frame_encoder_rejected"
+        }
+
+        assertEquals("capture_foreground_not_verified", rejection)
+        assertTrue(published.isEmpty())
+    }
+
+    @Test
     fun nullFrameUsesEncoderRejectionWhenHudLooksLikeGame() {
         val published = mutableListOf<String>()
         val gate = AgentFramePublicationGate<String>(

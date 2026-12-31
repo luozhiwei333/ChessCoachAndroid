@@ -900,9 +900,13 @@ class CaptureService : Service() {
                 val gateRejection = agentFramePublicationGate.publish(
                     frame = agentFrame,
                     foregroundStatus = {
-                        if (CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId)) {
-                            ChessCoachAccessibilityService.foregroundStatusCode()
-                        } else "capture_session_not_current"
+                        when {
+                            !CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId) ->
+                                "capture_session_not_current"
+                            initialForegroundStatus != "target_game_foreground" ->
+                                "capture_foreground_not_verified"
+                            else -> ChessCoachAccessibilityService.foregroundStatusCode()
+                        }
                     },
                     nullFrameReason = {
                         if (agentHud.isLikelyGameScreen) "agent_frame_encoder_rejected"

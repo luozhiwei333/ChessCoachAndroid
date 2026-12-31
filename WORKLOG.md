@@ -2052,3 +2052,11 @@ For each future work session, append:
 - CaptureService now drops a frame if its capture-session ID is already stale before encoding, and rechecks session identity inside the publication gate's synchronized foreground callback. The gate rejects with `capture_session_not_current` and clears the latest frame.
 - Added a regression test proving a session-mismatch publication is rejected and cleared.
 - Next: exact-HEAD CI; continue reviewing action/observation lifecycle races and stale-frame invalidation.
+
+
+## Session update — 2026-12-31 (capture-time foreground provenance)
+- Exact-HEAD run `52900205072` for `bd77e3c7eb3d13fbbeb737d771f2c98a396eae01` passed all CI steps. Artifact ID `18303372375`, size 52,728,404 bytes, SHA-256 `e355fe73cbe8b66ecb95ff95a28fa26030d9ab4a323e0f41cd583bea4d0355f0`.
+- A further publication race remained: local OCR fallback is permitted when Accessibility foreground state is unavailable, and foreground could become verified before the OCR result publishes. Without preserving capture-time foreground status, an old screenshot could be upgraded retroactively.
+- The publication gate now rejects any frame whose capture-time foreground status was not `target_game_foreground`, even if the app returns to the game before publication. Local OCR fallback remains diagnostic-only and cannot publish a cloud agent frame.
+- Added a regression test for capture-time foreground provenance.
+- Next: exact-HEAD CI; then continue action/observation freshness audit.
