@@ -52,4 +52,50 @@ class BoardUnitTemporalTrackerTest {
         val result = tracker.observe(listOf(unit(x = 0.34f)), 2_000L)
         assertFalse(result.isNotEmpty())
     }
+
+    @Test fun replayedFramesAndDuplicateCaptureTimesCannotAddSupport() {
+        val tracker = BoardUnitTemporalTracker()
+        val units = listOf(unit())
+        assertTrue(tracker.observe(units, 1000L, "a", "cn").isEmpty())
+        assertTrue(tracker.observe(units, 1000L, "b", "cn").isEmpty())
+        assertTrue(tracker.observe(units, 1100L, "a", "cn").isEmpty())
+        val stable = tracker.observe(units, 1200L, "b", "cn").single()
+        assertEquals(2, stable.supportingFrames)
+        assertTrue(tracker.observe(units, 1300L, "a", "cn").isEmpty())
+    }
+
+    @Test fun newCaptureSessionMustBuildIndependentSupport() {
+        val tracker = BoardUnitTemporalTracker()
+        val units = listOf(unit())
+        tracker.observe(units, 1000L, "a", "cn", "old")
+        assertTrue(tracker.observe(units, 1100L, "b", "cn", "new").isEmpty())
+        assertEquals(1, tracker.observe(units, 1200L, "c", "cn", "new").size)
+    }
+
+    @Test fun interveningEmptyFrameCannotExtendExpiredSupport() {
+        val tracker = BoardUnitTemporalTracker(maxObservationGapMs = 1000)
+        tracker.observe(listOf(unit()), 1000L)
+        tracker.observe(emptyList(), 1800L)
+        assertTrue(tracker.observe(listOf(unit()), 2400L).isEmpty())
+    }
+
+    @Test fun oneToManyAndManyToOneMatchesAreAmbiguousInEitherOrder() {
+        val neighbors = listOf(unit(0.37f), unit(0.43f))
+        for (pair in listOf(neighbors, neighbors.reversed())) {
+            val tracker = BoardUnitTemporalTracker()
+            tracker.observe(listOf(unit()), 1000L)
+            assertTrue(tracker.observe(pair, 1100L).isEmpty())
+            tracker.reset()
+            tracker.observe(pair, 1000L)
+            assertTrue(tracker.observe(listOf(unit()), 1100L).isEmpty())
+        }
+    }
+
+    @Test fun duplicateBarsDoNotSuppressAnIndependentNeighbor() {
+        val tracker = BoardUnitTemporalTracker()
+        val neighbor = unit(0.62f)
+        tracker.observe(listOf(unit(), neighbor), 1000L)
+        val stable = tracker.observe(listOf(unit(), unit(), neighbor), 1100L)
+        assertEquals(neighbor, stable.single().candidate)
+    }
 }

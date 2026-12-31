@@ -106,7 +106,8 @@ def match(candidates, truth):
     return hits, extra
 
 
-def run(archive):
+def run(archive, floor_sampling):
+    print("floor" if floor_sampling else "bilinear")
     print("width frame labels baselineHits baselineExtra newHits newExtra")
     for width in (1600, 1280, 640):
         total = np.zeros(5, dtype=int)
@@ -114,8 +115,16 @@ def run(archive):
             with archive.open(name) as stream, Image.open(stream) as source:
                 if source.size != (1600, 720):
                     raise ValueError(name)
-                im = np.asarray(source.convert("RGB").resize(
-                    (width, width * 9 // 20), Image.Resampling.BILINEAR))
+                rgb = source.convert("RGB")
+                height = width * 9 // 20
+                if floor_sampling:
+                    # Mirror the index calculation in CaptureService.imageToSmallBitmap.
+                    scale = np.float32(source.width / width)
+                    ys = (np.arange(height, dtype=np.float32) * scale).astype(int)
+                    xs = (np.arange(width, dtype=np.float32) * scale).astype(int)
+                    im = np.asarray(rgb)[ys[:, None], xs]
+                else:
+                    im = np.asarray(rgb.resize((width, height), Image.Resampling.BILINEAR))
             old, updated = [], []
             for bar in probe(im):
                 left, top, right, bottom = bar[:4]
@@ -135,4 +144,5 @@ if __name__ == "__main__":
     if sha256(path.read_bytes()).hexdigest() != ARCHIVE:
         raise SystemExit("Expected GitHub Actions artifact 18205172072")
     with ZipFile(path) as archive:
-        run(archive)
+        run(archive, False)
+        run(archive, True)

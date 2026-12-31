@@ -659,7 +659,8 @@ class CaptureService : Service() {
                         sourceBitmap.width, sourceBitmap.height, pixels
                     )
                     val stableCandidates = boardUnitTemporalTracker.observe(
-                        rawCandidates, SystemClock.elapsedRealtime(), captureFrameId, boardGameBuild
+                        rawCandidates, capturedAtElapsedMs, captureFrameId, boardGameBuild,
+                        sessionId = frameCaptureSessionId
                     )
                     val candidates = stableCandidates.map { it.candidate }
                     val unitGroundProfile = if (boardGeometry != null && boardGameBuild.isNotBlank()) {

@@ -25,6 +25,8 @@ internal class BoardUnitTemporalTracker(
 
     private data class Frame(
         val atMs: Long,
+        val frameId: String,
+        val sessionId: String,
         val candidates: List<BoardUnitVision.UnitCandidate>,
         val gameBuild: String
     )
@@ -43,26 +45,40 @@ internal class BoardUnitTemporalTracker(
         candidates: List<BoardUnitVision.UnitCandidate>,
         observedAtMs: Long,
         frameId: String = "",
-        gameBuild: String = ""
+        gameBuild: String = "",
+        sessionId: String = ""
     ): List<StableCandidate> {
         val previous = history.lastOrNull()
-        if (previous != null && previous.gameBuild != gameBuild) {
+        if (previous != null && (previous.gameBuild != gameBuild ||
+                previous.sessionId != sessionId || observedAtMs < previous.atMs ||
+                previous.frameId.isBlank() != frameId.isBlank())) {
             history.clear()
         }
-        val currentPrevious = history.lastOrNull()
-        if (currentPrevious != null && (observedAtMs < currentPrevious.atMs ||
-                observedAtMs - currentPrevious.atMs > maxObservationGapMs)) {
-            history.clear()
+        // A second callback for one capture is not independent evidence.
+        if (history.lastOrNull()?.atMs == observedAtMs ||
+            (frameId.isNotBlank() && history.any { it.frameId == frameId })) return emptyList()
+        while (history.isNotEmpty() && observedAtMs - history.first().atMs > maxObservationGapMs) {
+            history.removeFirst()
         }
-        history.addLast(Frame(observedAtMs, candidates.toList(), gameBuild))
+        val current = Frame(observedAtMs, frameId, sessionId, candidates.toList(), gameBuild)
+        history.addLast(current)
         while (history.size > windowSize) history.removeFirst()
-        if (candidates.isEmpty() || history.size < requiredFrames) return emptyList()
+        if (current.candidates.isEmpty() || history.size < requiredFrames) return emptyList()
 
-        return candidates.mapNotNull { current ->
-            val support = history.count { frame ->
-                frame.candidates.any { sameUnit(current, it) }
+        return current.candidates.mapNotNull { candidate ->
+            // Reject duplicate or indistinguishable current detections even if
+            // separate earlier frames could independently support each one.
+            if (current.candidates.singleOrNull { sameUnit(candidate, it) } == null) {
+                return@mapNotNull null
             }
-            if (support >= requiredFrames) StableCandidate(current, support, history.size, frameId, gameBuild) else null
+            val support = history.count { frame ->
+                if (frame === current) return@count true
+                val match = frame.candidates.singleOrNull { sameUnit(candidate, it) }
+                    ?: return@count false
+                // A prior bar cannot confirm two neighbors in this capture.
+                current.candidates.singleOrNull { sameUnit(match, it) } === candidate
+            }
+            if (support >= requiredFrames) StableCandidate(candidate, support, history.size, frameId, gameBuild) else null
         }
     }
 
