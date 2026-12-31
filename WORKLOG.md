@@ -2134,3 +2134,7 @@ For each future work session, append:
 ## 2026-12-31 — Board occlusion conflict regression
 - Read actual BoardFrameScanAssembler and existing tests. Existing assembler already converts explicit occlusion and duplicate assessments to UNKNOWN. Added regression in 399ad765c23c4e700f5e4060ca8041784f248ee3 covering conflicting EMPTY/OCCLUDED evidence at first/last board and bench cells in both input orders, asserting incomplete coverage, UNKNOWN and zero confidence.
 - Test-only change; no runtime occlusion producer or device validation. CI pending. Next inspect upstream pixel evidence producer rather than duplicate existing assembler safeguards.
+
+
+## 2026-12-31 — Cell sampling guard
+- Runtime diagnostic classifier commit 96ee3cbaef7d9ca098ebf3245fb3bbcf81efcd07 requires a non-null sampled patch before accepting positive occupied evidence. Added regression using an aspect-compatible 4x2 frame with unsampleable ROI and strong positive evidence; expected UNKNOWN, zero confidence. CI pending. No live accuracy claim or action enablement.
