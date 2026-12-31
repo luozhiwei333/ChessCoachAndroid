@@ -2119,3 +2119,8 @@ For each future work session, append:
 - Recovered completed replay run `52971002475`, job `164006685714`, source `f2de795da541561ffa6b693a792bc555435537bd`. Both pinned recording sweep and PP-OCRv6 single-line evaluation succeeded. No artifacts published by replay workflow.
 - Actual job log: PURCHASE 94/99 agree, 5 disagree; GOLD 91/92 agree, 1 uncertain; LEVEL 99/99 agree; XP 95/95 agree; marker plus all economy counters 87/91. These are offline conditional crop agreement counts, not independent live Android accuracy. The 1 Hz sweep reproduced 1933 frames and 1503 complete economy candidates.
 - Purchase marker disagreement is the largest observed crop agreement gap; next inspect marker crop/preprocessing and compare bounded alternatives offline before changing runtime gating. Preserve unknown on disagreement. No production code changed in this checkpoint; no new device validation. Do not infer the interrupted model's unsaved work.
+
+
+## 2026-12-31 — Offline purchase marker preprocessing experiment
+- Commit `6f2b2eaa0be91b0ac0174e35e5d776798736a34a` extends tools/hud/score_ocr.py with three independent offline marker variants: replicated 2-pixel border, grayscale CLAHE and grayscale only. Logs aggregate agreement, uncertainty, disagreement, baseline rescues and regressions at the unchanged 0.90 confidence floor. Rejects unreadable crops explicitly.
+- Baseline and runtime behavior unchanged. This is an exploratory comparison on existing labelled samples, not independent validation; no variant selected or deployed. CI/replay results pending. Next verify replay workflow trigger and inspect results; validate any promising variant on held-out samples before runtime integration.
