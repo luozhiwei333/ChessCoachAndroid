@@ -105,6 +105,7 @@ object ActionResultVerifier {
         if (report.status == ActionExecutionStatus.REJECTED || report.status == ActionExecutionStatus.FAILED) {
             return ActionVerification(VerificationStatus.NOT_CONFIRMED, "executor_did_not_complete")
         }
+        if (report.status == ActionExecutionStatus.UNKNOWN) return ActionVerification(VerificationStatus.INCONCLUSIVE, "executor_outcome_unknown")
         if (after == null || report.afterFrameId == null) return ActionVerification(VerificationStatus.INCONCLUSIVE, "missing_after_frame")
         if (after.frame.frameId != report.afterFrameId || after.frame.frameId == before.frame.frameId) {
             return ActionVerification(VerificationStatus.INCONCLUSIVE, "after_frame_not_fresh")
@@ -115,6 +116,14 @@ object ActionResultVerifier {
         if (after.screenState != GameScreenState.IN_GAME) return ActionVerification(VerificationStatus.INCONCLUSIVE, "game_state_changed")
         return when (action.type) {
             GameActionType.BUY_SHOP_SLOT -> {
+                val oldStage = before.stage
+                val newStage = after.stage
+                if (oldStage == null || newStage == null || oldStage.value == null ||
+                    oldStage.frameId != before.frame.frameId || newStage.frameId != after.frame.frameId ||
+                    oldStage.confidence !in .90f..1f || newStage.confidence !in .90f..1f ||
+                    !Regex("[1-9]-[1-7]").matches(oldStage.value) || oldStage.value != newStage.value) {
+                    return ActionVerification(VerificationStatus.INCONCLUSIVE, "purchase_stage_unverified_or_changed")
+                }
                 val slotIndex = action.targetIndex
                 val cost = slotIndex?.let { index -> before.shop.firstOrNull { it.slot == index }?.cost }
                 val oldGold = before.gold
@@ -152,8 +161,10 @@ object ActionResultVerifier {
                         }
                         return ids.groupingBy { it }.eachCount()
                     }
-                    val championId = before.shop.firstOrNull { it.slot == slotIndex }
-                        ?.championId?.value
+                    val beforeChampion = before.shop.firstOrNull { it.slot == slotIndex }?.championId
+                    val championId = beforeChampion?.takeIf {
+                        it.frameId == before.frame.frameId && it.confidence in .90f..1f
+                    }?.value
                     val oldCounts = reliableOwnedChampionCounts(before)
                     val newCounts = reliableOwnedChampionCounts(after)
                     if (championId.isNullOrBlank() || oldCounts == null || newCounts == null) {

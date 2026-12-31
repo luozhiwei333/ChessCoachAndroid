@@ -9,7 +9,7 @@ class SingleStepAgentCoordinatorTest {
     private fun captured(frameId: String, time: Long, gold: Int, sessionId: String = "session-1"): CapturedAgentFrame {
         val frame = FrameDescriptor(1280, 576, 0, time, frameId)
         val observation = GameObservation(
-            frame, GameScreenState.IN_GAME, null,
+            frame, GameScreenState.IN_GAME, RecognizedValue("2-1",0.99f,"test",frameId),
             RecognizedValue(gold, 0.99f, "test", frameId), null, null, null,
             listOf(ShopSlotObservation(0, RecognizedValue("champion_a", 0.99f, "test", frameId), RecognizedValue(1, 0.99f, "test", frameId))),
             (if (frameId == "f2") listOf("owned", "champion_a") else listOf("owned")).map { id ->
@@ -54,7 +54,7 @@ class SingleStepAgentCoordinatorTest {
                 ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", "f2", "gesture completed")
             },
             currentCaptureSessionId = { "session-1" },
-            isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true },
+            isAutomationEnabled = { true }, currentTimeMs = { if (captureCount > 1) 10_300L else 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true },
             recordDiagnostic = { diagnostics.add(it) }
         )
         val result = coordinator.runOneStep("r1", emptyList(), setOf(GameActionType.BUY_SHOP_SLOT))
@@ -78,7 +78,7 @@ class SingleStepAgentCoordinatorTest {
                 ActionExecutionReport("a1", ActionExecutionStatus.EXECUTED, "f1", null, "gesture completed")
             },
             currentCaptureSessionId = { "session-1" },
-            isAutomationEnabled = { true }, currentTimeMs = { 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true }
+            isAutomationEnabled = { true }, currentTimeMs = { if (captureCount > 1) 10_300L else 10_100L }, gamePatch = "19.2d", isNetworkAvailable = { true }
         )
         val result = coordinator.runOneStep("r2", emptyList(), setOf(GameActionType.BUY_SHOP_SLOT))
         assertEquals(VerificationStatus.CONFIRMED, result.verification?.status)
@@ -214,5 +214,43 @@ class SingleStepAgentCoordinatorTest {
         val result = coordinator.runOneStep("verify-session", emptyList(), setOf(GameActionType.BUY_SHOP_SLOT))
         assertEquals(VerificationStatus.INCONCLUSIVE, result.verification?.status)
         assertEquals("capture_session_changed_during_verification", result.stoppedReason)
+    }
+
+    @Test fun postGestureVerificationRejectsPreCompletionCaptureEvenWithPlausibleGoldAndUnitDelta() = runBlocking {
+        var captures=0
+        var now=10_100L
+        val action=PlannedGameAction("a1",GameActionType.BUY_SHOP_SLOT,0,rationale="test",basedOnFrameId="f1")
+        val coordinator=SingleStepAgentCoordinator(
+            cloud=CloudDecisionProvider{CloudDecisionResponse(it.requestId,action,"buy",emptyList(),false)},
+            observations=AgentObservationSource {
+                if (captures++ == 0) captured("f1",10_000L,10)
+                else { now=10_300L; captured("f2",10_150L,9) }
+            },
+            executor=AgentActionExecutor { _,_,_ ->
+                now=10_200L
+                ActionExecutionReport("a1",ActionExecutionStatus.EXECUTED,"f1","f2","gesture")
+            },currentCaptureSessionId={"session-1"},isAutomationEnabled={true},currentTimeMs={now},
+            gamePatch="19.2d",isNetworkAvailable={true})
+        val result=coordinator.runOneStep("pre-completion",emptyList(),setOf(GameActionType.BUY_SHOP_SLOT))
+        assertEquals(VerificationStatus.INCONCLUSIVE,result.verification?.status)
+        assertEquals("after_frame_not_post_execution_or_stale",result.stoppedReason)
+    }
+
+    @Test fun pauseDuringExecutionCannotBeTreatedAsSuccessfulCycle() = runBlocking {
+        var enabled=true
+        var captures=0
+        val action=PlannedGameAction("a1",GameActionType.BUY_SHOP_SLOT,0,rationale="test",basedOnFrameId="f1")
+        val coordinator=SingleStepAgentCoordinator(
+            cloud=CloudDecisionProvider{CloudDecisionResponse(it.requestId,action,"buy",emptyList(),false)},
+            observations=AgentObservationSource { captures++; captured("f1",10_000L,10) },
+            executor=AgentActionExecutor { _,_,_ ->
+                enabled=false
+                ActionExecutionReport("a1",ActionExecutionStatus.EXECUTED,"f1",null,"gesture")
+            },currentCaptureSessionId={"session-1"},isAutomationEnabled={enabled},currentTimeMs={10_100L},
+            gamePatch="19.2d",isNetworkAvailable={true})
+        val result=coordinator.runOneStep("pause-execute",emptyList(),setOf(GameActionType.BUY_SHOP_SLOT))
+        assertEquals(VerificationStatus.INCONCLUSIVE,result.verification?.status)
+        assertEquals("permission_or_network_lost_during_execution",result.stoppedReason)
+        assertEquals(1,captures)
     }
 }

@@ -13,7 +13,7 @@ class ActionResultVerifierTest {
     ) = GameObservation(
         FrameDescriptor(1280, 576, 0, if (frame == "f1") 1000L else 2000L, frame),
         GameScreenState.IN_GAME,
-        null,
+        RecognizedValue("2-1",.99f,"test",frame),
         RecognizedValue(gold, 0.99f, "test", frame),
         null,
         null,
@@ -187,5 +187,16 @@ class ActionResultVerifierTest {
             )
             throw AssertionError("Expected product admission rejection")
         } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test fun unknownExecutionOrStageChangeCannotConfirmPurchase() {
+        val before=obs("f1",10,ownedIds=listOf("owned"))
+        val after=obs("f2",9,ownedIds=listOf("owned","a"))
+        assertEquals(VerificationStatus.INCONCLUSIVE,ActionResultVerifier.verify(
+            buyAction(),buyReport().copy(status=ActionExecutionStatus.UNKNOWN),before,after).status)
+        assertEquals(VerificationStatus.INCONCLUSIVE,ActionResultVerifier.verify(
+            buyAction(),buyReport(),before,after.copy(stage=RecognizedValue("2-2",.99f,"test","f2"))).status)
+        assertEquals(VerificationStatus.INCONCLUSIVE,ActionResultVerifier.verify(
+            buyAction(),buyReport(),before.copy(stage=null),after).status)
     }
 }

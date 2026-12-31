@@ -69,4 +69,21 @@ internal object ShopTrialPriceReader {
     }
 
     fun fromCrop(reading: Pair<String,Float>?): Int? = reading?.let { digit(it.first,it.second) }
+
+    /** Only an unreadable first crop may be retried. A conflicting or reliable
+     * mismatched digit is never overridden by a second crop. */
+    fun canTryShift(price: Int?, conflict: Boolean, firstStartedAt: Long,
+                    capturedAt: Long, now: Long): Boolean =
+        price == null && !conflict && now-firstStartedAt in 0L..120L &&
+            now-capturedAt in 0L..1_150L
+
+    fun shiftedRight(box: Box, calibration: ShopRegionCalibration, sourceWidth: Int): Box? {
+        if (sourceWidth < 1000 || calibration.slotCentersX.size != 5 ||
+            calibration.slotCentersX.any { it !in 0f..1f }) return null
+        val pitch = calibration.slotCentersX.zipWithNext { a,b -> b-a }.average().toFloat()
+        if (pitch !in .10f.. .23f) return null
+        val offset = kotlin.math.round(.025f*pitch*sourceWidth).toInt().coerceAtLeast(1)
+        val shifted = box.copy(left=box.left+offset,right=box.right+offset)
+        return shifted.takeIf { it.left in 0 until it.right && it.right <= sourceWidth }
+    }
 }

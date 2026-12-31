@@ -112,6 +112,7 @@ class SingleStepAgentCoordinator(
         } catch (e: Exception) {
             return@withLock stopped("executor_failed:${e.message ?: "unknown"}", decision.action, decision.strategicSummary)
         }
+        val completedAtEpochMs = currentTimeMs()
         if (currentCaptureSessionId() != captureSessionId) {
             return@withLock AgentCycleResult(
                 decision.action,
@@ -125,12 +126,14 @@ class SingleStepAgentCoordinator(
             when (report.status) {
                 ActionExecutionStatus.REJECTED -> AgentDiagnosticEvent.Outcome.REJECTED
                 ActionExecutionStatus.FAILED -> AgentDiagnosticEvent.Outcome.FAILED
-                else -> AgentDiagnosticEvent.Outcome.SUCCEEDED
+                ActionExecutionStatus.UNKNOWN -> AgentDiagnosticEvent.Outcome.UNKNOWN
+                ActionExecutionStatus.EXECUTED -> AgentDiagnosticEvent.Outcome.SUCCEEDED
             },
             when (report.status) {
                 ActionExecutionStatus.REJECTED -> "executor_rejected"
                 ActionExecutionStatus.FAILED -> "executor_failed"
-                else -> "executor_completed"
+                ActionExecutionStatus.UNKNOWN -> "executor_outcome_unknown"
+                ActionExecutionStatus.EXECUTED -> "executor_completed"
             },
             decision.action.type
         )
@@ -139,6 +142,17 @@ class SingleStepAgentCoordinator(
         }
         if (report.status == ActionExecutionStatus.REJECTED || report.status == ActionExecutionStatus.FAILED) {
             return@withLock AgentCycleResult(decision.action, decision.strategicSummary, ActionVerification(VerificationStatus.NOT_CONFIRMED, "executor_did_not_complete"), "executor_did_not_complete")
+        }
+        fun inconclusive(reason: String) = AgentCycleResult(decision.action,
+            decision.strategicSummary, ActionVerification(VerificationStatus.INCONCLUSIVE, reason), reason)
+        if (report.status == ActionExecutionStatus.UNKNOWN) {
+            return@withLock inconclusive("executor_outcome_unknown")
+        }
+        if (!isAutomationEnabled() || !isNetworkAvailable()) {
+            return@withLock inconclusive("permission_or_network_lost_during_execution")
+        }
+        if (completedAtEpochMs < before.frame.capturedAtEpochMs) {
+            return@withLock inconclusive("clock_changed_during_execution")
         }
         val after = try {
             observations.capture()
@@ -161,6 +175,18 @@ class SingleStepAgentCoordinator(
                 ActionVerification(VerificationStatus.INCONCLUSIVE, "capture_session_changed_during_verification"),
                 "capture_session_changed_during_verification"
             )
+        }
+        if (!isAutomationEnabled() || !isNetworkAvailable()) {
+            return@withLock inconclusive("permission_or_network_lost_during_verification")
+        }
+        if (after != null) {
+            val capturedAt = after.observation.frame.capturedAtEpochMs
+            val now = currentTimeMs()
+            // A different frame ID alone could be a screenshot captured during
+            // cloud deliberation or the gesture, not a post-execution observation.
+            if (capturedAt <= completedAtEpochMs || now-capturedAt !in 0L..1_500L) {
+                return@withLock inconclusive("after_frame_not_post_execution_or_stale")
+            }
         }
         val reportWithObservedAfterFrame = if (report.afterFrameId == null && after != null) {
             report.copy(afterFrameId = after.observation.frame.frameId)

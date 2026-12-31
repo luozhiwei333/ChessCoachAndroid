@@ -13,7 +13,7 @@ class AgentContractsTest {
             ShopSlotObservation(0, RecognizedValue("champion_a", 0.99f, "test", frameId), RecognizedValue(1, 0.99f, "test", frameId))
         )
     ) = GameObservation(
-        FrameDescriptor(1280, 576, 0, 10_000L, frameId), screen, null, gold, null, null, null, shop, emptyList(), emptyList()
+        FrameDescriptor(1280, 576, 0, 10_000L, frameId), screen, RecognizedValue("2-1",.99f,"test",frameId), gold, null, null, null, shop, emptyList(), emptyList()
     )
 
     @Test fun normalizedPointUsesActualFrameDimensions() {
@@ -75,4 +75,12 @@ class AgentContractsTest {
         assertEquals(ActionGateResult.Rejected("action_preconditions_not_implemented"), ActionPreconditionGate.validate(obs, action, 10_100L))
     }
 
+
+    @Test fun purchaseRequiresSameFrameReliableStage() {
+        val action=PlannedGameAction("buy",GameActionType.BUY_SHOP_SLOT,0,rationale="test",basedOnFrameId="f1")
+        assertEquals(ActionGateResult.Rejected("purchase_stage_unverified"),
+            ActionPreconditionGate.validate(observation().copy(stage=null),action,10_100L))
+        assertEquals(ActionGateResult.Rejected("purchase_stage_unverified"),
+            ActionPreconditionGate.validate(observation().copy(stage=RecognizedValue("2-1",.99f,"test","old")),action,10_100L))
+    }
 }

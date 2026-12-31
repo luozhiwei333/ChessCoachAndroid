@@ -1089,12 +1089,28 @@ class CaptureService : Service() {
                         var price = full.price
                         if (!full.conflict && price == null && paddle != null && paddle.isReady &&
                             SystemClock.elapsedRealtime()-capturedAtElapsedMs in 0L..1_150L && frameActive()) {
-                            price = try {
+                            val startedPrice = SystemClock.elapsedRealtime()
+                            suspend fun readPrice(crop: ShopTrialPriceReader.Box): Int? = try {
                                 ShopTrialPriceReader.fromCrop(paddle.recognizeLineBounds(sourceBitmap,
-                                    box.left, box.top, box.right, box.bottom))
+                                    crop.left, crop.top, crop.right, crop.bottom))
                             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                 throw cancelled
                             } catch (_: Exception) { null }
+                            price = readPrice(box)
+                            // Real-frame replay found the coin edge can make a slightly
+                            // left-shifted crop unreadable. One small right shift only
+                            // if the first read is unknown and the frame remains fresh.
+                            if (frameActive() && ShopTrialPriceReader.canTryShift(price,full.conflict,
+                                    startedPrice,capturedAtElapsedMs,SystemClock.elapsedRealtime())) {
+                                val shifted = calibration?.let {
+                                    ShopTrialPriceReader.shiftedRight(box,it,sourceBitmap.width)
+                                }
+                                if (shifted != null) {
+                                    price = readPrice(shifted)
+                                    log("SHOP_TRIAL_PRICE_RETRY shifted_right=true readable=${price!=null} " +
+                                        "elapsedMs=${SystemClock.elapsedRealtime()-startedPrice}")
+                                }
+                            }
                         }
                         status = when {
                             full.conflict -> "price_conflicting_digits"

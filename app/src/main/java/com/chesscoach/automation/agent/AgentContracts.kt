@@ -147,6 +147,11 @@ object ActionPreconditionGate {
             if (cost.value !in 1..7) return ActionGateResult.Rejected("invalid_shop_cost")
             if (gold.value == null || gold.confidence < minimumConfidence) return ActionGateResult.Rejected("unknown_gold")
             if (gold.value < cost.value) return ActionGateResult.Rejected("insufficient_gold")
+            val stage = observation.stage
+            if (stage == null || stage.frameId != observation.frame.frameId ||
+                stage.confidence !in minimumConfidence..1f || stage.value == null ||
+                !Regex("[1-9]-[1-7]").matches(stage.value))
+                return ActionGateResult.Rejected("purchase_stage_unverified")
         }
         if (action.type == GameActionType.MOVE_UNIT) {
             return ActionGateResult.Rejected("move_action_requires_board_identity_verifier")

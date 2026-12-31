@@ -55,4 +55,17 @@ class ShopTrialPriceReaderTest {
         assertNull(ShopTrialPriceReader.crop(calibration,
             long.copy(normalizedCenterX=392f/1600f, normalizedBoxWidth=200f/1600f),1600,720))
     }
+
+    @Test fun rightShiftIsBoundedAndOnlyForUncertainPrimaryReading() {
+        val box=ShopTrialPriceReader.crop(calibration,first,1280,576)!!
+        val shifted=ShopTrialPriceReader.shiftedRight(box,calibration,1280)!!
+        assertTrue(shifted.left > box.left)
+        assertEquals(box.right-box.left,shifted.right-shifted.left)
+        assertNull(ShopTrialPriceReader.shiftedRight(box.copy(left=1260,right=1280),calibration,1280))
+        assertTrue(ShopTrialPriceReader.canTryShift(null,false,1000,100,1080))
+        assertFalse(ShopTrialPriceReader.canTryShift(3,false,1000,100,1080))
+        assertFalse(ShopTrialPriceReader.canTryShift(null,true,1000,100,1080))
+        assertFalse(ShopTrialPriceReader.canTryShift(null,false,1000,100,1121))
+        assertFalse(ShopTrialPriceReader.canTryShift(null,false,1000,1,1152))
+    }
 }
