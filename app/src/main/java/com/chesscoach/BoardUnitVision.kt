@@ -337,7 +337,9 @@ object BoardUnitVision {
                 if (divider >= 0 && x - divider <= flank) segmented = true
                 lastFill = x
             } else if (x in bar.left + flank until bar.right - flank &&
-                lastFill >= 0 && x - lastFill <= flank && darkCount(x, 150) >= 0.60f * h
+                // 1280-wide replay preserved a divider at 150–152 after sampling.
+                // Keep every other geometry, border, fill and flank condition.
+                lastFill >= 0 && x - lastFill <= flank && darkCount(x, 155) >= 0.60f * h
             ) {
                 divider = x
             }

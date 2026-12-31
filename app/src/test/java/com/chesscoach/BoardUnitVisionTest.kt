@@ -175,7 +175,8 @@ class BoardUnitVisionTest {
     private fun compressedBar(
         height: Int = 720, width: Int = height * 20 / 9,
         divider: Boolean = true, leftEdge: Boolean = true,
-        topEdge: Boolean = true, bottomEdge: Boolean = true
+        topEdge: Boolean = true, bottomEdge: Boolean = true,
+        dividerLevel: Int = 98
     ): List<BoardUnitVision.UnitCandidate> {
         val pixels = IntArray(width * height) { 0xffffeeee.toInt() }
         val l = width / 3
@@ -183,6 +184,7 @@ class BoardUnitVisionTest {
         val w = (height * 0.08f).toInt()
         val h = (height * 0.009f).toInt()
         val gray = 0xff626262.toInt()
+        val dividerColor = 0xff000000.toInt() or (dividerLevel shl 16) or (dividerLevel shl 8) or dividerLevel
         for (x in l until l + w) {
             if (topEdge) pixels[(t - 1) * width + x] = gray
             if (bottomEdge) pixels[(t + h) * width + x] = gray
@@ -190,7 +192,7 @@ class BoardUnitVisionTest {
         for (y in t until t + h) {
             if (leftEdge) pixels[y * width + l - 1] = gray
             for (x in l until l + w) {
-                pixels[y * width + x] = if (divider && x == l + w / 2) gray else 0xff70d980.toInt()
+                pixels[y * width + x] = if (divider && x == l + w / 2) dividerColor else 0xff70d980.toInt()
             }
         }
         return BoardUnitVision.detect(width, height, pixels)
@@ -236,6 +238,15 @@ class BoardUnitVisionTest {
             unit.copy(left = 0.849f, right = 0.999f), unit.copy(top = 0.001f, bottom = 0.021f),
             unit.copy(top = 0.90f, bottom = 0.92f))) {
             assertEquals(null, BoardUnitVision.portraitCropBounds(edge, 1280, 576))
+        }
+    }
+
+    @Test fun recoversNearBoundaryDividerWithoutDroppingTheStructureChecks() {
+        for (height in listOf(576, 720)) {
+            assertEquals(1, compressedBar(height = height, dividerLevel = 152).size)
+            assertTrue(compressedBar(height = height, dividerLevel = 155).isEmpty())
+            assertTrue(compressedBar(height = height, dividerLevel = 152, leftEdge = false).isEmpty())
+            assertTrue(compressedBar(height = height, divider = false).isEmpty())
         }
     }
 }

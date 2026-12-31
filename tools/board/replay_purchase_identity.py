@@ -34,11 +34,12 @@ def frame(z, index, width):
     return src[ys[:, None], xs]
 
 def find_bar(im, x, y):
+    # Historical 150 cutoff isolates the observed pre-fix detector limitation.
     h,w = im.shape[:2]
     matches = []
     for b in probe(im):
         l,t,r,d = map(int,b[:4])
-        if not (b[-1] or segmented_score(im,b) >= 0.65):
+        if not (b[-1] or segmented_score(im,b,divider_threshold=150) >= 0.65):
             continue
         if abs((l+r)*800/w-x) <= 14 and abs((t+d)*800/w-y) <= 6:
             matches.append((l,t,r,d))

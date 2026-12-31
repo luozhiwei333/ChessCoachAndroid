@@ -43,7 +43,7 @@ def probe(im):
         f = white[max(0, t - int(6 * s)):d + int(6 * s), max(0, l - int((d - t) * 4.5)):l].sum()
         yield [l, t, z, d, n, min(u, v) >= 0.55 and f <= max(5, int(25 * s * s))]
 
-def segmented_score(im, bar):
+def segmented_score(im, bar, divider_threshold=155):
     h, w = im.shape[:2]
     s = h / 720
     l, t, z, d, n = bar[:5]
@@ -67,7 +67,7 @@ def segmented_score(im, bar):
     if m.mean() < 0.55:
         return False
     for x in range(a, z - l - a):
-        if (strip[:, x].max(1) < 150).mean() >= 0.6 and cols[x - a:x].max() >= 0.65 and (cols[x + 1:x + a + 1].max() >= 0.65):
+        if (strip[:, x].max(1) < divider_threshold).mean() >= 0.6 and cols[x - a:x].max() >= 0.65 and (cols[x + 1:x + a + 1].max() >= 0.65):
             return min(float(m.mean()), n / (d - t), 0.85)
     return False
 
