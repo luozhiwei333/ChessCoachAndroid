@@ -24,6 +24,8 @@ internal class ShopRowStabilityTracker(
 
     private data class TimedRows(
         val observedAtMs: Long,
+        val frameId: String,
+        val sessionId: String,
         val rows: List<ShopChampionDiagnostics.RowHypothesis>
     )
 
@@ -39,14 +41,22 @@ internal class ShopRowStabilityTracker(
     @Synchronized
     fun observe(
         rows: List<ShopChampionDiagnostics.RowHypothesis>,
-        observedAtMs: Long
+        observedAtMs: Long,
+        frameId: String = "",
+        sessionId: String = ""
     ): StableCandidate? {
         val previous = history.lastOrNull()
-        if (previous != null && (observedAtMs < previous.observedAtMs ||
+        if (previous != null && (previous.sessionId != sessionId ||
+                previous.frameId.isBlank() != frameId.isBlank() || observedAtMs < previous.observedAtMs ||
                 observedAtMs - previous.observedAtMs > maxObservationGapMs)) {
             history.clear()
         }
-        history.addLast(TimedRows(observedAtMs, rows.toList()))
+        if (history.lastOrNull()?.observedAtMs == observedAtMs ||
+            (frameId.isNotBlank() && history.any { it.frameId == frameId })) return null
+        while (history.isNotEmpty() && observedAtMs - history.first().observedAtMs > maxObservationGapMs) {
+            history.removeFirst()
+        }
+        history.addLast(TimedRows(observedAtMs, frameId, sessionId, rows.toList()))
         while (history.size > windowSize) history.removeFirst()
         if (rows.isEmpty() || history.size < requiredFrames) return null
 

@@ -58,4 +58,35 @@ class ShopRowStabilityTrackerTest {
         tracker.observe(listOf(row()), 2_000L)
         assertNull(tracker.observe(listOf(row()), 10_000L))
     }
+
+    @Test fun upperShopRequiresIndependentCapturesInOneSession() {
+        // 18m23-18m30 frames 02..04. Manual text and approximate name centers, not OCR results.
+        val names = listOf("贾克斯", "奇亚娜", "佛耶戈", "巴德", "阿萝拉")
+        val xs = listOf(326, 584, 840, 1086, 1356)
+        val costs = listOf(2, 2, 3, 3, 4)
+        val candidates = names.mapIndexed { i, name ->
+            ShopChampionDiagnostics.Candidate("test-$i", name, costs[i], xs[i] / 1600f,
+                310f / 720f, 0.98f, name)
+        }
+        val rows = ShopChampionDiagnostics.keepRowsInCandidateBands(
+            ShopChampionDiagnostics.findFiveCardRowHypotheses(candidates)
+        )
+        assertTrue(rows.isNotEmpty())
+        val tracker = ShopRowStabilityTracker()
+        assertNull(tracker.observe(rows, 500L, "old", "first"))
+        assertNull(tracker.observe(rows, 1000L, "02", "second"))
+        assertNull(tracker.observe(rows, 1100L, "02", "second"))
+        assertNull(tracker.observe(rows, 1500L, "03", "second"))
+        assertNull(tracker.observe(rows, 1500L, "duplicate-time", "second"))
+        val stable = requireNotNull(tracker.observe(rows, 2000L, "04", "second"))
+        assertEquals(3, stable.supportingFrames)
+        assertEquals(names, stable.row.candidates.map { it.championName })
+    }
+
+    @Test fun rollingGapsCannotKeepExpiredShopEvidenceAlive() {
+        val tracker = ShopRowStabilityTracker(maxObservationGapMs = 1000L)
+        assertNull(tracker.observe(listOf(row()), 100L))
+        assertNull(tracker.observe(listOf(row()), 800L))
+        assertNull(tracker.observe(listOf(row()), 1500L))
+    }
 }

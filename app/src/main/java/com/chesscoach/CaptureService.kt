@@ -911,7 +911,8 @@ class CaptureService : Service() {
                 // encoding and OCR diagnostics; later shop validation must reuse this ID.
                 val shopAnalysis = analyzeShopFrame(
                     selectedLines, selectedWidth, selectedHeight,
-                    sourceBitmap.width, sourceBitmap.height, captureFrameId, sourceBitmap
+                    sourceBitmap.width, sourceBitmap.height, captureFrameId, sourceBitmap,
+                    capturedAtElapsedMs, frameCaptureSessionId
                 )
                 if (shopCalibrationActive) {
                     log("OBSERVATION_SKIPPED reason=shop_calibration_overlay_opened_during_ocr frame=$captureFrameId")
@@ -1210,7 +1211,9 @@ class CaptureService : Service() {
         frameWidth: Int,
         frameHeight: Int,
         frameId: String,
-        sourceBitmap: Bitmap
+        sourceBitmap: Bitmap,
+        capturedAtMs: Long,
+        sessionId: String
     ): ShopFrameAnalysis {
         val catalog = championCatalog ?: return ShopFrameAnalysis(
             emptyList(), emptyList(), emptyList(), null, null, "champion_catalog_unavailable", null
@@ -1223,7 +1226,7 @@ class CaptureService : Service() {
         // real upper mobile shop and suppress valid shop observations.
         val candidateRows = ShopChampionDiagnostics.keepRowsInCandidateBands(allRows)
             .filter { row -> calibration == null || calibration.matchesCandidateRowGeometry(row) }
-        val stable = shopRowStabilityTracker.observe(candidateRows, SystemClock.elapsedRealtime())
+        val stable = shopRowStabilityTracker.observe(candidateRows, capturedAtMs, frameId, sessionId)
         val gameBuild = try {
             @Suppress("DEPRECATION")
             packageManager.getPackageInfo(ChessCoachAccessibilityService.TARGET_GAME_PACKAGE, 0).versionName.orEmpty()
