@@ -2138,3 +2138,7 @@ For each future work session, append:
 
 ## 2026-12-31 — Cell sampling guard
 - Runtime diagnostic classifier commit 96ee3cbaef7d9ca098ebf3245fb3bbcf81efcd07 requires a non-null sampled patch before accepting positive occupied evidence. Added regression using an aspect-compatible 4x2 frame with unsampleable ROI and strong positive evidence; expected UNKNOWN, zero confidence. CI pending. No live accuracy claim or action enablement.
+
+## 2027-01-01 — 中断恢复与交接规范
+- 对比 ae9ce93f 至 a496fb6a0b918fc661a7e72a57d077378c4decea 共 6 个提交，净变更为日志、像素分类器及两份测试。399ad765 冲突回归、96ee3cba 采样保护已有记录，补记测试 f60dff59924d1cc29aad24745989581e1d540f9b。未发现其他遗漏的源码净变更，无法将提交归因到特定 24 分 35 秒，旧会话未保存内容未知。
+- 基线构建 52981845587 / job 164042694011 核对检出 SHA、gradle testDebugUnitTest assembleDebug 成功、签名及上传通过，ChessCoach-debug 18336334222 未过期。录像 52973106994 的结论见前文。新增 AGENTS.md 长期规范，交接摘要置顶。下一步复现局部像素变化误判空格，真机未验。
