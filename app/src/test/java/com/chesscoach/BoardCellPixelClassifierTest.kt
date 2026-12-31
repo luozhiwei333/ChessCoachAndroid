@@ -144,6 +144,19 @@ class BoardCellPixelClassifierTest {
             classify(frame = pixels, positives = listOf(tooWeak)).assessments.first().state)
     }
 
+    @Test fun unsampleableCellCannotBecomeOccupiedFromPositiveEvidence() {
+        val evidence = BoardCellPositiveEvidence(
+            BoardScanRegion.BOARD, 0, "frame-1", "device-cal-1", 0.99f
+        )
+        val result = BoardCellPixelClassifier.classify(
+            "frame-1", 4, 2, "cn-s19-build", IntArray(8), profile(),
+            positiveEvidence = listOf(evidence)
+        )
+        assertTrue(result.accepted)
+        assertEquals(BoardScanState.UNKNOWN, result.assessments.first().state)
+        assertEquals(0f, result.assessments.first().confidence, 0f)
+    }
+
     @Test fun duplicatePositiveEvidenceRemainsUnknown() {
         val evidence = BoardCellPositiveEvidence(
             BoardScanRegion.BOARD, 0, "frame-1", "device-cal-1", 0.99f
