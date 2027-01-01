@@ -32,6 +32,13 @@ class LiveOcrBudgetTest {
         assertEquals("ocr_pre_0_det_9999_rec_0_rest_0", LiveOcrBudget.diagnostic(-1,10000,0,20))
     }
 
+    @Test fun reportsBoundedBatchMetricsAndOnlyKnownAbortCheckpoints() {
+        assertEquals("ocr_batch_l18_b10_m4",LiveOcrBudget.batchDiagnostic(18,10,4))
+        assertEquals("ocr_batch_l999_b0_m4",LiveOcrBudget.batchDiagnostic(2000,-1,17))
+        assertEquals("ocr_abort_after_recognition",LiveOcrBudget.abortDiagnostic("after_recognition"))
+        assertEquals("ocr_abort_unknown",LiveOcrBudget.abortDiagnostic("not a checkpoint"))
+    }
+
     @Test fun tracksSlotStatesInOrderWithoutLabels() {
         val slots = ShopNameCoverage.State.values().mapIndexed { i, state ->
             ShopNameCoverage.Slot(i, state, null)

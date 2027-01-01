@@ -397,6 +397,7 @@ class CaptureService : Service() {
                 else -> "校准或采集信息变化，未确认"
             }
             val code = "shop_pair_${pair.outcome.name.lowercase(Locale.ROOT)}_${pair.confirmed}"
+            diagnostic("shop_pair_ms_${(SystemClock.elapsedRealtime()-req.at).coerceIn(0L,6000L)}")
             val next = req.series.next(pair.outcome, SystemClock.elapsedRealtime())
             if (next != null) {
                 diagnostic(code)
@@ -1310,7 +1311,12 @@ class CaptureService : Service() {
                             )
                         }
                         selectedEngine = "PP-OCRv6"
-                        log("PADDLE_META lines=${result.lineCount} total=${result.totalTimeMs}ms det=${result.detectionTimeMs}ms rec=${result.recognitionTimeMs}ms batches=${result.recInputShapes.size} max_batch=${result.recInputShapes.maxOfOrNull { it.firstOrNull() ?: 0 } ?: 0}")
+                        val maxBatch = result.recInputShapes.maxOfOrNull { it.firstOrNull() ?: 0 } ?: 0
+                        recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
+                            AgentDiagnosticEvent.Outcome.UNKNOWN,
+                            LiveOcrBudget.batchDiagnostic(result.lineCount,result.recInputShapes.size,maxBatch),
+                            SystemClock.elapsedRealtime()-capturedAtElapsedMs)
+                        log("PADDLE_META lines=${result.lineCount} total=${result.totalTimeMs}ms det=${result.detectionTimeMs}ms rec=${result.recognitionTimeMs}ms batches=${result.recInputShapes.size} max_batch=$maxBatch")
 
                         // Retry at 2x only when the native-resolution pass misses the stage badge.
                         if (mayRetryScreen() && parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
@@ -1749,6 +1755,8 @@ class CaptureService : Service() {
                 }
                 recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
                     AgentDiagnosticEvent.Outcome.REJECTED,aborted.reasonCode,age)
+                recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
+                    AgentDiagnosticEvent.Outcome.UNKNOWN,LiveOcrBudget.abortDiagnostic(aborted.checkpoint),age)
                 log("OCR_WORK_ABORTED checkpoint=${aborted.checkpoint} ageMs=$age reason=${aborted.reasonCode}")
             } catch (e: Exception) {
                 log("识别启动/推理异常：${e.message}")

@@ -21,6 +21,15 @@ internal object LiveOcrBudget {
         return maxOf(400L, now - started) <= 1150L - elapsed
     }
 
+    fun batchDiagnostic(lines: Int, batches: Int, maxBatch: Int): String =
+        "ocr_batch_l${lines.coerceIn(0,999)}_b${batches.coerceIn(0,999)}_m${maxBatch.coerceIn(0,4)}"
+
+    fun abortDiagnostic(checkpoint: String): String {
+        val allowed = setOf("before_bitmap","before_detection","after_detection","before_crop_batch",
+            "before_crop","before_recognition","after_recognition","after_all_batches","before_parse")
+        return "ocr_abort_" + checkpoint.takeIf { it in allowed }.orEmpty().ifEmpty { "unknown" }
+    }
+
     // Bounded, anonymous timings. No OCR text, prices, screen coordinates or identifiers.
     fun diagnostic(pre: Long, det: Long, rec: Long, age: Long): String {
         fun ms(v: Long) = v.coerceIn(0L, 9999L)

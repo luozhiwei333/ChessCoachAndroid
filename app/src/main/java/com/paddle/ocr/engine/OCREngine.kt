@@ -165,7 +165,9 @@ class OCREngine(
                         totalRecPostMs += batchResult.postprocessMs
                         totalRecMs += batchResult.timeMs
                         recInputShapes.add(batchResult.inputShape)
-                        if (group.size == 1) perLineRecMs.add(batchResult.timeMs)
+                        // A mixed sequence of singleton and grouped calls is not a
+                        // complete per-line timing series, so do not publish it as one.
+                        if (!exactWidthGrouping && batchSize == 1) perLineRecMs.add(batchResult.timeMs)
                         for (j in batchResult.texts.indices) {
                             val boxIdx = batchBoxIndices[group[j]]
                             val (text, confidence) = batchResult.texts[j]
