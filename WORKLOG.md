@@ -2704,3 +2704,9 @@ For each future work session, append:
 - 修正后Android主项目573 JVM/118 Python、签名、artifact18410850822成功。主分支未引入紧凑CTC模型。
 - 独立ART run53161312180/job164622288346实测SUCCESS：SDK35默认官方rev2，emulator37.3.10.0，KVM12可用，真实启动/ADB安装/Instrumentation result -1；APK SHA256 1a15d07407ffede9d0009dd5a366a411d4cb0ebeeb265ebb9cd6fc25f260e296。真实终端标记 ANDROID_ART_X86_64_SYNTHETIC_AND_REAL_PARITY PASS，严格9行验证。32资产、0权限；26 fixture+3 names+6 nonfinite+6 requests拒绝，双batch位一致、2关闭Result拒绝、session/result关闭后有效；固定真实rec模型合成输入4 cases/10 lines/250 steps、2 modes、dense18710000→每模式3032 bytes、winner/CTC/gate全零偏差、8关闭Result拒绝。34/1161/2282ms只表示该有限诊断阶段/整体耗时，非设备全屏性能；不得冒充ARM真机。无APK发布/真实游戏或用户手机参与。
 - 指定真机0.4.30(34)79e401c2/18389913366继续不变。ARM Android还须独立手机诊断；用户暂时没时间，不要求其测试。继续在离线层推进，禁止实际操作未验证情况下启用紧凑模型。
+
+### 2027-01-02（中国时间）CC阶段全面检查
+- 核对上一提交 71993c8316a84b8614944ccf24a125bddf179eed / CI 53161798927 / job 164623807834 SUCCESS：573 JVM（0失败/错误/跳过）、118 Python、固定签名通过；artifact 18410518338，52909070 bytes，未过期，Actions ZIP SHA256 e5686a58df35c7691d2c4907c27b60c563214ce4bd0e66a0cb30fba936a3392a.
+- 从用户交接的eee66e81到上次已核验71993c83，GitHub compare实际 ahead32/behind0、117文件。全部实际运行、负面实验、CI失败与恢复均在上述WORKLOG；已重写PROJECT_HANDOFF顶部简要可恢复当前事实，历史保留。指定真机0.4.30(34)源码79e401c2/artifact18389913366不变。
+- ARM Android ART云端复验可行性：只实际读取Google官方5个SDK元数据XML（SHA/字节数存证）；新版repository2-3中15个Linux host emulator archive全部x64，无aarch64，含stable/preview；ARM API35 default guest rev2存在（约769MB）但不是host emulator。官方GitHub runner image说明标准ARM64 fleet目前不暴露nested KVM；源代码交叉编译不解决硬件限制。不启动新ARM CI、不下载系统镜像、不软件仿真或付费。当前独立x86 ART正确性证明与Linux ARM JNI仍不能代替Android ARM64实际运行，勿重复研究同一阻塞，等待官方支持变化或用户有空实际诊断。
+- 最新全屏OCR保护/分阶段日志与离线身份、站位、国服数据证据已入库，仍保持1350/1500ms及可信度/只读隔离；实际购买、整局、真实站位与最新真机全屏速度均未经验证。当前下一项准备独立x86 Android OpenCV实际Bitmap/CHW验证，尚待静态复核；本次纯文档CI待验。
