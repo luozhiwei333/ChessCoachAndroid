@@ -57,7 +57,7 @@ internal class SyntheticVolleyEvaluator(
         return (abs(dq) + dr + abs(dq + dr)) / 2
     }
 
-    private enum class End { WIN, LOSS, MUTUAL, UNKNOWN }
+    enum class End { WIN, LOSS, MUTUAL, UNKNOWN }
 
     private fun fight(left: List<Placement>, enemy: Opponent, reverse: Boolean): End {
         val right = enemy.board.units
@@ -119,15 +119,20 @@ internal class SyntheticVolleyEvaluator(
         return End.UNKNOWN
     }
 
-    fun evaluate(units: List<Placement>): Report? {
+    // Stable enemy order, then forward/reverse. Keep pair identity until after comparison.
+    fun outcomes(units: List<Placement>): List<End>? {
         if (!OfflinePositioningSearch.valid(Scenario(units, friendly.size)) ||
             units.map { it.instanceId }.toSet() != friendly.keys) return null
         val sorted = units.sortedBy { it.instanceId }
-        val counts = IntArray(End.values().size)
-        for (enemy in enemies) {
-            counts[fight(sorted, enemy, false).ordinal]++
-            counts[fight(sorted, enemy, true).ordinal]++
+        return enemies.flatMap { enemy ->
+            listOf(fight(sorted, enemy, false), fight(sorted, enemy, true))
         }
+    }
+
+    fun evaluate(units: List<Placement>): Report? {
+        val ordered = outcomes(units) ?: return null
+        val counts = IntArray(End.values().size)
+        for (end in ordered) counts[end.ordinal]++
         return Report(counts[End.WIN.ordinal], counts[End.LOSS.ordinal],
             counts[End.MUTUAL.ordinal], counts[End.UNKNOWN.ordinal])
     }
