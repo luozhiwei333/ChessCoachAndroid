@@ -14,3 +14,6 @@
 - 执行原 27 个合成图的真实 JNI 读取测试，包含26畸形输出、3模型名、6非有限注入、6非法请求、2关闭 Result 后拒绝与两批解码 parity，旧结果在新推理/关闭 Session 后仍正确。
 - 再用同一冻结的原模型、explicit/sum 图及四组确定性 [-1,1] CHW 合成输入 B/W=1/48、2/95、3/160、4/320；每个 batch 校验全量 dense finite/range，逐步首个 argmax、胜出概率原始位、旧 CTC 文本/置信度原始位、.85/.90门限与 Result/Session 关闭后快照的等价性。报告包含计数和阶段总耗时，仅在全部成功后 `RESULT=PASS`；任一步异常报告阶段及异常类型，不包含原始识别文本、截图、账号、设备型号、标识符、文件路径或异常消息。
 - 这些耗时包括解包/验SHA、多个重复模型加载/合成图执行，不是单次 OCR 或实际游戏时延。真实手机 APK ABI/ART 证据只来自此独立设备测试，不代表商店识别准确率或购买/整局操作验证。即使诊断通过，也不得自动部署紧凑图或降低安全阈值。
+
+## 实际编译及独立APK静态核验
+7f3ddeb3 / 53157256797 / job164609563733 SUCCESS，独立Android项目assembleDebug成功，AAR与派生模型/字典摘要匹配。实际临时APK包名com.chesscoach.ocrdiagnostic、versionCode1/versionName1.0-diagnostic、SDK35、权限0、唯一Launcher、32文件摘要和两ARM64 ELF原生库摘要通过、临时debug签名验签成功。此临时APK SHA256 0e7a23cd0439bfd0ab5ada10a63513553fe0eb598a41a0ccc1ba851c8371a7de 已记录，执行=NOT_RUN；工作流已清理、未上传/安装/发布。若用户愿意测试才重建作为与生产独立的离线诊断，非单局识别、购买测试或指定0.4.30替换。
