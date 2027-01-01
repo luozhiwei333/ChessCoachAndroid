@@ -144,7 +144,8 @@ def dense_ticks(gray, mask):
     return out
 
 
-def read(path, sweep=False):
+def read(path, sweep=False, extra_openings=(), on_frame=None):
+    openings = set(OPENINGS).union(extra_openings)
     if sha256(path.read_bytes()).hexdigest() != ARCHIVE:
         raise ValueError("Expected artifact 18391756846")
     with ZipFile(path) as z:
@@ -158,10 +159,12 @@ def read(path, sweep=False):
             with Image.open(io.BytesIO(raw)) as image:
                 if image.size != (1600, 720):
                     raise ValueError("Unexpected resolution")
-                if (sweep or (key[0] in OPENINGS and key[1] in ANCHORS) or
+                if on_frame is not None:
+                    on_frame(key, image)
+                if (sweep or (key[0] in openings and key[1] in ANCHORS) or
                         (key[0] in CHECKS and key[1] == "long_timer")):
                     im = np.asarray(image.convert("RGB"))
-                    green = candidates(im, False) if key[0] in OPENINGS and key[1] in ANCHORS else []
+                    green = candidates(im, False) if key[0] in openings and key[1] in ANCHORS else []
                     frames[key] = [green, candidates(im, True)]
                 else:
                     frames[key] = None

@@ -65,3 +65,9 @@ def report(frames, windows):
             print(window, profile, color, cells)
     for color, total in zip(("green", "orange"), totals):
         print(color, dict(total))
+
+
+def panel_risk(fractions, edge):
+    """Seven screen strips in [0,1]. Missing or invalid samples cannot clear."""
+    return (not 0 <= edge < .65 or len(fractions) != 7 or any(not 0 <= f <= 1 for f in fractions)
+            or max(fractions) >= .65 or sum(f >= .30 for f in fractions) >= 4)
