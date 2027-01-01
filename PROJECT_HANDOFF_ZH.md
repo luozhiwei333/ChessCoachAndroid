@@ -2,6 +2,7 @@
 
 ## 当前交接（2027-01-02，中国时间）
 
+- 上一09aa2e72 Android573 JVM/118 Python、签名、artifact18411038655已验。独立Android OpenCV x86 ART实际成功53163200231/164628226060：Bitmap/原始CHW/独立oracle与完整12组1120752位+shape全一致；合成不透明直接读所有权通过但不启用捷径。未测手机或实际速度。
 - 上一b88b883a Android573 JVM/118 Python、固定签名、artifact18411112667已验。新增完全隔离x86 ART OpenCV验证（真实生产AAR、当前/旧预处理与合成Bitmap、CHW逐位/所有权）；仅预备和静态检查，实际独立CI待验，未改生产APK或启用直接Bitmap捷径。
 - CC 第三轮接手自 eee66e81，核对上一提交71993c83：32次快进、0落后、117变更文件。Android CI 53161798927/164623807834 成功，573 JVM/118 Python、固定签名、artifact18410518338；本次新增ARM64可行性负面证据并全面收束交接记录，CI待验。指定真机仍为0.4.30(34) 79e401c2/53112173563/18389913366，用户暂无时间测试，不替换。
 - 实际OCR运行时：采集像素批量转换、ORT1.21.1 Java-owned heap重复复制消除、保守小尺寸CHW复制（x64/ARM OpenCV Linux JNI与旧逐位一致）、常规全屏HUD/棋盘各阶段、bitmap/native input创建、native返回Java输出/CTC/contour前及MLKit放大/输入/结果映射前后均守现有1350ms推理与1500ms发布，过期不做剩余工作、不输出半帧。新增识字ORT输入/native/output实际返回时长和次数的匿名分项（含过期，无逐batch日志、原安全门/只读隔离不变）。旧真机14/14全屏识别过期；无新版真实耗时。

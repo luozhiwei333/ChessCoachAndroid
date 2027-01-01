@@ -2716,3 +2716,9 @@ For each future work session, append:
 - 新的独立工具采用生产确切 Quickbird OpenCV 4.5.3.0 AAR 固定 SHA（5736e3c7…6469e）及两x86_64 native ELF哈希，已实查缓存AAR/class API。旧rec预处理固定4670fc61原blob，只拷当前生产BitmapUtils/RecPreprocessor/RecognitionWidthPlan/CHW Java helper到临时隔离项目；生产源码/模型/默认Gradle/既有compact ART流程不改。
 - 独立x86_64官方SDK35 rev2/KVM/无权限无资产仪器测试，无用户手机、真实游戏、模型、视频、网络权限、截图或自动操作。预期严格7行/Android result -1：Bitmap opaque35、RGB565 15、alpha参考35、PNG35、roundtrip50，原始不透明sRGB软件Bitmap直接JNI所有权35像素（不透明限定，alpha/RGB565排除；即使通过也不加入生产捷径），原始CHW 4608值、18,432布局端点/右补零4608值、12个完整预处理对照（7直/5fallback）1,120,752位/shape合一致。失败仅打印匿名固定测试阶段/异常类别，无其他原始日志。
 - 本地静态工作流/manifest、实际AAR类+合成Android桩Kotlin类型编译、报告1真10假检查通过；还没有实际Android SDK编译/ART执行（新CI待验）。这独立诊断确认Android x86 JNI正确性，不是ARM真机和全屏耗时，也不因此启用更改。用户无需参与，指定0.4.30(34)保持不变。
+
+### 2027-01-02（中国时间）独立 Android OpenCV ART 真实通过
+- 核对上一提交 09aa2e725fa8b7eadbb075613cc886b441180cfb / CI 53163200083 / job 164628225671 SUCCESS：573 JVM（0失败/错误/跳过）、118 Python、固定签名通过；artifact 18411038655，52909070 bytes，未过期，Actions ZIP SHA256 f9bd5d6c1c185460a67ef5d5d26374fbc0879e2e7920a533c9b4ff7cc3760888.
+- 09aa2e72 主项目573 JVM/118 Python与固定签名均已核实。独立OpenCV x86 ART workflow 53163200231/job164628226060真实运行通过，APK SHA 0e832f456ebfcc19dc51ed3f5ce4d91f0e402411923944b00222593a68d91ab5，签名/0权限/0资产/两个x86固定ELF一致，实际KVM12/API35启动/ADB install/Instrumentation Android成功码-1和7行报告通过，终端 OPENCV_ANDROID_ART_X86_64_BITMAP_AND_CHW_PARITY PASS。
+- 合成Bitmap opaque35/RGB565 15/alpha35/PNG35/roundtrip50完全通过，独立直读不透明sRGB35像素与旧copy一致、源bitmap recycle后Mat仍正确，alpha/RGB565不满足捷径条件。原始CHW 4608原始位等、独立Oracle 18432含4608补零、完整新旧预处理12组（7直/5fallback）1120752位/shape全部一致。这是Android x86 ART证据，不是ARM Android或真实帧耗时；不启用生产Bitmap捷径、不降低原置信/安全门、不上传/发布APK、不访问游戏。
+- 用户确认继续；其暂不测试，指定真机0.4.30(34) 79e401c2/18389913366不变。下一步研究重复配对x86 ART dense vs compact各阶段性能对比，严格区分实际测量与真机速度。

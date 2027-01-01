@@ -28,3 +28,10 @@ CI 只在唯一 Instrumentation code=-1、probe_status=PASS、严格7行固定�
 - 使用实际缓存 Quickbird classes.jar、当前生产 Kotlin/Java源码、固定旧源码和**手写最小 Android API stubs**，本地 Kotlin2.0.21/JVM17 语法/类型编译通过。stubs 不执行，不是官方 android.jar/AGP build/native/ART 通过。
 - 独立报告解析器接受1个合成精确成功文本、拒绝10个缺失/重复/错误码/错误计数/ABI/ownership状态文本。
 - 未下载/运行本地模拟器、未编译 Android APK、未实际执行 OpenCV x86 Android JNI；**独立 CI 待核对**。真实 ARM64 与手机性能完全未知，保留 CHW原边界、Bitmap copy、1500/1350ms门及指定手机包不变。
+
+## 实际 Android x86_64 ART 执行结果（2027-01-02 中国时间）
+09aa2e725fa8b7eadbb075613cc886b441180cfb / Actions 53163200231 / job164628226060 **SUCCESS**。独立APK SHA256 `0e832f456ebfcc19dc51ed3f5ce4d91f0e402411923944b00222593a68d91ab5`，签名/包名/0权限/0资产/2个固定x86_64 ELF验证成功。KVM12 verified usable，官方API35镜像实际启动、ADB安装和Instrumentation真实通过；7行匿名报告及 Android result -1 均已验证，最后真实输出 `OPENCV_ANDROID_ART_X86_64_BITMAP_AND_CHW_PARITY PASS`。
+
+- Bitmap转换完全通过：opaque 35, RGB565 15, alpha参考 35, PNG 35, roundtrip 50；合成不透明sRGB软件源直接JNI 35像素证据与旧copy相同，source recycle后Mat仍持有正确值；alpha/RGB565不属于shortcut适用范围。由于样本有限且ARM Android未执行，不启用生产快捷路径，也不据此宣称性能收益。
+- 原始CHW 4,608值split/direct位等；独立Oracle 18,432值（含右填零4,608、RGB端点位等）；实际当前/旧RecPreprocessor 12组（7直/5fallback），1,120,752浮点原始位及shape完全一致。
+- 仅此隔离x86 ART的合成Bitmap/OpenCV JNI与预处理正确性，无性能计时（不得推断真机全屏提速），不发布APK、不接用户手机、没用游戏/录像或模型。生产及指定真机包仍不变。
