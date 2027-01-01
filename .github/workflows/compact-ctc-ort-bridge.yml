@@ -1,0 +1,66 @@
+name: Offline native JVM compact CTC result bridge
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/compact-ctc-ort-bridge.yml'
+      - 'tools/shop/generate_compact_ort_fixtures.py'
+      - 'tools/shop/ReplayCompactOrtReader.kt'
+      - 'app/src/test/java/com/paddle/ocr/postprocess/OfflineCompactOrtReader.kt'
+      - 'app/src/test/java/com/paddle/ocr/postprocess/OfflineCompactCtcProtocol.kt'
+      - 'app/src/main/java/com/paddle/ocr/postprocess/CTCDecoder.kt'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compact-ctc-ort-bridge-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch pinned desktop ORT and Kotlin compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/compact-ort-bridge"
+          mkdir -p "$D"
+          curl -fsSL --retry 2 --connect-timeout 30 \
+            https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.21.1/onnxruntime-1.21.1.jar \
+            -o "$D/onnxruntime.jar"
+          echo "d0404a7c1fcfa2b9adb83d1aa5a729d284fc526fc7a2c8d09c3ca668a8b5ac82  $D/onnxruntime.jar" | sha256sum -c -
+          curl -fsSL --retry 2 --connect-timeout 30 \
+            https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip \
+            -o "$D/kotlin.zip"
+          echo "0352c0a45bd22f80f6b26e485cd04da8047baa5de54865281fb9f89a4a7bcf2a  $D/kotlin.zip" | sha256sum -c -
+          unzip -q "$D/kotlin.zip" -d "$D"
+          java -version
+          "$D/kotlinc/bin/kotlinc" -version
+      - name: Generate synthetic fixtures and run actual native JVM reader
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/compact-ort-bridge"
+          python3 -m pip install --quiet --only-binary=:all: numpy==1.26.4 onnx==1.17.0 protobuf==4.25.5
+          python3 tools/shop/generate_compact_ort_fixtures.py "$D/fixtures"
+          "$D/kotlinc/bin/kotlinc" -jvm-target 17 -classpath "$D/onnxruntime.jar" -include-runtime -d "$D/bridge.jar" \
+            app/src/main/java/com/paddle/ocr/postprocess/CTCDecoder.kt \
+            app/src/test/java/com/paddle/ocr/postprocess/OfflineCompactCtcProtocol.kt \
+            app/src/test/java/com/paddle/ocr/postprocess/OfflineCompactOrtReader.kt \
+            tools/shop/ReplayCompactOrtReader.kt
+          java -cp "$D/bridge.jar:$D/onnxruntime.jar" com.paddle.ocr.postprocess.ReplayCompactOrtReaderKt "$D/fixtures"

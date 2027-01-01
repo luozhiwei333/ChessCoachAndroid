@@ -2,6 +2,7 @@
 
 ## 当前交接（2027-01-01，中国时间）
 
+- 原生ARM OpenCV/JNI与真实Kotlin新旧CHW 1120752位完整一致，5,870,592特例位也通过；新增独立test-only ORT reader与27个合成图，本地Python ORT实跑成功，Java JNI及Android CI待验。上次d7081787 560 JVM/88 Python。
 - CC 第三轮自 eee66e81 接手，16次快进、0落后、55文件，16个Android CI均成功；最后已验证 24acc4c5 / CI 53153166356 / artifact 18407470984，560 JVM、88 Python、固定签名。本次新增原生ARM64的CHW JNI与Kotlin新旧对照workflow，Android和独立ARM CI待验。当前指定真机 0.4.30 (34) 79e401c2 / 53112173563 / 18389913366，用户暂无测试时间，不替换。
 - OCR运行时：采集转换计时、原ORT1.21.1输出owned heap重复拷贝消除、识字超时完成阶段计时、保守小尺寸CHW布局拷贝（batch1宽≤64或batch2..4宽≤320，12例1120752浮点位/shape相等，桌面JNI；不改变色彩/缩放/归一化/模型/调度）。旧真机14/14过期，仍无新版实际耗时。1350ms推理/1500ms发布、原置信门与只读动作隔离不变。不输出半帧。实际手机试验仍必须。
 - OCR离线紧凑输出：x86独立CI22帧1216框、native Linux ARM64独立CI22帧1217框，分别在本架构每框dense/plain/显式finite/求和finite位级、CTC与门一致，畸形整批拒绝。ARM detector 1280多一框，非跨架构逐位保证。大量降低输出传输 bytes 不证明CPU或手机提速；显式哨兵较贵，sum待Android验证。紧凑模型未部署，后续独立ORT reader试验中。全帧扩批少约17%批但378步概率位和119行置信位变化、同帧精确去重0，明确不采纳。

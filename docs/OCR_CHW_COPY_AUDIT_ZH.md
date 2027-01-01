@@ -70,3 +70,6 @@ python3 tools/shop/score_chw_candidate_coverage.py /path/to/18359981046.zip
 
 ## Android CI 与进一步 ARM64 JNI 证据
 24acc4c5 / 53153166356 / job164596749684 SUCCESS，560 JVM、88 Python、固定签名，artifact 18407470984。新增独立 Linux ARM64 workflow，OpenPnP固定JAR的 `nu/pattern/opencv/linux/ARMv8/libopencv_java453.so` 为ELF64 LE/EM_AARCH64=183、25,761,864 bytes、SHA256 c21063a28b6a79522fa12a488d337b8c80e899ece4c42fa725a79736b073dc35，加载器架构映射aarch64/arm64均到ARMv8。11个Maven JAR固定SHA，另精确旧源码commit/blob，真实Java JNI专用基准、batch3、JUnit及实际新旧Kotlin完整预处理对照。标准免费公开仓库ARM runner，未使用原录像或其他私有数据。YAML和shell语法已检查，独立ARM CI待验，仍非Android/ART真机。
+
+## 原生 Linux ARM64 JNI 完整复验
+ d7081787 / 53153567898 / job 164598009177 SUCCESS。固定OpenCV4.5.3 AArch64 ELF和11依赖SHA通过，实际JVM/OpenCV JNI，JUnit 4/4，82,512归一化/补零位、27,936非连续ROI位、5,870,592特例位热化前后一致，batch3另304,128位前后一致。完整原Kotlin/新Kotlin12例（7直/5回退）1,120,752位/shape全部相同。小尺寸ARM中位微秒：32×1 9.03→3.74，64×1 9.49→5.81，191×2 43.55→33.88，191×3 61.72→47.43，320×4 148.49→106.35；包含最终数组，320×4分配1476400→921632B。较大或部分p90仍有波动，保持原保守门，不外推Android耗时。
