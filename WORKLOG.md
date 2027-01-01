@@ -2645,3 +2645,9 @@ For each future work session, append:
 - 真实固定rec模型独立 x64/ARM64 Java JNI run53156211147 jobs164606270775/164606271210均SUCCESS，临时派生explicit SHA35175e79de77849c096b1c8cfaffde04aab83c3d0d30548fbba8265899368410、sum SHA19861a765c696e5600d77880d7a1ec339d2f7a53127f2c6c4169a7c00876f7a8 两架构相同。各架构4组合成输入10行250步dense18710000→3032B/派生图，索引/max概率位、CTC文本置信/门变化0，8已关闭Result拒绝、覆写输入及Session关闭后快照有效。旧27图reader矩阵53156210987与Shop53156210950同时成功。不部署模型，真实手机耗时待验。
 - 再核官方19.2d公告英雄段，只5项明确单位、9项未明确。两固定官网CN mode19/S20棋子快照19.19.3、19.19.4各593877 bytes及既知SHA均实读吻合；完整JSON data对象完全相等，9英雄36星级行技能/brief/desc及九基础字段36/36同。14项按唯一字段标签、公式系数首值及brief原序互证，两快照均新exact10、公告两数prefix4、旧0、unknown0；非仅token匹配而是可取得的两份公开数据payload已相同，不可据此证明历史更新发生时间或客户端补丁。网站系数与公告分开，未明示不得猜测。
 - 修正证据资产原9个不受公告明确支持的unit（包括艾希箭矢、两猛击、治疗/主次技能等）为“公告未明确”；所有17条before/after、其余5明确英雄单位及其他3条不改，未引入任何真实属性。新增JVM资产回归与8项本地标准库测试（含拒绝错误系数/brief/重复/证书失败），独立源审计workflow待验。详见 docs/JCC_PATCH_SEMANTIC_AUDIT_ZH.md。指定包、模型/置信/1350/1500及动作隔离不变。
+
+## 2027-01-01 — 检测阶段也按原截止条件跳过过期工作
+- 核对上一提交 d6e3608df199622daec4abdbda348cb75e8d9a09 / CI 53156576326 / job 164607422178 SUCCESS：565 JVM（0失败/错误/跳过）、101 Python、固定签名通过；artifact 18408985917，52909616 bytes，未过期，Actions ZIP SHA256 65c90a5a956f523fc4d0c58e091cdfc216191922cf0f1291a5d5340071cebb93.
+- 独立官方patch语义53156576567/job164607423769 SUCCESS：8单测、两个固定官网SHA均符，OLD/NEW均10 new_exact /4 new_two_value_prefix、14/14同、36/36技能及9数值字段同、整个data对象完全相等。公告证据unit修正后5 same/9 unspecified，17项before/after未改，非客户端补丁映射、未导入战斗属性。
+- 继续全屏协作截止：复用已测试单调时钟stage runner给detector，预处理完但当前帧已过期则不调用native detector；native返回过期/上下文失效则不做DBPostProcessor轮廓提取；后处理完成后仍复核原guard，不给部分检测框。保留原检测配置、原始尺寸传给DBProcessor、原外层check、资源释放和bitmap/native本地无guard入口。检测部分耗时累加实际已返回阶段，checkpoint区分是否完整；不重复记识字batch，不打断native调用。1350ms预算、1500ms独立发布、所有置信/操作隔离不变。
+- 新增3项JVM纯stage测试：pre截止不启动detector/post；native返回截止不提取轮廓；正常检测保留前处理几何及完整累计且无识字计数。白名单补2 checkpoint，完整Android CI待验。指定包不换，无手机性能证明。

@@ -93,7 +93,7 @@ class OCREngine(
     private fun run(srcMat: org.opencv.core.Mat, guard: OcrWorkGuard, exactWidthGrouping: Boolean): OCREngineResult {
         val totalStart = System.currentTimeMillis()
         guard.check("before_detection")
-        val detResult = detectionEngine.detect(srcMat)
+        val detResult = detectionEngine.detect(srcMat, guard)
         guard.recordDetection(detResult.timeMs)
         guard.check("after_detection")
         val boxes = detResult.boxes

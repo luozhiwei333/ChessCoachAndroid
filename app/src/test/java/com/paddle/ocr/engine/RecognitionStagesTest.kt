@@ -4,6 +4,56 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RecognitionStagesTest {
+    @Test fun expiredDetectionPreprocessNeverStartsNativeDetector() {
+        var reason: String? = null
+        var time = 0L
+        var inferred = false
+        var postprocessed = false
+        val guard = OcrWorkGuard { reason }
+        val abort = assertThrows(OcrWorkAborted::class.java) {
+            RecognitionStages.runDetection(guard, nowNanos = { time },
+                prepare = { time += 40_000_000L; reason = "ocr_budget_exhausted"; 1 },
+                infer = { inferred = true; it + 1 },
+                postprocess = { p, i -> postprocessed = true; p + i })
+        }
+        assertEquals("before_detection_inference", abort.checkpoint)
+        assertEquals(OcrCompletedTiming(40L, 0L, 0L, 0L, 0), abort.timing)
+        assertFalse(inferred)
+        assertFalse(postprocessed)
+    }
+
+    @Test fun expiredDetectorOutputNeverStartsContourExtraction() {
+        var reason: String? = null
+        var time = 0L
+        var postprocessed = false
+        val guard = OcrWorkGuard { reason }
+        val abort = assertThrows(OcrWorkAborted::class.java) {
+            RecognitionStages.runDetection(guard, nowNanos = { time },
+                prepare = { time += 20_000_000L; 1 },
+                infer = { time += 480_000_000L; reason = "ocr_budget_exhausted"; it + 1 },
+                postprocess = { p, i -> postprocessed = true; p + i })
+        }
+        assertEquals("before_detection_postprocess", abort.checkpoint)
+        assertEquals(OcrCompletedTiming(500L, 0L, 0L, 0L, 0), abort.timing)
+        assertFalse(postprocessed)
+    }
+
+    @Test fun completedDetectionPreservesGeometryAndAllTimingWithoutRecognitionCount() {
+        var reason: String? = null
+        var time = 0L
+        val guard = OcrWorkGuard { reason }
+        fun run(g: OcrWorkGuard?) = RecognitionStages.runDetection(g, nowNanos = { time },
+            prepare = { time += 20_000_000L; 37 },
+            infer = { time += 30_000_000L; it * 2 },
+            postprocess = { geometry, value -> time += 10_000_000L; geometry to value })
+        val a = run(guard)
+        assertEquals(a, run(null))
+        assertEquals(37 to 74, a.decoded)
+        reason = "ocr_context_changed"
+        val abort = assertThrows(OcrWorkAborted::class.java) { guard.check("after_detection") }
+        assertEquals(OcrCompletedTiming(60L, 0L, 0L, 0L, 0), abort.timing)
+    }
+
     @Test fun expiryDuringPreprocessNeverStartsInferenceOrDecode() {
         var reason: String? = null
         var time = 0L

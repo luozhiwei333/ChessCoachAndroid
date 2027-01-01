@@ -36,7 +36,7 @@ class DetectionEngine(
     )
 
     fun detect(bitmap: Bitmap): DetectionResult {
-        return detect {
+        return detect(null) {
             DetPreprocessor.preprocess(
                 bitmap,
                 config.detLimitSideLen,
@@ -47,8 +47,10 @@ class DetectionEngine(
         }
     }
 
-    fun detect(src: Mat): DetectionResult {
-        return detect {
+    fun detect(src: Mat): DetectionResult = detect(src, null)
+
+    internal fun detect(src: Mat, guard: OcrWorkGuard?): DetectionResult {
+        return detect(guard) {
             DetPreprocessor.preprocess(
                 src,
                 config.detLimitSideLen,
@@ -59,37 +61,34 @@ class DetectionEngine(
         }
     }
 
-    private fun detect(preprocessor: () -> DetPreprocessResult): DetectionResult {
-        val preStart = System.currentTimeMillis()
-        val preResult = preprocessor()
-        val preprocessMs = System.currentTimeMillis() - preStart
-
-        val infStart = System.currentTimeMillis()
-        val (outputData, outputShape) = ortManager.runDetection(preResult.tensorData, preResult.shape)
-        val inferenceMs = System.currentTimeMillis() - infStart
-
-        val postStart = System.currentTimeMillis()
-        val boxes = DBPostProcessor.process(
-            pred = outputData,
-            predShape = outputShape,
-            thresh = config.detThresh,
-            boxThresh = config.detBoxThresh,
-            unclipRatio = config.detUnclipRatio,
-            maxCandidates = config.detMaxCandidates,
-            useDilation = config.detUseDilation,
-            scoreMode = config.detScoreMode,
-            boxType = config.detBoxType,
-            originalH = preResult.originalH,
-            originalW = preResult.originalW,
+    private fun detect(guard: OcrWorkGuard?, preprocessor: () -> DetPreprocessResult): DetectionResult {
+        val phases = RecognitionStages.runDetection(
+            guard = guard,
+            prepare = preprocessor,
+            infer = { ortManager.runDetection(it.tensorData, it.shape) },
+            postprocess = { preResult, (outputData, outputShape) ->
+                DBPostProcessor.process(
+                    pred = outputData,
+                    predShape = outputShape,
+                    thresh = config.detThresh,
+                    boxThresh = config.detBoxThresh,
+                    unclipRatio = config.detUnclipRatio,
+                    maxCandidates = config.detMaxCandidates,
+                    useDilation = config.detUseDilation,
+                    scoreMode = config.detScoreMode,
+                    boxType = config.detBoxType,
+                    originalH = preResult.originalH,
+                    originalW = preResult.originalW,
+                )
+            },
         )
-        val postprocessMs = System.currentTimeMillis() - postStart
-
+        val preResult = phases.preprocessed
         return DetectionResult(
-            boxes = boxes,
-            preprocessMs = preprocessMs,
-            inferenceMs = inferenceMs,
-            postprocessMs = postprocessMs,
-            timeMs = preprocessMs + inferenceMs + postprocessMs,
+            boxes = phases.decoded,
+            preprocessMs = phases.preprocessMs,
+            inferenceMs = phases.inferenceMs,
+            postprocessMs = phases.postprocessMs,
+            timeMs = phases.preprocessMs + phases.inferenceMs + phases.postprocessMs,
             inputShape = listOf(1, 3, preResult.shape[2].toInt(), preResult.shape[3].toInt()),
         )
     }

@@ -35,6 +35,8 @@ class LiveOcrBudgetTest {
     @Test fun reportsBoundedBatchMetricsAndOnlyKnownAbortCheckpoints() {
         assertEquals("ocr_batch_l18_b10_m4",LiveOcrBudget.batchDiagnostic(18,10,4))
         assertEquals("ocr_batch_l999_b0_m4",LiveOcrBudget.batchDiagnostic(2000,-1,17))
+        assertEquals("ocr_abort_before_detection_inference",LiveOcrBudget.abortDiagnostic("before_detection_inference"))
+        assertEquals("ocr_abort_before_detection_postprocess",LiveOcrBudget.abortDiagnostic("before_detection_postprocess"))
         assertEquals("ocr_abort_after_recognition",LiveOcrBudget.abortDiagnostic("after_recognition"))
         assertEquals("ocr_abort_before_recognition_inference",LiveOcrBudget.abortDiagnostic("before_recognition_inference"))
         assertEquals("ocr_abort_before_recognition_decode",LiveOcrBudget.abortDiagnostic("before_recognition_decode"))

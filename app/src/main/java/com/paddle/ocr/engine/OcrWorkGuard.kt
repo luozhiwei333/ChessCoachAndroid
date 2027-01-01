@@ -29,6 +29,12 @@ internal class OcrWorkGuard(private val abortReason: () -> String?) {
         detectionMs = durationMs.coerceAtLeast(0L)
     }
 
+    // On a detector-stage abort retain only the time of work that has
+    // returned so far. The checkpoint distinguishes incomplete detection.
+    fun recordDetectionPhase(durationMs: Long) {
+        detectionMs = (detectionMs ?: 0L) + durationMs.coerceAtLeast(0L)
+    }
+
     fun recordRecognitionPreprocess(durationMs: Long) {
         recPreMs += durationMs.coerceAtLeast(0L)
     }
