@@ -44,3 +44,6 @@ python3 tools/shop/score_compact_ctc_finite.py /path/to/18359981046.zip --limite
 
 ## 下一层独立架构验证
 GitHub官方文档 https://docs.github.com/en/actions/reference/runners/github-hosted-runners 确认公开仓库标准 `ubuntu-24.04-arm` runner 为 ARM64 且标准用量免费；PyPI固定ORT1.21.1、onnx1.17.0、opencv-python-headless4.10.0.84 均提供对应Linux ARM64 wheel。新增独立工作流 `.github/workflows/compact-ctc-finite-arm64.yml`，检查 `uname -m=aarch64`，仅安装二进制wheel（缺失则失败，不尝试长时间编译），用同一固定录像与模型SHA跑原完整有限值哨兵协议与microbench。结果待核；Linux ARM64 ORT并非Android ARM ABI、ART/JNI、手机硬件或真实设备耗时，不能据此部署模型或保证真机安全/性能。
+
+## 原生 Linux ARM64 CI 成功（2027-01-01）
+4affca41 / run53152773097 / job164595480329 SUCCESS，`uname -m=aarch64`。固定ORT1.21.1，两个哨兵各174非有限注入、2混合Inf、2首同值、2超大有限对照及19畸形host拒绝通过。1280 实际ARM detector产生594框（x86为593）、546批、8307步，原621695880B→flag104052B；1600 623框575批8556步，原640331040→107272B。ARM内原dense/plain/explicit/sum在每个实际框上的索引/概率位/CTC/阈值/独立标注字段相等，未断言**跨架构**框或输出逐位一致。两宽标注计数和x86一致。合成单线程kernel中位plain0.6751/显式2.1066/sum0.8134ms；完整2线程原生累计1280 7.811/7.854/7.994/7.883s、1600 8.015/8.053/8.243/8.062s。Linux ARM传播支持候选，但手机Android ABI/ART/JNI、时延及内存仍未知，未改变运行时模型及安全限制。

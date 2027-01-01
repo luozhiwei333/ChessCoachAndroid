@@ -79,20 +79,48 @@ object RecPreprocessor {
 
         // Build tensor data
         val channelSize = FIXED_HEIGHT * maxW
-        val tensorData = FloatArray(n * 3 * channelSize)
-        for (b in 0 until n) {
-            val mat = paddedMats[b]
-            val channels = mutableListOf<Mat>()
-            Core.split(mat, channels)
-            for (c in 0..2) {
-                val buf = FloatArray(channelSize)
-                channels[c].get(0, 0, buf)
-                System.arraycopy(buf, 0, tensorData, (b * 3 + c) * channelSize, channelSize)
-                channels[c].release()
+        var releaseFrom = 0
+        val tensorData = try {
+            val output = FloatArray(n * 3 * channelSize)
+            // One per-batch scratch only on the measured bounded subset.
+            // The padded Mat already has exactly the same RGB float values.
+            val interleaved = if (RecognitionChwPacking.canUse(n, maxW)) FloatArray(3 * channelSize) else null
+            for (b in 0 until n) {
+                val mat = paddedMats[b]
+                try {
+                    if (interleaved != null) {
+                        check(mat.type() == CvType.CV_32FC3 && mat.rows() == FIXED_HEIGHT && mat.cols() == maxW)
+                        check(mat.get(0, 0, interleaved) == interleaved.size * Float.SIZE_BYTES) {
+                            "Incomplete recognition interleaved Mat read"
+                        }
+                        RecognitionChwPacking.deinterleave(interleaved, output, channelSize, b * 3 * channelSize)
+                    } else {
+                        // Preserve native split for widths/batches outside the bounded path.
+                        val channels = mutableListOf<Mat>()
+                        try {
+                            Core.split(mat, channels)
+                            check(channels.size == 3)
+                            for (c in 0..2) {
+                                val buf = FloatArray(channelSize)
+                                check(channels[c].get(0, 0, buf) == channelSize * Float.SIZE_BYTES) {
+                                    "Incomplete recognition channel Mat read"
+                                }
+                                System.arraycopy(buf, 0, output, (b * 3 + c) * channelSize, channelSize)
+                            }
+                        } finally {
+                            channels.forEach { it.release() }
+                        }
+                    }
+                } finally {
+                    releaseFrom = b + 1
+                    mat.release()
+                }
             }
-            mat.release()
+            output
+        } finally {
+            for (b in releaseFrom until paddedMats.size) paddedMats[b].release()
+            paddedMats.clear()
         }
-        paddedMats.clear()
 
         return RecPreprocessResult(
             tensorData = tensorData,
