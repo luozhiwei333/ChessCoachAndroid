@@ -111,6 +111,7 @@ class OCREngine(
                 detPostprocessMs = detResult.postprocessMs,
                 detInputShape = detResult.inputShape,
                 coldLoadTimeMs = ortManager.coldLoadTimeMs,
+                recOrtTiming = guard.recognitionOrtTiming(),
             )
         }
 
@@ -222,6 +223,7 @@ class OCREngine(
             detInputShape = detResult.inputShape,
             recInputShapes = recInputShapes,
             perLineRecMs = perLineRecMs,
+            recOrtTiming = guard.recognitionOrtTiming(),
         )
     }
 

@@ -42,6 +42,16 @@ internal object LiveOcrBudget {
             "_o${ms(timing.recPostMs)}_b${timing.recBatches.coerceIn(0,999)}"
     }
 
+    // Complete/partial recognition native phases, excluding tensor/result close
+    // time and higher-level orchestration. Counts disambiguate unreturned stages.
+    fun recognitionOrtDiagnostic(timing: com.paddle.ocr.engine.RecognitionOrtTiming): String? {
+        if (timing.inputCalls <= 0) return null
+        fun ms(v: Long) = v.coerceIn(0L, 9999L)
+        fun count(v: Int) = v.coerceIn(0, 999)
+        return "ocr_ort_i${ms(timing.inputMs)}_n${ms(timing.nativeMs)}_o${ms(timing.outputMs)}" +
+            "_a${count(timing.inputCalls)}_b${count(timing.nativeCalls)}_c${count(timing.outputCalls)}"
+    }
+
     // Bounded, anonymous timings. No OCR text, prices, screen coordinates or identifiers.
     fun diagnostic(pre: Long, det: Long, rec: Long, age: Long): String {
         fun ms(v: Long) = v.coerceIn(0L, 9999L)

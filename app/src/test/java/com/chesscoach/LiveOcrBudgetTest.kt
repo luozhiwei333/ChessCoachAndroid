@@ -57,6 +57,17 @@ class LiveOcrBudgetTest {
         assertTrue(code.matches(Regex("[a-z][a-z0-9_]{0,63}")))
     }
 
+    @Test fun anonymousOrtProfilePreservesIncompleteCountsAndBoundsFields() {
+        val empty = com.paddle.ocr.engine.RecognitionOrtTiming()
+        assertEquals(null, LiveOcrBudget.recognitionOrtDiagnostic(empty))
+        val partial = com.paddle.ocr.engine.RecognitionOrtTiming(2,30,0,2,2,1)
+        assertEquals("ocr_ort_i2_n30_o0_a2_b2_c1", LiveOcrBudget.recognitionOrtDiagnostic(partial))
+        val bounded = com.paddle.ocr.engine.RecognitionOrtTiming(-1,12345,10000,1200,1000,-5)
+        val code = LiveOcrBudget.recognitionOrtDiagnostic(bounded)!!
+        assertEquals("ocr_ort_i0_n9999_o9999_a999_b999_c0",code)
+        assertTrue(code.matches(Regex("[a-z][a-z0-9_]{0,63}")))
+    }
+
     @Test fun tracksSlotStatesInOrderWithoutLabels() {
         val slots = ShopNameCoverage.State.values().mapIndexed { i, state ->
             ShopNameCoverage.Slot(i, state, null)

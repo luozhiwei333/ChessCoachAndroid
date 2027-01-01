@@ -14,6 +14,8 @@
 
 package com.paddle.ocr.model
 
+import com.paddle.ocr.engine.RecognitionOrtTiming
+
 data class OCRRunResult(
     val results: List<OCRResult>,
     val detectionTimeMs: Long,
@@ -34,4 +36,5 @@ data class OCRRunResult(
     val recInputShapes: List<List<Int>> = emptyList(),
     // Per-line timing (only populated when recBatchSize == 1)
     val perLineRecMs: List<Long> = emptyList(),
+    val recOrtTiming: RecognitionOrtTiming = RecognitionOrtTiming(),
 )

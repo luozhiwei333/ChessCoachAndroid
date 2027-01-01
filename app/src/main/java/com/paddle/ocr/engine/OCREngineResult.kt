@@ -16,6 +16,16 @@ package com.paddle.ocr.engine
 
 import com.paddle.ocr.model.OCRResult
 
+/** Recognition ORT phases aggregated per engine invocation. Durations count returned work only. */
+data class RecognitionOrtTiming(
+    val inputMs: Long = 0,
+    val nativeMs: Long = 0,
+    val outputMs: Long = 0,
+    val inputCalls: Int = 0,
+    val nativeCalls: Int = 0,
+    val outputCalls: Int = 0,
+)
+
 data class OCREngineResult(
     val results: List<OCRResult>,
     val detectionTimeMs: Long,
@@ -36,4 +46,5 @@ data class OCREngineResult(
     val recInputShapes: List<List<Int>> = emptyList(),
     // Per-line timing (only populated when recBatchSize == 1)
     val perLineRecMs: List<Long> = emptyList(),
+    val recOrtTiming: RecognitionOrtTiming = RecognitionOrtTiming(),
 )

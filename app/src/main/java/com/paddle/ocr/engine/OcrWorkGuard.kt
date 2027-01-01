@@ -6,7 +6,8 @@ internal data class OcrCompletedTiming(
     val recPreMs: Long = 0,
     val recInferenceMs: Long = 0,
     val recPostMs: Long = 0,
-    val recBatches: Int = 0
+    val recBatches: Int = 0,
+    val recOrtTiming: RecognitionOrtTiming = RecognitionOrtTiming()
 )
 
 /** Cooperative only: never interrupts an in-progress native inference. */
@@ -22,6 +23,22 @@ internal class OcrWorkGuard(private val abortReason: () -> String?) {
     private var recInferenceMs = 0L
     private var recPostMs = 0L
     private var recBatches = 0
+    private var ortInputNanos = 0L
+    private var ortNativeNanos = 0L
+    private var ortOutputNanos = 0L
+    private var ortInputCalls = 0
+    private var ortNativeCalls = 0
+    private var ortOutputCalls = 0
+
+    // Accumulate sub-millisecond samples before rounding; no per-call journal writes.
+    fun recordOrtInput(nanos: Long) { ortInputNanos += nanos.coerceAtLeast(0L); ortInputCalls++ }
+    fun recordOrtNative(nanos: Long) { ortNativeNanos += nanos.coerceAtLeast(0L); ortNativeCalls++ }
+    fun recordOrtOutput(nanos: Long) { ortOutputNanos += nanos.coerceAtLeast(0L); ortOutputCalls++ }
+
+    fun recognitionOrtTiming(): RecognitionOrtTiming =
+        RecognitionOrtTiming(ortInputNanos/1_000_000L, ortNativeNanos/1_000_000L,
+            ortOutputNanos/1_000_000L, ortInputCalls, ortNativeCalls, ortOutputCalls)
+
 
     // Called immediately after a stage has returned, including after a native
     // call that just exceeded its deadline. No text/result references are retained.
@@ -69,5 +86,5 @@ internal class OcrWorkGuard(private val abortReason: () -> String?) {
 
     private fun abort(reason: String, checkpoint: String): Nothing =
         throw OcrWorkAborted(reason, checkpoint,
-            OcrCompletedTiming(detectionMs, recPreMs, recInferenceMs, recPostMs, recBatches))
+            OcrCompletedTiming(detectionMs, recPreMs, recInferenceMs, recPostMs, recBatches, recognitionOrtTiming()))
 }

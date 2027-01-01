@@ -1333,6 +1333,11 @@ class CaptureService : Service() {
                             AgentDiagnosticEvent.Outcome.UNKNOWN,
                             LiveOcrBudget.batchDiagnostic(result.lineCount,result.recInputShapes.size,maxBatch),
                             SystemClock.elapsedRealtime()-capturedAtElapsedMs)
+                        LiveOcrBudget.recognitionOrtDiagnostic(result.recOrtTiming)?.let { phase ->
+                            recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
+                                AgentDiagnosticEvent.Outcome.UNKNOWN, phase,
+                                SystemClock.elapsedRealtime()-capturedAtElapsedMs)
+                        }
                         log("PADDLE_META lines=${result.lineCount} total=${result.totalTimeMs}ms det=${result.detectionTimeMs}ms rec=${result.recognitionTimeMs}ms batches=${result.recInputShapes.size} max_batch=$maxBatch " +
                             "rec_pre=${result.recPreprocessMs} rec_inf=${result.recInferenceMs} rec_post=${result.recPostprocessMs}")
 
@@ -1342,6 +1347,11 @@ class CaptureService : Service() {
                             if (enlargedBitmap != null && mayRetryScreen()) {
                             val retryBitmap = enlargedBitmap ?: sourceBitmap
                             val retry = paddle.recognizeGuarded(retryBitmap, ::fullFrameAbortReason)
+                            LiveOcrBudget.recognitionOrtDiagnostic(retry.recOrtTiming)?.let { phase ->
+                                recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
+                                    AgentDiagnosticEvent.Outcome.UNKNOWN, phase,
+                                    SystemClock.elapsedRealtime()-capturedAtElapsedMs)
+                            }
                             val retryLines = retry.results.map { item ->
                                 val points = item.box.points
                                 OcrLine(
@@ -1779,6 +1789,10 @@ class CaptureService : Service() {
                 if (phase != null) {
                     recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
                         AgentDiagnosticEvent.Outcome.UNKNOWN, phase, age)
+                }
+                aborted.timing?.recOrtTiming?.let { LiveOcrBudget.recognitionOrtDiagnostic(it) }?.let { ortPhase ->
+                    recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
+                        AgentDiagnosticEvent.Outcome.UNKNOWN, ortPhase, age)
                 }
                 log("OCR_WORK_ABORTED checkpoint=${aborted.checkpoint} ageMs=$age reason=${aborted.reasonCode} phase=${phase ?: "not_available"}")
             } catch (e: Exception) {

@@ -128,17 +128,22 @@ class ORTSessionManager(
         guard: OcrWorkGuard?,
     ): Pair<FloatArray, LongArray> {
         val inferenceStart = System.nanoTime()
+        val recProfile = if (modelName == "recognition") guard else null
         val tensor = try {
             OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(input), shape)
         } catch (t: Throwable) {
             throw OCRError.InferenceFailed(modelName, t)
         }
         val result = try {
+            recProfile?.recordOrtInput(System.nanoTime() - inferenceStart)
             // Input creation may have consumed the remaining budget. The tensor
             // is still closed even when this cooperative check aborts.
             guard?.check("before_${modelName}_native")
             try {
-                session.run(mapOf(inputName to tensor))
+                val nativeStart = if (recProfile != null) System.nanoTime() else 0L
+                session.run(mapOf(inputName to tensor)).also {
+                    recProfile?.recordOrtNative(System.nanoTime() - nativeStart)
+                }
             } catch (t: Throwable) {
                 throw OCRError.InferenceFailed(modelName, t)
             }
@@ -152,6 +157,7 @@ class ORTSessionManager(
             // the Result is nevertheless closed by the outer finally.
             guard?.checkAfterNative(modelName == "detection", (System.nanoTime() - inferenceStart) / 1_000_000L)
             try {
+                val outputStart = if (recProfile != null) System.nanoTime() else 0L
                 val outputName = session.outputNames.iterator().next()
                 val ortValue = result.get(outputName)
                     .orElseThrow { Exception("No output tensor found") }
@@ -159,7 +165,9 @@ class ORTSessionManager(
                     ?: throw Exception("Output is not an ONNX tensor")
                 // ONNX Runtime 1.21.1 returns a Java-owned FloatBuffer copy, not a view of native memory.
                 // Reuse its full backing array when possible to avoid a second large recognition-output copy.
-                Pair(OwnedFloatBuffer.toArray(outputTensor.floatBuffer), outputTensor.info.shape)
+                Pair(OwnedFloatBuffer.toArray(outputTensor.floatBuffer), outputTensor.info.shape).also {
+                    recProfile?.recordOrtOutput(System.nanoTime() - outputStart)
+                }
             } catch (t: Throwable) {
                 throw OCRError.InferenceFailed(modelName, t)
             }

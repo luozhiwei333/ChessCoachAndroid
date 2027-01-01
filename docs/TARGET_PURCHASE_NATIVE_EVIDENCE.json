@@ -1,0 +1,709 @@
+{
+  "schema_version": 1,
+  "scope": "offline visual evidence, not training labels or reference admission",
+  "artifact_id": 18409124303,
+  "archive_sha256": "7a381925955b2498ccd94ffa7e41d62dd6cbc9cf2c627ccdbb1c4cdc2e8220ff",
+  "source_sha256": "a8b1bbccc009645feb87d8008ad8e34e2e36fd4c72cf3b48a28a71bb48b3479b",
+  "verified_frames": {
+    "t1194": 24,
+    "t1057": 20
+  },
+  "manual_review": [
+    {
+      "folder": "t1194",
+      "target": "巴德",
+      "slot": 4,
+      "pre_frames": [
+        8,
+        16
+      ],
+      "post_frames": [
+        17,
+        19
+      ],
+      "gold": [
+        51,
+        48
+      ],
+      "bench_slot": 4,
+      "weak_visual_anchor": true,
+      "eligible_clean_reference": false,
+      "reason": "All isolated post frames have spawn glow; frame20 new transaction/merge, bar disappears"
+    },
+    {
+      "folder": "t1057",
+      "target": "巴德",
+      "slot": 3,
+      "pre_frames": [
+        1,
+        11
+      ],
+      "post_frames": [
+        12,
+        14
+      ],
+      "gold": [
+        50,
+        47
+      ],
+      "bench_slot": 7,
+      "weak_visual_anchor": true,
+      "eligible_clean_reference": false,
+      "reason": "Top-down combat appearance; no reliable bar anchors in observed frames"
+    }
+  ],
+  "sampled_observations": [
+    {
+      "width": 1600,
+      "folder": "t1194",
+      "frame": 8,
+      "target_name_exact": true,
+      "name_conf": 1.0,
+      "name_gate": true,
+      "visible_price_high": 3,
+      "price_conf": 0.9987,
+      "gold_high": 51,
+      "gold_conf": 0.9998,
+      "bench_bar_centers_native": [
+        [
+          486.0,
+          559.5
+        ],
+        [
+          1212.5,
+          563.5
+        ],
+        [
+          589.0,
+          564.0
+        ],
+        [
+          378.5,
+          571.0
+        ]
+      ]
+    },
+    {
+      "width": 1600,
+      "folder": "t1194",
+      "frame": 15,
+      "target_name_exact": true,
+      "name_conf": 1.0,
+      "name_gate": true,
+      "visible_price_high": 3,
+      "price_conf": 0.9991,
+      "gold_high": 51,
+      "gold_conf": 0.9992,
+      "bench_bar_centers_native": [
+        [
+          485.5,
+          559.5
+        ],
+        [
+          1212.5,
+          563.5
+        ],
+        [
+          589.0,
+          564.0
+        ],
+        [
+          378.5,
+          571.0
+        ]
+      ]
+    },
+    {
+      "width": 1600,
+      "folder": "t1194",
+      "frame": 16,
+      "target_name_exact": true,
+      "name_conf": 1.0,
+      "name_gate": true,
+      "visible_price_high": 3,
+      "price_conf": 0.9991,
+      "gold_high": 51,
+      "gold_conf": 0.9996,
+      "bench_bar_centers_native": [
+        [
+          485.5,
+          559.5
+        ],
+        [
+          1212.5,
+          563.5
+        ],
+        [
+          589.0,
+          564.0
+        ],
+        [
+          378.5,
+          571.0
+        ]
+      ]
+    },
+    {
+      "width": 1600,
+      "folder": "t1194",
+      "frame": 17,
+      "target_name_exact": false,
+      "name_conf": 0.4508,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0,
+      "gold_high": 48,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": [
+        [
+          485.5,
+          559.5
+        ],
+        [
+          692.5,
+          559.5
+        ],
+        [
+          1212.5,
+          563.5
+        ],
+        [
+          589.0,
+          564.0
+        ],
+        [
+          378.5,
+          571.0
+        ]
+      ]
+    },
+    {
+      "width": 1600,
+      "folder": "t1194",
+      "frame": 18,
+      "target_name_exact": false,
+      "name_conf": 0.6142,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0,
+      "gold_high": 48,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": [
+        [
+          486.0,
+          559.5
+        ],
+        [
+          692.5,
+          559.5
+        ],
+        [
+          1212.5,
+          563.5
+        ],
+        [
+          589.0,
+          564.0
+        ],
+        [
+          378.5,
+          571.0
+        ]
+      ]
+    },
+    {
+      "width": 1600,
+      "folder": "t1194",
+      "frame": 19,
+      "target_name_exact": false,
+      "name_conf": 0.713,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0,
+      "gold_high": 48,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": [
+        [
+          486.0,
+          559.5
+        ],
+        [
+          692.5,
+          559.5
+        ],
+        [
+          1212.5,
+          563.5
+        ],
+        [
+          589.0,
+          564.0
+        ],
+        [
+          378.5,
+          571.0
+        ]
+      ]
+    },
+    {
+      "width": 1600,
+      "folder": "t1194",
+      "frame": 20,
+      "target_name_exact": false,
+      "name_conf": 0.6494,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0,
+      "gold_high": 44,
+      "gold_conf": 1.0,
+      "bench_bar_centers_native": [
+        [
+          1212.5,
+          563.5
+        ],
+        [
+          486.5,
+          564.0
+        ],
+        [
+          589.0,
+          564.0
+        ],
+        [
+          378.5,
+          571.0
+        ]
+      ]
+    },
+    {
+      "width": 1600,
+      "folder": "t1057",
+      "frame": 10,
+      "target_name_exact": true,
+      "name_conf": 1.0,
+      "name_gate": true,
+      "visible_price_high": 3,
+      "price_conf": 0.9988,
+      "gold_high": 50,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1600,
+      "folder": "t1057",
+      "frame": 11,
+      "target_name_exact": true,
+      "name_conf": 1.0,
+      "name_gate": true,
+      "visible_price_high": 3,
+      "price_conf": 0.9988,
+      "gold_high": 50,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1600,
+      "folder": "t1057",
+      "frame": 12,
+      "target_name_exact": false,
+      "name_conf": 0.3314,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0,
+      "gold_high": 47,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1600,
+      "folder": "t1057",
+      "frame": 13,
+      "target_name_exact": false,
+      "name_conf": 0.0,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0,
+      "gold_high": 47,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1600,
+      "folder": "t1057",
+      "frame": 14,
+      "target_name_exact": false,
+      "name_conf": 0.2683,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0788,
+      "gold_high": 47,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1600,
+      "folder": "t1057",
+      "frame": 15,
+      "target_name_exact": false,
+      "name_conf": 0.0,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0,
+      "gold_high": 47,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1600,
+      "folder": "t1057",
+      "frame": 16,
+      "target_name_exact": false,
+      "name_conf": 0.0,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.2573,
+      "gold_high": 47,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1600,
+      "folder": "t1057",
+      "frame": 20,
+      "target_name_exact": false,
+      "name_conf": 0.2113,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.4805,
+      "gold_high": 47,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1280,
+      "folder": "t1194",
+      "frame": 8,
+      "target_name_exact": true,
+      "name_conf": 1.0,
+      "name_gate": true,
+      "visible_price_high": 3,
+      "price_conf": 0.9966,
+      "gold_high": 51,
+      "gold_conf": 1.0,
+      "bench_bar_centers_native": [
+        [
+          486.9,
+          560.0
+        ],
+        [
+          1213.1,
+          563.8
+        ],
+        [
+          589.4,
+          564.4
+        ],
+        [
+          378.8,
+          571.9
+        ]
+      ]
+    },
+    {
+      "width": 1280,
+      "folder": "t1194",
+      "frame": 15,
+      "target_name_exact": true,
+      "name_conf": 0.9094,
+      "name_gate": true,
+      "visible_price_high": 3,
+      "price_conf": 0.9975,
+      "gold_high": 51,
+      "gold_conf": 1.0,
+      "bench_bar_centers_native": [
+        [
+          486.2,
+          560.0
+        ],
+        [
+          1213.1,
+          563.8
+        ],
+        [
+          589.4,
+          564.4
+        ],
+        [
+          378.8,
+          571.9
+        ]
+      ]
+    },
+    {
+      "width": 1280,
+      "folder": "t1194",
+      "frame": 16,
+      "target_name_exact": true,
+      "name_conf": 0.8828,
+      "name_gate": false,
+      "visible_price_high": 3,
+      "price_conf": 0.9972,
+      "gold_high": 51,
+      "gold_conf": 1.0,
+      "bench_bar_centers_native": [
+        [
+          486.2,
+          560.0
+        ],
+        [
+          1213.1,
+          563.8
+        ],
+        [
+          589.4,
+          564.4
+        ],
+        [
+          378.8,
+          571.9
+        ]
+      ]
+    },
+    {
+      "width": 1280,
+      "folder": "t1194",
+      "frame": 17,
+      "target_name_exact": false,
+      "name_conf": 0.2545,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0,
+      "gold_high": 48,
+      "gold_conf": 1.0,
+      "bench_bar_centers_native": [
+        [
+          486.2,
+          560.0
+        ],
+        [
+          693.1,
+          560.0
+        ],
+        [
+          1213.1,
+          563.8
+        ],
+        [
+          589.4,
+          564.4
+        ],
+        [
+          378.8,
+          571.9
+        ]
+      ]
+    },
+    {
+      "width": 1280,
+      "folder": "t1194",
+      "frame": 18,
+      "target_name_exact": false,
+      "name_conf": 0.7781,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0,
+      "gold_high": 48,
+      "gold_conf": 1.0,
+      "bench_bar_centers_native": [
+        [
+          486.9,
+          560.0
+        ],
+        [
+          693.1,
+          560.0
+        ],
+        [
+          1213.1,
+          563.8
+        ],
+        [
+          589.4,
+          564.4
+        ],
+        [
+          378.8,
+          571.9
+        ]
+      ]
+    },
+    {
+      "width": 1280,
+      "folder": "t1194",
+      "frame": 19,
+      "target_name_exact": false,
+      "name_conf": 0.2858,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0,
+      "gold_high": 48,
+      "gold_conf": 1.0,
+      "bench_bar_centers_native": [
+        [
+          486.9,
+          560.0
+        ],
+        [
+          693.1,
+          560.0
+        ],
+        [
+          1213.1,
+          563.8
+        ],
+        [
+          589.4,
+          564.4
+        ],
+        [
+          378.8,
+          571.9
+        ]
+      ]
+    },
+    {
+      "width": 1280,
+      "folder": "t1194",
+      "frame": 20,
+      "target_name_exact": false,
+      "name_conf": 0.438,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0,
+      "gold_high": 44,
+      "gold_conf": 1.0,
+      "bench_bar_centers_native": [
+        [
+          1213.1,
+          563.8
+        ],
+        [
+          486.9,
+          564.4
+        ],
+        [
+          589.4,
+          564.4
+        ],
+        [
+          378.8,
+          571.9
+        ]
+      ]
+    },
+    {
+      "width": 1280,
+      "folder": "t1057",
+      "frame": 10,
+      "target_name_exact": true,
+      "name_conf": 0.8454,
+      "name_gate": false,
+      "visible_price_high": 3,
+      "price_conf": 0.9966,
+      "gold_high": 50,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1280,
+      "folder": "t1057",
+      "frame": 11,
+      "target_name_exact": true,
+      "name_conf": 0.859,
+      "name_gate": false,
+      "visible_price_high": 3,
+      "price_conf": 0.9965,
+      "gold_high": 50,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1280,
+      "folder": "t1057",
+      "frame": 12,
+      "target_name_exact": false,
+      "name_conf": 0.1594,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0,
+      "gold_high": 47,
+      "gold_conf": 0.9997,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1280,
+      "folder": "t1057",
+      "frame": 13,
+      "target_name_exact": false,
+      "name_conf": 0.0,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0,
+      "gold_high": 47,
+      "gold_conf": 0.9998,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1280,
+      "folder": "t1057",
+      "frame": 14,
+      "target_name_exact": false,
+      "name_conf": 0.3443,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.1436,
+      "gold_high": 47,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1280,
+      "folder": "t1057",
+      "frame": 15,
+      "target_name_exact": false,
+      "name_conf": 0.0,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.0,
+      "gold_high": 47,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1280,
+      "folder": "t1057",
+      "frame": 16,
+      "target_name_exact": false,
+      "name_conf": 0.0,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.4457,
+      "gold_high": 47,
+      "gold_conf": 1.0,
+      "bench_bar_centers_native": []
+    },
+    {
+      "width": 1280,
+      "folder": "t1057",
+      "frame": 20,
+      "target_name_exact": false,
+      "name_conf": 0.2031,
+      "name_gate": false,
+      "visible_price_high": null,
+      "price_conf": 0.5044,
+      "gold_high": 47,
+      "gold_conf": 0.9999,
+      "bench_bar_centers_native": []
+    }
+  ]
+}

@@ -115,6 +115,7 @@ class PaddleOCR private constructor(
                 detInputShape = result.detInputShape,
                 recInputShapes = result.recInputShapes,
                 perLineRecMs = result.perLineRecMs,
+                recOrtTiming = result.recOrtTiming,
             )
         }
     }

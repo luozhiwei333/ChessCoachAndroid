@@ -60,6 +60,36 @@ class OcrWorkGuardTest {
         }
     }
 
+    @Test fun ortSubphasesSumBeforeRoundingAndRetainIncompleteCalls() {
+        var reason: String? = null
+        val guard = OcrWorkGuard { reason }
+        guard.recordOrtInput(600_000L)
+        guard.recordOrtNative(1_200_000L)
+        guard.recordOrtOutput(700_000L)
+        guard.recordOrtInput(600_000L)
+        guard.recordOrtNative(1_900_000L)
+        // Second native call returned, output never transferred.
+        reason = "ocr_budget_exhausted"
+        try {
+            guard.checkAfterNative(false, 2L)
+            fail("Expected abort")
+        } catch (aborted: OcrWorkAborted) {
+            assertEquals(RecognitionOrtTiming(1,3,0,2,2,1), aborted.timing?.recOrtTiming)
+        }
+        assertEquals(RecognitionOrtTiming(1,3,0,2,2,1), guard.recognitionOrtTiming())
+    }
+
+    @Test fun ortInputOnlyAbortDoesNotFabricateNativeOrOutput() {
+        val guard = OcrWorkGuard { "ocr_context_changed" }
+        guard.recordOrtInput(2_000_000L)
+        try {
+            guard.check("before_recognition_native")
+            fail("Expected abort")
+        } catch (aborted: OcrWorkAborted) {
+            assertEquals(RecognitionOrtTiming(2,0,0,1,0,0), aborted.timing?.recOrtTiming)
+        }
+    }
+
     @Test fun externalAbortDoesNotInventPhaseTiming() {
         assertNull(OcrWorkAborted("ocr_budget_exhausted", "before_parse").timing)
     }
