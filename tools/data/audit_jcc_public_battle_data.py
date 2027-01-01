@@ -57,7 +57,7 @@ def numeric(x):
     try:return not isinstance(x,bool) and math.isfinite(float(x)) and float(x)>=0
     except (TypeError,ValueError):return False
 
-def audit_hero(record,expected_names):
+def audit_hero(record,expected_names,patch_changes=None):
     mode=str(record.get("mode"))
     path=record.get("herourl")
     if not isinstance(path,str) or not path:raise RuntimeError("No public hero data path")
@@ -89,10 +89,29 @@ def audit_hero(record,expected_names):
         "catalog_overlap",len(names&expected_names),"catalog_count",len(expected_names),"star_rows",len(allstar))
     print("FIELD_COVERAGE",mode,"base_numeric",stat_coverage,"star_numeric",star_coverage,"skill_present",skill_coverage)
     print("PATCH_LINKAGE",mode,"official_data_version_only_not_verified_as_19.2d")
+    if patch_changes is not None:
+        values={}
+        for item in bases:
+            values.setdefault(str(item["name"]),set()).add(str(item.get("skillValueDesc") or ""))
+        checks=Counter()
+        for change in patch_changes:
+            entries=values.get(change["target"],set())
+            if len(entries)!=1:
+                checks["unknown_or_ambiguous_target"]+=1
+                continue
+            val="".join(next(iter(entries)).split())
+            before="".join(change["before"].split())
+            after="".join(change["after"].split())
+            def present(expected):
+                return re.search(r"(?<![0-9/])"+re.escape(expected)+r"(?![0-9/])",val) is not None
+            old,new=present(before),present(after)
+            checks["both" if old and new else "after_only" if new else "before_only" if old else "neither"]+=1
+        print("OFFICIAL_PATCH_VALUE_CROSSCHECK",mode,record.get("version"),dict(checks),
+            "token_presence_not_attribute_semantics",len(patch_changes))
     # No names, skill text, individual values or image URL exported.
     return len(names&expected_names)
 
-def main(asof):
+def main(asof,default_only=False):
     try:cfg=get(CONFIG)
     except (OSError,RuntimeError,UnicodeError) as exc:
         print("DEFAULT_CONFIG_UNAVAILABLE",type(exc).__name__)
@@ -105,6 +124,27 @@ def main(asof):
     print("S19_CONFIG_KEYS",history_keys)
     records=json.loads(get(INDEX))
     if not isinstance(records,list):raise RuntimeError("Unexpected public version index")
+    if default_only:
+        mode,season=var("mode"),norm_season(var("season"))
+        if mode=="unknown" or season=="UNKNOWN":
+            raise RuntimeError("Default mode/season not verified")
+        matches=[]
+        for r in records:
+            if not isinstance(r,dict) or str(r.get("mode"))!=mode or norm_season(r.get("season"))!=season:continue
+            dt=date_value(r.get("version_start_time"))
+            print("DEFAULT_INDEX",mode,season,r.get("version"),str(dt))
+            if dt is not None and dt<=asof:matches.append((dt,r))
+        if not matches:
+            print("NO_DEFAULT_VERSION_CANDIDATE")
+            return
+        changes=[r for r in json.loads(Path("app/src/main/assets/s19_19_2d_balance_overrides_zh_cn.json").read_text(encoding="utf8"))["changes"] if r["category"]=="champion"]
+        expected={x["name"] for x in json.loads(Path("app/src/main/assets/s19_champions_zh_cn.json").read_text(encoding="utf8"))["data"]}
+        # Two latest indexed versions are comparison candidates ONLY;
+        # date and a token crosscheck cannot alone prove live patch semantics.
+        for dt,r in sorted(matches,key=lambda x:(x[0],str(x[1].get("version"))),reverse=True)[:2]:
+            print("DEFAULT_CROSS_SCOPE_ONLY",mode,season,r.get("version"),str(dt))
+            audit_hero(r,expected,changes)
+        return
     selected=[]
     for r in records:
         if not isinstance(r,dict) or norm_season(r.get("season"))!="19":continue
@@ -129,4 +169,4 @@ def main(asof):
         if r is None:
             print("SAME_DAY_AMBIGUOUS",mode,str(dt));continue
         audit_hero(r,expected)
-if __name__=="__main__":main(date.fromisoformat(sys.argv[1]))
+if __name__=="__main__":main(date.fromisoformat(sys.argv[1]),"--default-crosscheck" in sys.argv[2:])
