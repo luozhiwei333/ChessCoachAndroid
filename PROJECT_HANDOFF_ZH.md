@@ -2,6 +2,7 @@
 
 ## 当前交接（2027-01-02，中国时间）
 
+- 上一34d7a30f Android579 JVM/126 Python/签名已验。真实22幅度完整保留组scope回放成功952保留行逐位/字段等，批546→431/575→439、范围外UNKNOWN非全帧。ARM严格异常定位默认det合成输入6有限负值，非off；停止重跑，不降界、不部署。
 - 上一8c2d28f3 Android579 JVM/126 Python及签名已验。ARM Linux同4 spin正确性首次真native预检过但原输出范围门失败；仅加匿名拒绝定位、严格门不动。新增完整原调度的限定scope整组skip离线实际回放CI（合成1008通过，未真实验）；不改运行时或接购买。
 - 上一4d4904f9 Android579 JVM/126 Python及固定签名已验。新增独立Linux ARM64同4线程spin正确性-only原det+rec 40合成调用、全dense raw bits/CTC/gate，打印架构/CPU但完全不测性能，非前次4CPU性能门回退；真ARM CI待验。
 - 上一ca74e9b4 Android579 JVM/126 Python、签名已验。x86 Android真实四线程关闭自旋16调用18逐位PASS，6配对原始elapsed均降低（off1175–1419ms），重要未来ARM诊断候选，不改正式默认/不证明手机时效。Bard追溯在遮挡/交易断点失败，无新clean参考。

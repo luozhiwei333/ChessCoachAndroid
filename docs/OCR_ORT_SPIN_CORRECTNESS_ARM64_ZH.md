@@ -26,3 +26,6 @@
 - 不输出原始浮点值、概率、图、文本、账号或任何实际用户数据。只产出用于定位的匿名计数。合法输出不会增加日志也不改变位级/置信/资源或模型校验；任何最终正确性PASS仍需完整40调用等所有既有检查。
 
 本地实际静态 Python compile、现有 workflow YAML/bash -n、NumPy自检 exit0。新增7个混合异常元素（NaN/+Inf/-Inf、负subnormal/负有限、1ULP/更大正越界）计数完全符合预期，单一1ULP-det越界严格拒绝、正常值不打印诊断；另外通过 fake Session 集成检查：default block1/rec/b1w48/repeat2 唯一1ULP异常，`run_cases` 立即抛原range错误、仅诊断1行、**无 ORT_SPIN_ARM64_RESULT 或 CORRECTNESS_ONLY PASS**。均为合成静态测试，非真实ORT。待当前同一个已审核 correctness-only workflow 一次局部定位重跑，所有模型下载及权限/时限不变，不引入任何额外模型或新workflow。若再失败仅记录定位信息，不放宽门限、不进入生产、无Android ARM或手机性能结论。
+
+## 单次定位复验结果
+34d7a30f / run53170722451 / job164651991413 FAILURE。实际闭集匿名拒绝：block1/profile default/kind det/case b1h480w1088/repeat1/elements522240；nonfinite=0、NaN/+Inf/-Inf均0、finite_lt0=6（subnormal=0）、finite_gt1=0（one ULP=0）。这是原检测模型、默认自旋配置在合成输入上的首次范围门异常，并非关闭自旋导致的偏差，也未取得任何完整default/off判定。严格拒绝如设计保持；不改原范围门、不剪裁、不将检测概率为负当已证实真实手机问题。按一次定位约定停止该研究的重复CI，记录ARM native真实存在但nproc=1；Android ARM64候选仍待实际设备诊断，不得依据单次合成异常或x86结果宣布正确性、时效或部署。
