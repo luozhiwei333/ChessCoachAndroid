@@ -21,7 +21,25 @@ concurrency:
 
 jobs:
   replay:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+            java_arch: amd64
+            jar_arch: x64
+            elf_machine: 62
+            native_sha256: a7a31e8ab6b3ea1f6d99ebd44481d6ea14be30e0c266c42114db717e90b4aacb
+            jni_sha256: 67f81ae382bd3ee94d73945af44af6d6fb92e2e888bd62cb4e0d3ba1c383cbed
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+            java_arch: aarch64
+            jar_arch: aarch64
+            elf_machine: 183
+            native_sha256: 2dba27b484f8171f9fd39182230b4ace5f85401114d65a53c767ee924284806b
+            jni_sha256: 101a99d63d8a447f1e541dee20eb2ad1fb0ca197c6ff9958bdc8ee9acd214af5
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -51,6 +69,43 @@ jobs:
           unzip -q "$D/kotlin.zip" -d "$D"
           java -version
           "$D/kotlinc/bin/kotlinc" -version
+      - name: Verify host, JVM and exact bundled native ELF architecture
+        shell: bash
+        env:
+          EXPECTED_HOST: ${{ matrix.arch }}
+          EXPECTED_JAVA: ${{ matrix.java_arch }}
+          EXPECTED_JAR_ARCH: ${{ matrix.jar_arch }}
+          EXPECTED_ELF_MACHINE: ${{ matrix.elf_machine }}
+          EXPECTED_NATIVE_SHA256: ${{ matrix.native_sha256 }}
+          EXPECTED_JNI_SHA256: ${{ matrix.jni_sha256 }}
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/compact-ort-bridge"
+          test "$(uname -m)" = "$EXPECTED_HOST"
+          JAVA_ARCH="$(java -XshowSettings:properties -version 2>&1 | awk '$1 == "os.arch" && $2 == "=" { print $3 }')"
+          test "$JAVA_ARCH" = "$EXPECTED_JAVA"
+          python3 - "$D/onnxruntime.jar" <<'PY'
+          import hashlib
+          import os
+          import struct
+          import sys
+          import zipfile
+
+          with zipfile.ZipFile(sys.argv[1]) as jar:
+              for filename, hash_env in (
+                  ("libonnxruntime.so", "EXPECTED_NATIVE_SHA256"),
+                  ("libonnxruntime4j_jni.so", "EXPECTED_JNI_SHA256"),
+              ):
+                  path = f"ai/onnxruntime/native/linux-{os.environ['EXPECTED_JAR_ARCH']}/{filename}"
+                  data = jar.read(path)
+                  sha256 = hashlib.sha256(data).hexdigest()
+                  assert data[:6] == bytes((127, 69, 76, 70, 2, 1)), path
+                  machine = struct.unpack_from("<H", data, 18)[0]
+                  assert machine == int(os.environ["EXPECTED_ELF_MACHINE"]), path
+                  assert sha256 == os.environ[hash_env], path
+                  print(f"COMPACT_ORT_ELF {path} machine={machine} sha256={sha256}")
+          PY
+          echo "COMPACT_ORT_ARCH host=$EXPECTED_HOST jvm=$JAVA_ARCH"
       - name: Generate synthetic fixtures and run actual native JVM reader
         shell: bash
         run: |

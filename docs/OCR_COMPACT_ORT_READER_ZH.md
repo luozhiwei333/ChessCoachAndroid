@@ -11,3 +11,7 @@
 ## 独立复现
 
 `.github/workflows/compact-ctc-ort-bridge.yml` 为独立 desktop Linux x86-64/JDK17 工作流；固定 Maven Central ONNX Runtime desktop 1.21.1 JAR（官方 checksum SHA256 `d0404a7c1fcfa2b9adb83d1aa5a729d284fc526fc7a2c8d09c3ca668a8b5ac82`）和 JetBrains Kotlin 2.0.21 编译器 zip（发布 checksum SHA256 `0352c0a45bd22f80f6b26e485cd04da8047baa5de54865281fb9f89a4a7bcf2a`）；用 Python numpy1.26.4/onnx1.17.0/protobuf4.25.5 合成临时模型，编译实际 CTCDecoder、原 OfflineCompactCtcProtocol、此次 reader、独立 harness 后执行。预期单行日志 `COMPACT_ORT_BRIDGE native_fixture_rejects=26 model_name_rejects=3 nonfinite_dense_rejects=6 request_rejects=6 two_batch_bit_parity=true closed_results_rejected=2 decoded_after_result_session_close=true`。实际是否成功以 CI 为准，未在本地执行。无 Android ABI/ART/JNI、真机速度、实战识别/购买结论；1350/1500ms、只读隔离和指定真机包不变。
+
+## Desktop Java JNI独立CI完成及ARM64拓展
+93fcd80d / run53153950710 / job164599227157 SUCCESS，固定ORT JAR与Kotlin zip摘要核验，JDK17.0.21.1、Kotlin2.0.21实际编译。27模型均实际native Session/run；26结果拒绝、3模型名、6非有限dense注入、6参数拒绝全部通过，有效两批CTC raw bit parity、2闭合对象拒绝、关闭Result及Session后仍可严格解码独立快照全部通过。Android JVM CI 560/88成功，仅test-only。
+固定Maven JAR内容本地实际核验了Linux aarch64的libonnxruntime.so SHA256 2dba27b484f8171f9fd39182230b4ace5f85401114d65a53c767ee924284806b 和libonnxruntime4j_jni.so SHA256 101a99d63d8a447f1e541dee20eb2ad1fb0ca197c6ff9958bdc8ee9acd214af5，ELF64 e_machine=183；以workflow固定hash为准。官方1.21.1加载器支持aarch64。新增同一synthetic harness双架构matrix，native uname、JVM os.arch、两ELF摘要/机器类型均验证；ARM实际CI待验。无需录像/真实模型，未更改运行时。
