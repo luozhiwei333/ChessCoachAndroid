@@ -22,3 +22,15 @@ CI 检查两项契约。必须通过 REC_V1；完整项若拒绝，只认上述�
 ded6b5cd / 53175261679：ARM 构建 47025118 字节。API35 x86_64 识字 32 调用、28 次对首样本（其中 16 次 off）、24 次同配置全部通过。完整项仍然 FULL_REJECTED，负例与首次完全一致。
 
 核过 7f48c479 固定签名产物中 det 的 SHA256，原始 ONNX 是 242 个节点，IR10 / opset14，唯一输出 fetch_name_0 直接来自 Sigmoid(Add.221)。后续仅在 x86 临时项目生成两个定位图，ARM 工程不含这些图。原图和 pre 前缀图用相同合成输入，后者移除最后的 Sigmoid 节点、显式输出 Add.221；将前缀结果直接输入同 opset 的独立单节点 Sigmoid。三次均为默认四线程，检查全部 522240 元素、有限性及形状，记录原/拆分负数、同位置负数和全部浮点位差，以及拆分负值处双精度参考为正的数量。定位只记录闭集整数，不输出浮点、图片、文本、耗时或模型。若出现位差，可能有优化或计算路径改变，不据此唯一归因；即使全部逐位一致，也仅是该运行环境的复现。继续保留原始严格门。
+
+### 首次定位结果（2027-01-02）
+
+612246abf9d4ebb746965026eda8a7f8f6411979，独立运行 [53176304623](https://github.com/luozhiwei333/ChessCoachAndroid/actions/runs/53176304623)，job 164669607481。原始 det 不变，pre SHA256 为 `5764b08bf05b098ed82d3f9895a51669089f48f904bf50d0b5279130d588d996`，独立 Sigmoid 图 SHA256 为 `cfc0767971d9baf2d04e1afb29950e329510db5b09d52d160bdd9525e0fe0866`。
+
+```text
+REC_V1 abi=x86_64 sdk=35 PASS calls=32 cross=28 off=16 same=24
+FULL_REJECTED SPIN_V1 abi=x86_64 sdk=35 RANGE neg=3 high=0 nonfinite=0 stage=b1_det_4_r1 calls=9 cross=4 off=0 same=4
+X86_TAIL_LOCATION_ONLY elements=522240 full_neg=3 tail_neg=3 shared_neg=3 high=0 bit_diff=0 ref_pos_at_tail_neg=3
+```
+
+独立末节点输入为有限的前缀输出，三个负值位置完全一致，所有 522240 个输出逐位相同。双精度公式在三个位置均为正。在此 Android x86_64 ORT 1.21.1 默认四线程环境下，不需要切到 off、后处理或与此前节点融合也能复现越界。尚不能断言具体指令、近似算法或 ARM Android 也如此。当前完整测试严格不通过；不裁剪、不放宽、不替换线上输出。下一步若继续定位，优先用独立 Sigmoid 图、无图片的固定有限浮点输入区间区分数值与平台，避免相同全链路的重复运行。实际 ARM 仍需独立实测。
