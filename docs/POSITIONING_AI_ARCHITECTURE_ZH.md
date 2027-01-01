@@ -1,0 +1,21 @@
+# 站位推演独立主线（2027-01-01）
+
+## 技术参考与适用边界
+
+- Riot Games 数据科学家 Ran Cao 的 GDC 2023 分享 [Simulating Teamfight Tactics Using Deep Learning for Fast Reinforcement Learning AI Training](https://www.gdcvault.com/play/1028851/Machine-Learning-Simulating-Teamfight) 公开简介描述离线神经网络战斗结果预测替代完整引擎，供强化学习与分析；未公开当前金铲铲国服S19参数、权重或其商业工具具体实现。
+- [TFTMuZeroAgent 站位模拟器文档](https://github.com/silverlight6/TFTMuZeroAgent/blob/a197a2a5bfab26c2900ac77e7b48c349efc14016/markdown/position.md)，固定提交 a197a2a5bfab26c2900ac77e7b48c349efc14016 [Apache-2.0代码许可](https://github.com/silverlight6/TFTMuZeroAgent/blob/a197a2a5bfab26c2900ac77e7b48c349efc14016/LICENSE)，[实现](https://github.com/silverlight6/TFTMuZeroAgent/blob/a197a2a5bfab26c2900ac77e7b48c349efc14016/Simulator/simulators/tft_position_simulator.py) 将单次站位训练与商店/经济拆开、用合法格位与战斗结果，模拟副本隔离随机数。其PC云顶Set4数据绝不能当作金铲铲国服S19机制。许可适用于代码而非任意游戏素材；当前实现为独立Kotlin逻辑，不复制其源码。Riot [TFT第三方政策](https://developer.riotgames.com/docs/tft) 与金铲铲适用规则须分别核验；仅做离线、合成、授权研究，不连接实际对局手势或实时对手追踪。
+
+## 当前模块
+
+仓库已有28棋盘格、9备战格校准与占用证据，但棋子身份、星级、装备尚未可靠。经济决策及羁绊计数不等于站位或战斗预测。国服目录仍包含未权威核实资料，缺完整伤害、攻速、射程、技能/目标/法力等参数。
+
+- `OfflinePositioningSearch`：独立4×7抽象六角网格，只枚举合法单移动/交换，不变更单位身份和数量、不移动锁定单位，限制评分次数、步数，结果仅候选；输入无效、不确定或非有限分数时拒绝或保持未知。不宣称全局最优；抽象row/col与实际设备校准尚未绑定。
+- `ManualFormationObjective`：人工指定每个实例的偏好格位、距离范围与评分权重，用于合成测试；无自动冠军角色映射、真实技能、装备或伤害规则。评分可被之后经过核验的模型替换。
+
+## 分阶段研发与验收
+
+1. 人工录入合成棋盘，测合法性、稳定性、评估预算及低成本搜索与小棋盘穷举对比；保留方案和可解释评分分项。
+2. 国服S19版本化战斗资料核验：生命、伤害、攻速、射程、法力、护甲魔抗、技能施法目标、路径与同距目标规则、羁绊/装备/海克斯交互；无法核实则未知。建立固定随机种子、可重复离线实验。
+3. 独立真实对局样本：开战前双方实际棋子身份、星级、装备、格位、强化、回合与战斗结果/存活/时间。用户现有单一录像可用于探索，不能验证所有反事实站位效果；按整场分割训练与验证。
+4. 使用已验证规则评分或战斗结果预测器，比较基线站位与候选，量化预测校准/站位排序/最差场景；对不确定对手采用人工设定的冻结场景，不自行猜测或追踪对手。之后再研究MCTS、强化学习/self-play。
+5. 当前不接到RuntimeStateMachine、MOVE_UNIT或无障碍。即使离线评分更高也不能直接执行。真实局面解析与适用规则/授权须独立核验。
