@@ -1,0 +1,28 @@
+name: Isolated ARM spin diagnostic
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/arm-spin-diagnostic.yml'
+      - 'tools/arm_spin/**'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Independently check AAR and ELF bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 --connect-timeout 30 https://repo.maven.apache.org/maven2/com/quickbirdstudios/opencv/4.5.3.0/opencv-4.5.3.0.aar -o opencv.aar
+          curl -fsSL --retry 3 --connect-timeout 30 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.21.1/onnxruntime-android-1.21.1.aar -o ort.aar
+          echo "5736e3c7a23153478b62c60937fd5224eee267c59e077c053957d90c6736469e  opencv.aar" | sha256sum -c -
+          echo "30e594a4b9246fe3ca25768570e90f71e6d33ceb7b7dd72f92dcd7c267611d3f  ort.aar" | sha256sum -c -
+          python3 "$GITHUB_WORKSPACE/tools/arm_spin/native_check.py" .
