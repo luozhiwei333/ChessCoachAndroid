@@ -2362,3 +2362,11 @@ For each future work session, append:
 ## 2027-01-01 — 0.4.29 指定包核验
 - e12f405f / 53103951534 491 JVM 无跳过、Python 32+9 成功，签名和应用身份通过。18387825543 已下载，ZIP SHA256 d5ec212565320348d2b786d60018310e303526c077cc5df00b78043b1a619add 与上传相符，内部 app-debug.apk 完整性通过，SHA256 2f4e2d4e282c6f13bf844c5ec852f51146f07a5d64e2ea1cf5b6708fceaa7611。文档构建不替换指定包。
 - 下一步比较两帧逐格价格覆盖与耗时；若不同优先处理漏读格、回合变化与耗时，禁止降低置信度或引入目录补价。独立局部识别尚不验证持有棋子、完整回合或试购。
+
+## 2027-01-01 — 7% 额度交接 CC，0.4.29 双帧真机复盘
+
+- 核对交接前 HEAD a2d1b55105cdb161485b1f2815cba72d4973fbbf，仅文档，CI 53104277636，artifact 18386449946。指定运行代码 e12f405f / 53103951534 / 18387825543 不变。两次任务均成功，491 JVM 无失败无跳过、Python 32+9 通过，com.chesscoach 0.4.29 (33) 固定签名通过，产物未过期。此次仅文档，当前会话无待提交源码。新文档构建不替换指定包。
+- 范围只取 recognition_enabled 1798789848809 至 recognition_paused 1798789889104。旧导出片段重叠，不累计。头部无版本号，按 shop_pair 和 shop_prices 事件对应 0.4.29。3 次 shop_check_pressed 均见 shop_dock_clear、shop_pair_first、shop_pair_complete_5。每对两张独立画面，五个名称按序相同，屏显价格逐格与目录相符，余额复核相同。6 次均见 shop_probe_eeeee_match、shop_prices_eeeee、probe_price_yn_gold_agree，保留首价偏移补读。帧龄 587/564、555/556、561/631 ms，平均 576 ms，点击到完成分别为 1496、2580、2389 ms。只证明本次同对一致性，未人工核对具体数值，也无法判断三组是否不同商店。
+- 常规全屏 14 次 capture_frame_expired，1571–2205 ms，均值 1955 ms，0 次 frame_published。6 条分段诊断中检测平均 488 ms、文字识别平均 1325 ms。还见 shop_analysis_five_card_row_missing、shop_names_nnnnn、hud_gold_missing 和 board_geometry_missing_or_untrusted。优先缩减识别区域和等待时间，不能延长 1500 ms 上限。无试购触发、手势或购买确认记录。
+- 录像复用入口为 53036727124 / artifact 18359981046，9 窗口 144 张 1600×720，复核 ZIP SHA256 097fbbea4f3e8b73872258caacfded5fba4c038f1507e49f51bb12e420931edc。目视候选开店回合框 (574,3)–(619,27)，按实际宽高归一化，关店布局可能右移。仅属研究候选，未跑回合 OCR 或提交图片。
+- CC 接手先查 git log -5 --oneline、git status --short、HEAD 的 CI/签名/产物。第一步在 CaptureService.readShopOnly、finishProbe、ShopProbePair 和对应测试中验证只读回合识别，未知保持未知，两帧回合冲突拒绝，覆盖关店、跨回合、旧帧、超时。第二步评估限时连续局部检查与全屏 OCR 互斥，保留单次模式，暂停、切后台、无障碍断开或上下文变化立即取消。对比发布率、帧龄与点击到完成时间。两项均未开发，不能将局部样本交给试购。后续仍需独立验证完整对局状态、购买前后证据、持有棋子跨位置身份以及棋盘几何。按 AGENTS.md 保存并回填本次文档 CI。
