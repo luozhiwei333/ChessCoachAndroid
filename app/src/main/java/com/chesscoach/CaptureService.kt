@@ -1001,6 +1001,7 @@ class CaptureService : Service() {
         frameTrialGate: ShopTrial,
         frameTrialGeneration: Long
     ) {
+        val bitmapStartedAt = SystemClock.elapsedRealtime()
         val captured = try {
             imageToSmallBitmap(image)
         } catch (e: Exception) {
@@ -1016,6 +1017,9 @@ class CaptureService : Service() {
             return
         }
 
+        capturePipelineMetrics.recordBitmapConverted(
+            SystemClock.elapsedRealtime() - bitmapStartedAt, captured.alphaReadback
+        )
         val sourceBitmap = captured.bitmap
         serviceScope.launch {
             var enlargedBitmap: Bitmap? = null
@@ -2146,7 +2150,7 @@ class CaptureService : Service() {
     }
     // The read-only probe and full-frame branch are mutually exclusive.
     // Transfer the array once so OCR does not retain it across suspensions.
-    private class CapturedBitmap(val bitmap: Bitmap, private var pixels: IntArray?) {
+    private class CapturedBitmap(val bitmap: Bitmap, private var pixels: IntArray?, val alphaReadback: Boolean) {
         fun takePixels(): IntArray = checkNotNull(pixels).also { pixels = null }
     }
 
@@ -2161,7 +2165,7 @@ class CaptureService : Service() {
             if (!frame.opaque) {
                 bitmap.getPixels(frame.argb, 0, frame.width, 0, 0, frame.width, frame.height)
             }
-            return CapturedBitmap(bitmap, frame.argb)
+            return CapturedBitmap(bitmap, frame.argb, !frame.opaque)
         } catch (failure: Throwable) {
             bitmap.recycle()
             throw failure
@@ -2801,7 +2805,14 @@ class CaptureService : Service() {
     }
 
     private fun logCaptureMetrics(reason: String) {
-        log("CAPTURE_PIPELINE_METRICS reason=$reason " + capturePipelineMetrics.snapshot().toLogFields(System.currentTimeMillis()))
+        val snapshot = capturePipelineMetrics.snapshot()
+        log("CAPTURE_PIPELINE_METRICS reason=$reason " + snapshot.toLogFields(System.currentTimeMillis()))
+        // At the existing reporting interval, capture only bounded aggregate timings.
+        // No frame content, per-frame file writes, or changes to publication gates.
+        snapshot.bitmapDiagnostic()?.let { code ->
+            recordAgentDiagnostic(AgentDiagnosticEvent.Category.CAPTURE,
+                AgentDiagnosticEvent.Outcome.UNKNOWN, code)
+        }
     }
 
     private fun setRecognitionEnabled(enabled: Boolean, source: String) {

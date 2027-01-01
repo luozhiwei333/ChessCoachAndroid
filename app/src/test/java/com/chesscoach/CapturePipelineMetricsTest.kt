@@ -68,10 +68,41 @@ class CapturePipelineMetricsTest {
         assertTrue(fields.contains("ocrAvgMs=120"))
     }
 
+    @Test fun bitmapConversionUsesOnlySuccessfulFramesForTiming() {
+        val metrics = CapturePipelineMetrics()
+        assertEquals(null, metrics.snapshot().bitmapDiagnostic())
+        metrics.recordBitmapFailure()
+        metrics.recordBitmapConverted(12L, false)
+        metrics.recordBitmapConverted(28L, true)
+        metrics.recordBitmapConverted(20L, false)
+        val snapshot = metrics.snapshot()
+        assertEquals(1L, snapshot.bitmapFailures)
+        assertEquals(3L, snapshot.bitmapConverted)
+        assertEquals(1L, snapshot.bitmapAlphaReadbacks)
+        assertEquals(20L, snapshot.bitmapLastDurationMs)
+        assertEquals(60L, snapshot.bitmapTotalDurationMs)
+        assertEquals(28L, snapshot.bitmapMaxDurationMs)
+        assertEquals("capture_bitmap_n3_avg20_max28_a1", snapshot.bitmapDiagnostic())
+        assertTrue(snapshot.toLogFields(0L).contains("bitmapAvgMs=20"))
+        assertTrue(snapshot.toLogFields(0L).contains("bitmapLastMs=20"))
+    }
+
+    @Test fun bitmapDiagnosticIsBoundedAndValidForJournal() {
+        val metrics = CapturePipelineMetrics()
+        metrics.recordBitmapConverted(-1L, false)
+        assertEquals("capture_bitmap_n1_avg0_max0_a0", metrics.snapshot().bitmapDiagnostic())
+        repeat(10_000) { metrics.recordBitmapConverted(20_000L, true) }
+        val diagnostic = requireNotNull(metrics.snapshot().bitmapDiagnostic())
+        assertEquals("capture_bitmap_n9999_avg9999_max9999_a9999", diagnostic)
+        assertTrue(diagnostic.matches(Regex("[a-z][a-z0-9_]{0,63}")))
+    }
+
     @Test fun emptySnapshotMarksFrameAgeUnknown() {
         val fields = CapturePipelineMetrics().snapshot().toLogFields(10000L)
         assertTrue(fields.contains("lastFrameAgeMs=-1"))
         assertTrue(fields.contains("lastSize=0x0"))
         assertTrue(fields.contains("ocrAvgMs=-1"))
+        assertTrue(fields.contains("bitmapAvgMs=-1"))
+        assertTrue(fields.contains("bitmapMaxMs=-1"))
     }
 }
