@@ -10,6 +10,8 @@ import math
 from pathlib import Path
 import re
 import sys
+import time
+from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin,urlparse
 from urllib.request import Request,urlopen
 
@@ -29,9 +31,18 @@ def allowed(url):
 def get(url):
     if not allowed(url):raise RuntimeError("Unexpected URL scope")
     req=Request(url,headers={"Referer":"https://jcc.qq.com/","User-Agent":"JCC research metadata audit"})
-    with urlopen(req,timeout=25) as f:
-        if not allowed(f.geturl()):raise RuntimeError("Unexpected redirect")
-        data=f.read(MAX_BYTES+1)
+    for attempt in range(2):
+        try:
+            with urlopen(req,timeout=25) as f:
+                if not allowed(f.geturl()):raise RuntimeError("Unexpected redirect")
+                data=f.read(MAX_BYTES+1)
+            break
+        except HTTPError:
+            raise  # Do not retry denied/missing HTTP endpoints.
+        except (URLError,TimeoutError) as exc:
+            if attempt:raise
+            print("TRANSIENT_PUBLIC_FETCH_RETRY",url,type(exc).__name__,flush=True)
+            time.sleep(3)
     if len(data)>MAX_BYTES:raise RuntimeError("Public metadata response too large")
     print("SOURCE",url,"bytes",len(data),"sha256",sha256(data).hexdigest())
     return data.decode("utf-8-sig")
@@ -90,6 +101,8 @@ def main(asof):
         m=re.search(r"\bvar\s+"+name+r"\s*=\s*['\"]([^'\"]+)",cfg)
         return m.group(1) if m else "unknown"
     print("OFFICIAL_DEFAULT",var("mode"),var("season"))
+    history_keys=sorted(set(re.findall(r"[\'\"](\\d+_S19)[\'\"]\\s*:",cfg,re.I)))
+    print("S19_CONFIG_KEYS",history_keys)
     records=json.loads(get(INDEX))
     if not isinstance(records,list):raise RuntimeError("Unexpected public version index")
     selected=[]
