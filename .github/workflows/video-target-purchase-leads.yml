@@ -1,0 +1,52 @@
+name: Native target purchase candidate windows
+on:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/video-target-purchase-leads.yml'
+      - 'tools/board/extract_target_purchase_leads.py'
+  workflow_dispatch:
+    inputs:
+      secondary:
+        description: Include ambiguous 1057 window for comparison
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Ensure source decoder
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Extract fixed, short native candidate windows
+        shell: bash
+        env:
+          INCLUDE_SECONDARY: ${{ github.event_name == 'push' || inputs.secondary }}
+        run: |
+          set -euo pipefail
+          url='https://github.com/luozhiwei333/ChessCoachAndroid/releases/download/video-test-2026-12-29/Screenrecording_20261229_140022_com.tencent.jkchess.mp4'
+          source="$RUNNER_TEMP/match.mp4"
+          trap 'rm -f "$source"' EXIT
+          curl -fsSL --retry 2 --retry-delay 60 --connect-timeout 30 "$url" -o "$source"
+          args=()
+          if [[ "$INCLUDE_SECONDARY" == true ]]; then args+=(--secondary); fi
+          python3 tools/board/extract_target_purchase_leads.py "$source" "$RUNNER_TEMP/target-purchase-leads" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jcc-target-purchase-leads-native
+          path: ${{ runner.temp }}/target-purchase-leads
+          if-no-files-found: error
+          retention-days: 7

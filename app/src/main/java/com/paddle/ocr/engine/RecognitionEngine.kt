@@ -37,7 +37,7 @@ class RecognitionEngine(
         val phases = RecognitionStages.run(
             guard = guard,
             prepare = { RecPreprocessor.preprocessBatch(crops) },
-            infer = { ortManager.runRecognition(it.tensorData, it.shape) },
+            infer = { ortManager.runRecognition(it.tensorData, it.shape, guard) },
             decode = { (outputData, outputShape) -> CTCDecoder.decode(outputData, outputShape, characterList) },
         )
         val inputShape = phases.preprocessed.shape.map { it.toInt() }

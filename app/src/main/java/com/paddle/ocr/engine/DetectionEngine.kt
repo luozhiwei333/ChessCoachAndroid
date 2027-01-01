@@ -65,7 +65,7 @@ class DetectionEngine(
         val phases = RecognitionStages.runDetection(
             guard = guard,
             prepare = preprocessor,
-            infer = { ortManager.runDetection(it.tensorData, it.shape) },
+            infer = { ortManager.runDetection(it.tensorData, it.shape, guard) },
             postprocess = { preResult, (outputData, outputShape) ->
                 DBPostProcessor.process(
                     pred = outputData,

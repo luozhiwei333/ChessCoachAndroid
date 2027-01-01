@@ -74,20 +74,26 @@ class ORTSessionManager(
         }
     }
 
-    fun runDetection(input: FloatArray, shape: LongArray): Pair<FloatArray, LongArray> {
+    fun runDetection(input: FloatArray, shape: LongArray): Pair<FloatArray, LongArray> =
+        runDetection(input, shape, null)
+
+    internal fun runDetection(input: FloatArray, shape: LongArray, guard: OcrWorkGuard?): Pair<FloatArray, LongArray> {
         val session = detSession
             ?: throw OCRError.ModelLoadFailed("detection", Exception("Session not initialized"))
         val ortEnv = env
             ?: throw OCRError.ModelLoadFailed("detection", Exception("Environment not initialized"))
-        return runSession(ortEnv, session, detInputName, input, shape, "detection")
+        return runSession(ortEnv, session, detInputName, input, shape, "detection", guard)
     }
 
-    fun runRecognition(input: FloatArray, shape: LongArray): Pair<FloatArray, LongArray> {
+    fun runRecognition(input: FloatArray, shape: LongArray): Pair<FloatArray, LongArray> =
+        runRecognition(input, shape, null)
+
+    internal fun runRecognition(input: FloatArray, shape: LongArray, guard: OcrWorkGuard?): Pair<FloatArray, LongArray> {
         val session = recSession
             ?: throw OCRError.ModelLoadFailed("recognition", Exception("Session not initialized"))
         val ortEnv = env
             ?: throw OCRError.ModelLoadFailed("recognition", Exception("Environment not initialized"))
-        return runSession(ortEnv, session, recInputName, input, shape, "recognition")
+        return runSession(ortEnv, session, recInputName, input, shape, "recognition", guard)
     }
 
     fun release() {
@@ -119,13 +125,18 @@ class ORTSessionManager(
         input: FloatArray,
         shape: LongArray,
         modelName: String,
+        guard: OcrWorkGuard?,
     ): Pair<FloatArray, LongArray> {
+        val inferenceStart = System.nanoTime()
         val tensor = try {
             OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(input), shape)
         } catch (t: Throwable) {
             throw OCRError.InferenceFailed(modelName, t)
         }
         val result = try {
+            // Input creation may have consumed the remaining budget. The tensor
+            // is still closed even when this cooperative check aborts.
+            guard?.check("before_${modelName}_native")
             try {
                 session.run(mapOf(inputName to tensor))
             } catch (t: Throwable) {
@@ -136,6 +147,10 @@ class ORTSessionManager(
         }
 
         return try {
+            // Do not copy a possibly very large dense native result to Java
+            // after its frame expired. Abort outside the inference-error wrapper;
+            // the Result is nevertheless closed by the outer finally.
+            guard?.checkAfterNative(modelName == "detection", (System.nanoTime() - inferenceStart) / 1_000_000L)
             try {
                 val outputName = session.outputNames.iterator().next()
                 val ortValue = result.get(outputName)

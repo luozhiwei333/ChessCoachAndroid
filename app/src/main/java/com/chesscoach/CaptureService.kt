@@ -1108,6 +1108,13 @@ class CaptureService : Service() {
                 // Never start a full-frame inference while a local pair is queued or
                 // awaiting its main-thread callback. It would consume the next frame's budget.
                 if (req != null || probeRequest != null) return@launch
+                fun fullFrameAbortReason(): String? = LiveOcrBudget.fullFrameAbortReason(capturedAtElapsedMs,
+                    SystemClock.elapsedRealtime(), recognitionEnabled && !serviceDestroyed && probeRequest == null &&
+                        !boardCalibrationActive && !shopCalibrationActive && trial === frameTrialGate &&
+                        frameTrialGate.generation() == frameTrialGeneration && CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId))
+                fun checkFullFrameWork(checkpoint: String) {
+                    fullFrameAbortReason()?.let { throw com.paddle.ocr.engine.OcrWorkAborted(it, checkpoint) }
+                }
                 if (projection != null &&
                     CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId) &&
                     initialForegroundStatus == "target_game_foreground" && boardGameBuild.isNotBlank()
@@ -1117,6 +1124,10 @@ class CaptureService : Service() {
                         frameCaptureSessionId, boardGameBuild
                     )
                 }
+                // Leave preview/calibration and the isolated local probe untouched.
+                // Expired ordinary frames cannot publish, so do not spend their
+                // remaining time on HUD or board analysis before the OCR guard.
+                checkFullFrameWork("before_local_vision")
                 var hudPixels: MobileHudEvidence? = null
                 var trialBench: TrialBenchEvidence.Snapshot? = null
                 try {
@@ -1131,6 +1142,7 @@ class CaptureService : Service() {
                         captureFrameId, sourceBitmap.width, sourceBitmap.height, pixels
                     )
                     if (boardFrameTrusted) {
+                    checkFullFrameWork("before_board_vision")
                     // Reuse this exact MediaProjection frame and pixel buffer for unit
                     // detection, calibrated ground-point mapping, and the 37-cell scan.
                     // The resulting occupancy remains diagnostic-only.
@@ -1145,9 +1157,11 @@ class CaptureService : Service() {
                             boardGameBuild, geometry
                         )
                     }
+                    checkFullFrameWork("before_board_detection")
                     val rawCandidates = BoardUnitVision.detect(
                         sourceBitmap.width, sourceBitmap.height, pixels
                     )
+                    checkFullFrameWork("before_board_tracking")
                     val stableCandidates = boardUnitTemporalTracker.observe(
                         rawCandidates, capturedAtElapsedMs, captureFrameId, boardGameBuild,
                         sessionId = frameCaptureSessionId
@@ -1179,6 +1193,7 @@ class CaptureService : Service() {
                                 "reason=${positiveEvidenceResult.reason}"
                         )
                     }
+                    checkFullFrameWork("before_board_scan")
                     val boardScan = if (boardGeometry != null && emptyAppearance != null) {
                         BoardCellScanPipeline.scan(
                             frameId = captureFrameId,
@@ -1239,6 +1254,7 @@ class CaptureService : Service() {
                             log("VISUAL_TEMPLATE_DISABLED 缺少有效的国服S19视觉资源清单；棋子身份保持未知")
                         }
                     }
+                    checkFullFrameWork("before_board_diagnostics")
                     val analyzed = BoardVisionAnalyzer.analyze(
                         sourceBitmap.width, sourceBitmap.height, pixels, candidates,
                         championTemplates = portraitTemplates,
@@ -1272,6 +1288,10 @@ class CaptureService : Service() {
                         log("BOARD_CV_SKIPPED reason=$skipReason")
                     }
                 }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (aborted: com.paddle.ocr.engine.OcrWorkAborted) {
+                    throw aborted
                 } catch (visionError: Exception) {
                     log("BOARD_CV_ERROR ${visionError.message}")
                 }
@@ -1280,10 +1300,6 @@ class CaptureService : Service() {
                 ocrStartedAtElapsedMs = firstPassStart
                 var detectorMs = 0L
                 var recognitionMs = 0L
-                fun fullFrameAbortReason(): String? = LiveOcrBudget.fullFrameAbortReason(capturedAtElapsedMs,
-                    SystemClock.elapsedRealtime(), recognitionEnabled && !serviceDestroyed && probeRequest == null &&
-                        !boardCalibrationActive && !shopCalibrationActive && trial === frameTrialGate &&
-                        frameTrialGate.generation() == frameTrialGeneration && CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId))
                 fun mayRetryScreen() = recognitionEnabled && !boardCalibrationActive && !shopCalibrationActive &&
                     trial === frameTrialGate && frameTrialGate.generation() == frameTrialGeneration &&
                     CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId) &&

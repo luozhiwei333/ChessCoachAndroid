@@ -25,9 +25,11 @@ internal object LiveOcrBudget {
         "ocr_batch_l${lines.coerceIn(0,999)}_b${batches.coerceIn(0,999)}_m${maxBatch.coerceIn(0,4)}"
 
     fun abortDiagnostic(checkpoint: String): String {
-        val allowed = setOf("before_bitmap","before_detection","before_detection_inference",
-            "before_detection_postprocess","after_detection","before_crop_batch",
-            "before_crop","before_recognition","before_recognition_inference","before_recognition_decode",
+        val allowed = setOf("before_local_vision","before_board_vision","before_board_detection",
+            "before_board_tracking","before_board_scan","before_board_diagnostics",
+            "before_bitmap","before_detection","before_detection_inference",
+            "before_detection_native","before_detection_output","before_detection_postprocess","after_detection","before_crop_batch",
+            "before_crop","before_recognition","before_recognition_inference","before_recognition_native","before_recognition_output","before_recognition_decode",
             "after_recognition","after_all_batches","before_parse")
         return "ocr_abort_" + checkpoint.takeIf { it in allowed }.orEmpty().ifEmpty { "unknown" }
     }

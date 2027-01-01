@@ -54,10 +54,20 @@ internal class OcrWorkGuard(private val abortReason: () -> String?) {
         recordRecognitionPostprocess(postMs)
     }
 
-    fun check(checkpoint: String) {
-        abortReason()?.let {
-            throw OcrWorkAborted(it, checkpoint,
-                OcrCompletedTiming(detectionMs, recPreMs, recInferenceMs, recPostMs, recBatches))
-        }
+    // On native-return abort, count elapsed work through the native call once.
+    // Successful calls are still measured by the enclosing stage runner, which
+    // includes native-result extraction, so this adds nothing on success.
+    fun checkAfterNative(detection: Boolean, elapsedMs: Long) {
+        val reason = abortReason() ?: return
+        if (detection) recordDetectionPhase(elapsedMs) else recordRecognitionInference(elapsedMs)
+        abort(reason, if (detection) "before_detection_output" else "before_recognition_output")
     }
+
+    fun check(checkpoint: String) {
+        abortReason()?.let { abort(it, checkpoint) }
+    }
+
+    private fun abort(reason: String, checkpoint: String): Nothing =
+        throw OcrWorkAborted(reason, checkpoint,
+            OcrCompletedTiming(detectionMs, recPreMs, recInferenceMs, recPostMs, recBatches))
 }
