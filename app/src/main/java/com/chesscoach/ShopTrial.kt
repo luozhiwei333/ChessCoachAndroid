@@ -130,3 +130,22 @@ internal class ShopTrial {
         else GoldEvidence.DIFFERENT_CHANGE
     }
 }
+
+/** Main-thread status only. Never retain a prompt across sessions or calibration. */
+internal class TrialFeedback {
+    companion object { const val DURATION = 6000L }
+    private var owner: ShopTrial? = null
+    private var generation = -1L
+    private var since = 0L
+    private var message = ""
+
+    fun put(gate: ShopTrial, token: Long, now: Long, text: String) {
+        owner = gate
+        generation = token
+        since = now
+        message = text
+    }
+
+    fun read(gate: ShopTrial, token: Long, now: Long): String? =
+        message.takeIf { owner === gate && generation == token && now - since in 0L until DURATION }
+}

@@ -72,30 +72,67 @@ class CaptureService : Service() {
         pendingTrial = null
     }
 
-    private fun checkShopOnly() {
-        val gate = trial
+    private val trialFeedback = TrialFeedback()
+    private val refreshTrialStatus = Runnable { showTrialStatus() }
+
+    private fun showTrialStatus() {
+        val line = overlayText ?: return
+        val feedback = trialFeedback.read(trial, trial.generation(), SystemClock.elapsedRealtime())
+        line.textSize = if (feedback != null) 12f else
+            getSharedPreferences("coach_settings", MODE_PRIVATE).getInt("overlay_size", 13).coerceIn(10, 22).toFloat()
+        line.text = feedback ?: if (recognitionEnabled) "识别运行中" else "识别已暂停"
+    }
+
+    private fun trialNotice(message: String, code: String, checkOnly: Boolean = false) {
+        if (serviceDestroyed) return
+        val label = if (checkOnly) "检查" else "试购"
+        val owner = trial
+        val generation = owner.generation()
+        val now = SystemClock.elapsedRealtime()
+        val update = Runnable {
+            if (serviceDestroyed || trial !== owner || owner.generation() != generation) return@Runnable
+            trialFeedback.put(owner, generation, now, "$label · $message")
+            showTrialStatus()
+            mainHandler.removeCallbacks(refreshTrialStatus)
+            mainHandler.postDelayed(refreshTrialStatus, TrialFeedback.DURATION)
+        }
+        if (android.os.Looper.myLooper() == mainHandler.looper) update.run() else mainHandler.post(update)
+        recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
+            AgentDiagnosticEvent.Outcome.UNKNOWN, when {
+                message.contains("画面已过期") -> "shop_feedback_expired"
+                message.contains("五格名称") -> "shop_feedback_names_missing"
+                message.contains("未可靠读到金币") -> "shop_feedback_gold_missing"
+                message.contains("无障碍服务") -> "shop_feedback_disconnected"
+                else -> code
+            })
+        log((if (checkOnly) "SHOP_TRIAL_CHECK " else "SHOP_TRIAL ") + message)
+    }
+
+    private fun shopStatus(gate: ShopTrial): String {
         val status = gate.inspect(SystemClock.elapsedRealtime()) {
             gate === trial && captureSessionId == it.offer.session &&
                 LatestAgentFrameStore.isCurrent(it.frame, it.offer.session)
         }
-        val message = when {
+        return when {
             !recognitionEnabled -> "请先开启识别"
             !ChessCoachAccessibilityService.isConnected() -> "无障碍服务未连接"
             !ChessCoachAccessibilityService.isTargetGameForeground() -> "未确认游戏处于前台"
             boardCalibrationActive || shopCalibrationActive -> "请先完成校准"
             else -> status
         }
-        log("SHOP_TRIAL_CHECK $message")
-        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    private fun checkShopOnly() {
+        recordAgentDiagnostic(AgentDiagnosticEvent.Category.CAPTURE, AgentDiagnosticEvent.Outcome.STARTED, "shop_check_pressed")
+        val message = shopStatus(trial)
+        trialNotice(message, "shop_check_feedback", checkOnly = true)
     }
 
     private fun tryShopOnce() {
         val gate = trial
         val sample = gate.latestSample
-        fun notice(message: String) {
-            log("SHOP_TRIAL $message")
-            if (!serviceDestroyed) android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
-        }
+        recordAgentDiagnostic(AgentDiagnosticEvent.Category.CAPTURE, AgentDiagnosticEvent.Outcome.STARTED, "shop_trial_pressed")
+        fun notice(message: String, code: String = "shop_trial_feedback") = trialNotice(message, code)
         if (trialDispatchInFlight != null || pendingTrial != null)
             return notice("上一次试购仍在等待结果，禁止重复点击")
         fun active(): Boolean = sample != null && trial === gate && gate.latestSample === sample &&
@@ -105,12 +142,12 @@ class CaptureService : Service() {
             gate.valid(sample, SystemClock.elapsedRealtime()) &&
             ChessCoachAccessibilityService.isTargetGameForeground()
         when (gate.press(sample?.takeIf { active() }, SystemClock.elapsedRealtime())) {
-            ShopTrial.Decision.BLOCKED -> return notice("等待前台对局、可靠金币、完整商店和实际价格")
+            ShopTrial.Decision.BLOCKED -> return notice(shopStatus(gate).takeUnless { it.startsWith("第一格") } ?: "画面或报价失效，未点击", "shop_trial_blocked")
             ShopTrial.Decision.LOCKED -> return notice("本轮试购已锁定，暂停再开启才能重试")
             ShopTrial.Decision.WAIT -> return notice("请等待新画面后再次确认")
             ShopTrial.Decision.REVIEW -> {
                 val item = sample?.offer ?: return
-                return notice("第一格 ${item.name}，花费 ${item.cost} 金币。6 秒内再按一次试购")
+                return notice("第一格 ${item.name}，花费 ${item.cost} 金币。6 秒内再按一次试购", "shop_trial_review")
             }
             ShopTrial.Decision.SEND -> Unit
         }
@@ -1209,7 +1246,11 @@ class CaptureService : Service() {
                 )
                 val frameAgeMs = (SystemClock.elapsedRealtime() - capturedAtElapsedMs).coerceAtLeast(0L)
                 val publicationResult = gateRejection
-                var trialBlocker = "等待可用的对局画面"
+                var trialBlocker = when (publicationResult) {
+                    "capture_frame_expired" -> "画面已过期（${frameAgeMs}毫秒），未点击"
+                    "hud_not_likely_game_screen" -> "未确认对局画面，未点击"
+                    else -> "等待可用的对局画面"
+                }
                 var trialCandidate: ShopTrial.Sample? = null
                 if (publicationResult == null && agentFrame != null && trial === frameTrialGate &&
                     frameTrialGate.generation() == frameTrialGeneration && agentHud.isLikelyGameScreen) {
@@ -1285,8 +1326,7 @@ class CaptureService : Service() {
                                 if (message != null) {
                                     pendingTrial = null
                                     log("SHOP_TRIAL_BENCH state=${benchChange.name}; diagnostic_only=true; identity_unverified=true")
-                                    log("SHOP_TRIAL $message")
-                                    android.widget.Toast.makeText(this@CaptureService, message, android.widget.Toast.LENGTH_LONG).show()
+                                    trialNotice(message, "shop_trial_observed")
                                 }
                             }
                         }
@@ -1906,7 +1946,10 @@ class CaptureService : Service() {
                         setLineSpacing(dp(3).toFloat(), 1.04f)
                         includeFontPadding = false
                         gravity = Gravity.START
-                        minWidth = dp(190)
+                        // Reserve the feedback area before a press so the buttons stay put.
+                        minWidth = dp(260)
+                        minLines = 2
+                        maxLines = 3
                         maxWidth = dp(290)
                         setPadding(dp(2), dp(2), dp(2), dp(8))
                     }
@@ -1979,8 +2022,7 @@ class CaptureService : Service() {
 
                 val panel = overlay ?: return@post
                 panel.background = createOverlayBackground(alphaPercent)
-                overlayText?.textSize = textSize
-                overlayText?.text = if (recognitionEnabled) "识别运行中" else "识别已暂停"
+                showTrialStatus()
                 val controls = if (panel.childCount >= 3) panel.getChildAt(2) as? LinearLayout else null
                 val recognition = controls?.getChildAt(0) as? Button
                 recognition?.text = if (recognitionEnabled) "暂停识别" else "开始识别"
@@ -2541,6 +2583,7 @@ class CaptureService : Service() {
 
         val engineToRelease = paddleOcrEngine
         paddleOcrEngine = null
+        mainHandler.removeCallbacks(refreshTrialStatus)
         serviceScope.cancel()
         if (engineToRelease != null) {
             CoroutineScope(Dispatchers.IO).launch {

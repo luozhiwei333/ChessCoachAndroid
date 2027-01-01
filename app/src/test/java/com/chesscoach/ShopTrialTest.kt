@@ -154,4 +154,23 @@ class ShopTrialTest {
         gate.publish(first, 0)
         assertEquals(false, gate.inspect(1100) { true }.contains("贾克斯"))
     }
+
+    @Test fun feedbackSurvivesRedrawButExpiresAndIsReplaced() {
+        val status = TrialFeedback()
+        val gate = ShopTrial()
+        status.put(gate, 0, 100, "check")
+        assertEquals("check", status.read(gate, 0, 250))
+        status.put(gate, 0, 500, "blocked")
+        assertEquals("blocked", status.read(gate, 0, 6100))
+        assertEquals(null, status.read(gate, 0, 6500))
+    }
+
+    @Test fun feedbackCannotCrossTrialOrCalibration() {
+        val status = TrialFeedback()
+        val gate = ShopTrial()
+        status.put(gate, gate.generation(), 100, "review")
+        assertEquals(null, status.read(ShopTrial(), 0, 200))
+        gate.invalidate()
+        assertEquals(null, status.read(gate, gate.generation(), 200))
+    }
 }
