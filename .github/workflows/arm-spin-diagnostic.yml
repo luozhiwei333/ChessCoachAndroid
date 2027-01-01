@@ -11,7 +11,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,3 +26,168 @@ jobs:
           echo "5736e3c7a23153478b62c60937fd5224eee267c59e077c053957d90c6736469e  opencv.aar" | sha256sum -c -
           echo "30e594a4b9246fe3ca25768570e90f71e6d33ceb7b7dd72f92dcd7c267611d3f  ort.aar" | sha256sum -c -
           python3 "$GITHUB_WORKSPACE/tools/arm_spin/native_check.py" .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compile isolated ARM diagnostic without deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/spin-arm"
+          cp -a tools/arm_spin/project "$D"
+          mkdir "$D/libs"
+          cp "$RUNNER_TEMP/ort.aar" "$D/libs"
+          CTC=app/src/main/java/com/paddle/ocr/postprocess/CTCDecoder.kt
+          test "$(git hash-object "$CTC")" = feb56d005c20562e101246b642c43453e4102ecf
+          cp "$CTC" "$D/src/main/java/"
+          bash scripts/download_ppocrv6_models.sh
+          python3 -m pip install --quiet PyYAML==6.0.2
+          python3 tools/arm_spin/assets.py stage "$D/src/main/assets"
+          cp -a "$D" "$RUNNER_TEMP/spin-art"
+          gradle --no-daemon -p "$D" assembleDebug
+          APK="$(find "$D/build/outputs/apk/debug" -name '*.apk' -type f)"
+          test -f "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          SIGN="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$SIGN" verify "$APK"
+          "$AAPT" dump badging "$APK" > "$D/pkg"
+          grep -F "package: name='com.chesscoach.armspin' versionCode='1' versionName='1.0-diagnostic'" "$D/pkg"
+          grep -F "launchable-activity: name='com.chesscoach.armspin.ProbeActivity'" "$D/pkg"
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$D/xml"
+          ! grep -Eq 'E: (uses-permission|permission|queries|activity-alias|receiver|service|instrumentation|provider)' "$D/xml" || exit 1
+          test "$(grep -c 'E: activity (' "$D/xml")" = 1
+          python3 tools/arm_spin/native_check.py "$RUNNER_TEMP" "$APK"
+          python3 tools/arm_spin/assets.py arm "$APK"
+          echo "ARM_COMPILE_ONLY_OK bytes=$(stat -c%s "$APK")"
+      - name: Compile same runner for x86 Android correctness only
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/spin-art"
+          sed -i 's/arm64-v8a/x86_64/g;s/applicationId = "com.chesscoach.armspin"/applicationId = "com.chesscoach.armspin.art"/' "$D/build.gradle.kts"
+          cp tools/arm_spin/ProbeInstrumentation.kt "$D/src/main/java/"
+          echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:allowBackup="false"/><instrumentation android:name="com.chesscoach.armspin.ProbeInstrumentation" android:targetPackage="com.chesscoach.armspin.art"/></manifest>' > "$D/src/main/AndroidManifest.xml"
+          gradle --no-daemon -p "$D" assembleDebug
+          APK="$(find "$D/build/outputs/apk/debug" -name '*.apk' -type f)"
+          python3 tools/arm_spin/assets.py x86 "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$D/xml"
+          ! grep -Eq 'E: (uses-permission|permission|queries|activity|receiver|service|provider)' "$D/xml" || exit 1
+      - name: Require native KVM and sufficient free runner storage before downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          if ! test -c /dev/kvm; then
+            echo "ANDROID_ART_BLOCKED no KVM device; no slow/paid fallback"
+            exit 1
+          fi
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+            echo "ANDROID_ART_BLOCKED inaccessible KVM device"
+            exit 1
+          fi
+          test "$(df -Pk "$RUNNER_TEMP" | awk 'NR==2 {print $4}')" -ge 7340032
+      - name: Install only the verified missing host emulator library if needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          # First run compiled and verified the APK, installed the pinned image,
+          # then qemu failed to load libpulse.so.0 even with guest audio disabled.
+          # Ubuntu noble's signed libpulse0 provides that loader dependency.
+          if ! ldconfig -p | grep -F 'libpulse.so.0'; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          ldconfig -p | grep -F 'libpulse.so.0'
+      - name: Install official API35 default x86_64 image and verify emulator acceleration
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/spin-art"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          IMAGE="system-images;android-35;default;x86_64"
+          # Runtime download only after KVM gate. The SDK manager validates official packages.
+          # The runner's pre-accepted Android SDK licenses must suffice; no interactive steps.
+          timeout --kill-after=15s 10m "$SDKMANAGER" --install emulator "$IMAGE"
+          PROPS="$ANDROID_HOME/system-images/android-35/default/x86_64/source.properties"
+          grep -Eq '^Pkg.Revision=2([.]0)*$' "$PROPS"
+          grep -E '^(Pkg.Revision|AndroidVersion.ApiLevel|SystemImage.Abi|SystemImage.TagId)=' "$PROPS"
+          "$ANDROID_HOME/emulator/emulator" -version
+          "$ANDROID_HOME/emulator/emulator" -accel-check | tee "$D/accel.txt"
+          grep -Ei 'KVM.*installed and usable' "$D/accel.txt"
+      - name: Boot official emulator and execute only the OCR instrumentation
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/spin-art"
+          export ANDROID_AVD_HOME="$D/avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          AVDMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/avdmanager' -type f | sort -V | tail -n 1)"
+          test -x "$AVDMANAGER"
+          IMAGE="system-images;android-35;default;x86_64"
+          printf 'no\n' | "$AVDMANAGER" create avd --force --name compact-art \
+            --package "$IMAGE" --path "$ANDROID_AVD_HOME/compact-art.avd"
+          EMU="$ANDROID_HOME/emulator/emulator"
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          SERIAL=emulator-5554
+          "$ADB" start-server
+          "$EMU" -avd compact-art -port 5554 -no-window -no-audio -no-boot-anim \
+            -no-snapshot -accel on -gpu swiftshader -memory 4096 -cores 2 > "$D/emulator.log" 2>&1 &
+          EMU_PID=$!
+          cleanup() {
+            timeout 15s "$ADB" -s "$SERIAL" emu kill >/dev/null 2>&1 || true
+            kill "$EMU_PID" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          # Bounded boot. No software fallback.
+          deadline=$((SECONDS + 240))
+          booted=0
+          while (( SECONDS < deadline )); do
+            if ! kill -0 "$EMU_PID" 2>/dev/null; then
+              echo "ANDROID_ART_BLOCKED emulator exited before boot"; exit 1
+            fi
+            boot="$(timeout 8s "$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if test "$boot" = 1 && timeout 8s "$ADB" -s "$SERIAL" shell pm path android >/dev/null 2>&1; then
+              booted=1; break
+            fi
+            sleep 3
+          done
+          test "$booted" = 1 || { echo "ANDROID_ART_BLOCKED emulator boot timeout"; exit 1; }
+          prop() { timeout 10s "$ADB" -s "$SERIAL" shell getprop "$1" | tr -d '\r'; }
+          test "$(prop ro.product.cpu.abi)" = x86_64
+          test "$(prop ro.build.version.sdk)" = 35
+          if test "$(prop ro.kernel.qemu)" != 1 && test "$(prop ro.boot.qemu)" != 1; then
+            echo "ANDROID_ART_BLOCKED not a verified emulator"; exit 1
+          fi
+          APK="$(find "$D/build/outputs/apk/debug" -maxdepth 1 -name '*.apk' -type f)"
+          test -f "$APK"
+          timeout --kill-after=10s 90s "$ADB" -s "$SERIAL" install "$APK"
+          # Installation, native loader, inference, malformed results, ownership and
+          # instrumentation must really succeed. No user phone/test service involved.
+          timeout --kill-after=10s 4m "$ADB" -s "$SERIAL" shell am instrument -w -r \
+            com.chesscoach.armspin.art/com.chesscoach.armspin.ProbeInstrumentation \
+            > "$D/instrumentation.txt"
+          python3 - "$D/instrumentation.txt" <<'PY'
+          import sys, re
+          lines = open(sys.argv[1]).read().splitlines()
+          reports = [s for s in lines if s.startswith("INSTRUMENTATION_RESULT: spin=")]
+          assert len(reports)==1
+          result = reports[0].split("spin=",1)[1]
+          if re.fullmatch(r"SPIN_V1 [A-Za-z_0-9= /,]+", result):
+              print(result, flush=True)
+          assert re.fullmatch(r"SPIN_V1 abi=x86_64 sdk=35 PASS calls=40 cross=35 off=20 same=30 second_run_ns=(?:[1-9]\d*,){4}[1-9]\d*(?:/(?:[1-9]\d*,){4}[1-9]\d*){3}", result)
+          assert [s for s in lines if s.startswith("INSTRUMENTATION_CODE:")] == ["INSTRUMENTATION_CODE: -1"]
+          PY
+      - name: Remove temporary builds and models
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/spin-arm" "$RUNNER_TEMP/spin-art"
