@@ -3,6 +3,15 @@ package com.chesscoach
 /** Scheduling only. Publication and trial eligibility still check the original frame time. */
 internal object LiveOcrBudget {
     const val DETECTOR_LONG_EDGE = 1088
+    // Reserve 150ms after inference for parser/publication. Existing independent
+    // 1500ms maximum still governs frame acceptance.
+    const val FULL_FRAME_INFERENCE_LIMIT_MS = 1350L
+    fun fullFrameAbortReason(captured: Long, now: Long, contextActive: Boolean): String? = when {
+        !contextActive -> "ocr_context_changed"
+        captured < 0L || now < captured -> "ocr_clock_invalid"
+        now - captured > FULL_FRAME_INFERENCE_LIMIT_MS -> "ocr_budget_exhausted"
+        else -> null
+    }
 
     // Reserve 350ms for HUD, shop validation and publication. Never retry on a clock reversal.
     fun mayRetry(captured: Long, started: Long, now: Long): Boolean {

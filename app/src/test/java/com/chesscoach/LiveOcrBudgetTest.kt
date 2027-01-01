@@ -20,6 +20,13 @@ class LiveOcrBudgetTest {
         assertFalse(LiveOcrBudget.mayRetry(1000, 1200, 1100))
     }
 
+    @Test fun fullFrameWorkUsesMonotonicDeadlineAndActiveContext() {
+        assertEquals(null, LiveOcrBudget.fullFrameAbortReason(1000,2350,true))
+        assertEquals("ocr_budget_exhausted", LiveOcrBudget.fullFrameAbortReason(1000,2351,true))
+        assertEquals("ocr_clock_invalid",LiveOcrBudget.fullFrameAbortReason(1000,999,true))
+        assertEquals("ocr_context_changed",LiveOcrBudget.fullFrameAbortReason(1000,1100,false))
+    }
+
     @Test fun timingHasBoundedFields() {
         assertEquals("ocr_pre_100_det_1150_rec_900_rest_152", LiveOcrBudget.diagnostic(100,1150,900,2302))
         assertEquals("ocr_pre_0_det_9999_rec_0_rest_0", LiveOcrBudget.diagnostic(-1,10000,0,20))

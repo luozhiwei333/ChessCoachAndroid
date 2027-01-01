@@ -53,6 +53,10 @@ class PaddleOcrEngine(context: Context) {
         checkNotNull(engine) { "PP-OCRv6 is not initialized" }.recognize(bitmap)
     }
 
+    internal suspend fun recognizeGuarded(bitmap: Bitmap, abortReason: () -> String?): OCRRunResult = sessionLock.withLock {
+        checkNotNull(engine) { "PP-OCRv6 is not initialized" }.recognizeGuarded(bitmap, abortReason)
+    }
+
     internal suspend fun recognizeLine(source: Bitmap, box: MobileHudCrop): Pair<String, Float>? =
         recognizeLineBounds(source, box.left, box.top, box.right, box.bottom)
 

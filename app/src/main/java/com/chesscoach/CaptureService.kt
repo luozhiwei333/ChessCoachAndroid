@@ -1278,6 +1278,10 @@ class CaptureService : Service() {
                 ocrStartedAtElapsedMs = firstPassStart
                 var detectorMs = 0L
                 var recognitionMs = 0L
+                fun fullFrameAbortReason(): String? = LiveOcrBudget.fullFrameAbortReason(capturedAtElapsedMs,
+                    SystemClock.elapsedRealtime(), recognitionEnabled && !serviceDestroyed && probeRequest == null &&
+                        !boardCalibrationActive && !shopCalibrationActive && trial === frameTrialGate &&
+                        frameTrialGate.generation() == frameTrialGeneration && CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId))
                 fun mayRetryScreen() = recognitionEnabled && !boardCalibrationActive && !shopCalibrationActive &&
                     trial === frameTrialGate && frameTrialGate.generation() == frameTrialGeneration &&
                     CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId) &&
@@ -1291,7 +1295,7 @@ class CaptureService : Service() {
 
                 if (paddle != null && paddle.isReady) {
                     try {
-                        val result = paddle.recognize(sourceBitmap)
+                        val result = paddle.recognizeGuarded(sourceBitmap, ::fullFrameAbortReason)
                         detectorMs = result.detectionTimeMs.toLong()
                         recognitionMs = result.recognitionTimeMs.toLong()
                         selectedLines = result.results.map { item ->
@@ -1313,7 +1317,7 @@ class CaptureService : Service() {
                             enlargedBitmap = createUpscaledBitmapIfMemorySafe(sourceBitmap)
                             if (enlargedBitmap != null && mayRetryScreen()) {
                             val retryBitmap = enlargedBitmap ?: sourceBitmap
-                            val retry = paddle.recognize(retryBitmap)
+                            val retry = paddle.recognizeGuarded(retryBitmap, ::fullFrameAbortReason)
                             val retryLines = retry.results.map { item ->
                                 val points = item.box.points
                                 OcrLine(
@@ -1356,6 +1360,8 @@ class CaptureService : Service() {
                         }
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
+                    } catch (aborted: com.paddle.ocr.engine.OcrWorkAborted) {
+                        throw aborted
                     } catch (paddleError: Exception) {
                         if (!mayRetryScreen()) {
                             frameTrialGate.publish(null, frameTrialGeneration, "识别失败，已跳过超时重读")
@@ -1387,6 +1393,7 @@ class CaptureService : Service() {
                     trial === frameTrialGate && frameTrialGate.generation() == frameTrialGeneration &&
                     CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId)
                 if (!frameActive()) return@launch
+                fullFrameAbortReason()?.let { throw com.paddle.ocr.engine.OcrWorkAborted(it,"before_parse") }
                 var agentHud = HudObservationParser.parseFrame(
                     selectedLines, selectedWidth, selectedHeight, capturedAtElapsedMs,
                     captureFrameId, hudPixels
@@ -1733,6 +1740,16 @@ class CaptureService : Service() {
                 showOverlay("设备内存不足\\n识别已暂停，请重新启动")
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
+            } catch (aborted: com.paddle.ocr.engine.OcrWorkAborted) {
+                val age = (SystemClock.elapsedRealtime()-capturedAtElapsedMs).coerceAtLeast(0L)
+                if (trial === frameTrialGate && frameTrialGate.generation() == frameTrialGeneration &&
+                    CaptureSessionPolicy.isCurrent(frameCaptureSessionId,captureSessionId)) {
+                    frameTrialGate.publish(null,frameTrialGeneration,"全屏识别已中止，等待新画面")
+                    LatestAgentFrameStore.clear()
+                }
+                recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
+                    AgentDiagnosticEvent.Outcome.REJECTED,aborted.reasonCode,age)
+                log("OCR_WORK_ABORTED checkpoint=${aborted.checkpoint} ageMs=$age reason=${aborted.reasonCode}")
             } catch (e: Exception) {
                 log("识别启动/推理异常：${e.message}")
                 showOverlay("教练运行中\\n画面识别暂不可用")

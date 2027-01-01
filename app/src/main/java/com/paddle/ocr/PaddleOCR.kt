@@ -79,6 +79,11 @@ class PaddleOCR private constructor(
         return recognizeResult { engine.run(bitmap) }
     }
 
+    internal suspend fun recognizeGuarded(bitmap: Bitmap, abortReason: () -> String?): OCRRunResult {
+        if (bitmap.width == 0 || bitmap.height == 0) throw OCRError.InvalidImage()
+        return recognizeResult { engine.runGuarded(bitmap, abortReason) }
+    }
+
     // ChessCoach extension for pre-located single-line crops.
     internal suspend fun recognizeLine(bitmap: Bitmap): Pair<String, Float>? =
         withContext(Dispatchers.IO) { engine.recognizeLine(bitmap) }

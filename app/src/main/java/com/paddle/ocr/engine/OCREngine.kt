@@ -51,9 +51,13 @@ class OCREngine(
         recognitionEngine = RecognitionEngine(ortManager, configured.characterList)
     }
 
-    fun run(bitmap: Bitmap): OCREngineResult {
+    fun run(bitmap: Bitmap): OCREngineResult = runGuarded(bitmap) { null }
+
+    internal fun runGuarded(bitmap: Bitmap, abortReason: () -> String?): OCREngineResult {
+        val guard = OcrWorkGuard(abortReason)
+        guard.check("before_bitmap")
         val srcMat = BitmapUtils.bitmapToBGRMat(bitmap)
-        return runWithOwnedMat(srcMat)
+        return runWithOwnedMat(srcMat, guard)
     }
 
     // ChessCoach extension: the caller already located a single small line.
@@ -76,17 +80,19 @@ class OCREngine(
         return runWithOwnedMat(srcMat)
     }
 
-    private fun runWithOwnedMat(srcMat: org.opencv.core.Mat): OCREngineResult {
+    private fun runWithOwnedMat(srcMat: org.opencv.core.Mat, guard: OcrWorkGuard = OcrWorkGuard { null }): OCREngineResult {
         return try {
-            run(srcMat)
+            run(srcMat, guard)
         } finally {
             srcMat.release()
         }
     }
 
-    private fun run(srcMat: org.opencv.core.Mat): OCREngineResult {
+    private fun run(srcMat: org.opencv.core.Mat, guard: OcrWorkGuard): OCREngineResult {
         val totalStart = System.currentTimeMillis()
+        guard.check("before_detection")
         val detResult = detectionEngine.detect(srcMat)
+        guard.check("after_detection")
         val boxes = detResult.boxes
 
         if (boxes.isEmpty()) {
@@ -120,23 +126,26 @@ class OCREngine(
 
         var i = 0
         while (i < sortedBoxes.size) {
+            guard.check("before_crop_batch")
             val batchCrops = mutableListOf<org.opencv.core.Mat>()
             val batchBoxIndices = mutableListOf<Int>()
             var next = i
-            while (next < sortedBoxes.size && batchCrops.size < batchSize) {
-                val crop = QuadTextCrop.crop(srcMat, sortedBoxes[next])
-                if (crop.rows() > 0 && crop.cols() > 0) {
-                    batchCrops.add(crop)
-                    batchBoxIndices.add(next)
-                } else {
-                    crop.release()
-                }
-                next++
-            }
-
             try {
+                while (next < sortedBoxes.size && batchCrops.size < batchSize) {
+                    guard.check("before_crop")
+                    val crop = QuadTextCrop.crop(srcMat, sortedBoxes[next])
+                    if (crop.rows() > 0 && crop.cols() > 0) {
+                        batchCrops.add(crop)
+                        batchBoxIndices.add(next)
+                    } else {
+                        crop.release()
+                    }
+                    next++
+                }
                 if (batchCrops.isNotEmpty()) {
+                    guard.check("before_recognition")
                     val batchResult = recognitionEngine.recognize(batchCrops)
+                    guard.check("after_recognition")
                     totalRecPreMs += batchResult.preprocessMs
                     totalRecInfMs += batchResult.inferenceMs
                     totalRecPostMs += batchResult.postprocessMs
@@ -166,6 +175,7 @@ class OCREngine(
             i = next
         }
 
+        guard.check("after_all_batches")
         val totalElapsed = System.currentTimeMillis() - totalStart
         val pipelineOverhead = totalElapsed - detResult.timeMs - totalRecMs
 
