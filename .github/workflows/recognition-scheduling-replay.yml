@@ -1,0 +1,48 @@
+name: Replay same-frame exact recognition scheduling
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/recognition-scheduling-replay.yml'
+      - 'tools/shop/replay_recognition_scheduling.py'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: recognition-scheduling-replay-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch verified native candidate windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --connect-timeout 30 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18359981046/zip" \
+            -o "$RUNNER_TEMP/jcc-purchase.zip"
+          echo "097fbbea4f3e8b73872258caacfded5fba4c038f1507e49f51bb12e420931edc  $RUNNER_TEMP/jcc-purchase.zip" | sha256sum -c -
+      - name: Compare exact within-frame inputs and bounded width schedules
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/download_ppocrv6_models.sh
+          python3 -m pip install --quiet numpy==1.26.4 opencv-python-headless==4.10.0.84 onnxruntime==1.21.1 onnx==1.17.0 PyYAML==6.0.2 "Pillow>=10,<12"
+          python3 tools/shop/replay_recognition_scheduling.py "$RUNNER_TEMP/jcc-purchase.zip" --threads 2
