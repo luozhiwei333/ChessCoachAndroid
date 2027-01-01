@@ -1,0 +1,54 @@
+ca74e9b40c91614f35cfbeb197c9e2f2b3ee0655 / run53168656933 / job164645444440 / isolated balanced synthetic-recorded-frame x86 ART anonymous report
+FULL_OCR_SPIN_ART v1 OpenCV=4.5.3 ORT=1.21.1 sdk=35 abi=x86_64 permissions=0
+assets_sha256=PASS count=6 dictionary=18709
+fixture=input_1280x576 det_edge=1088 threads=4 spinning=default,off,off,default guarded_equal_width=true offline_completion_only=true
+BLOCK id=b0 threads=4 spinning=default config_verified=true engine_load_ms=1544
+expired_guard=PASS checkpoint=before_bitmap native_calls=0
+FRAME id=b0_p0_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=99 det_inf=1188 det_post=52 rec_pre=154 rec_inf=3271 rec_post=161 ort_input=19 ort_native=3159 ort_output=113 ort_calls=50/50/50 elapsed=5034
+REFERENCE id=b0_p0_f0
+FRAME id=b0_p1_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=49 det_inf=678 det_post=32 rec_pre=96 rec_inf=2451 rec_post=11 ort_input=6 ort_native=2318 ort_output=147 ort_calls=50/50/50 elapsed=3416
+PARITY scope=baseline id=b0_p1_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b0_p2_f1 lines=57 batches=54 max_batch=2 empty=0 gate85=43 gate90=42 det_shape=480x1088 det_pre=42 det_inf=514 det_post=51 rec_pre=132 rec_inf=3026 rec_post=44 ort_input=7 ort_native=2892 ort_output=148 ort_calls=54/54/54 elapsed=3922
+REFERENCE id=b0_p2_f1
+FRAME id=b0_p3_f2 lines=48 batches=47 max_batch=2 empty=0 gate85=33 gate90=33 det_shape=480x1088 det_pre=24 det_inf=501 det_post=25 rec_pre=113 rec_inf=1882 rec_post=5 ort_input=5 ort_native=1811 ort_output=86 ort_calls=47/47/47 elapsed=2654
+REFERENCE id=b0_p3_f2
+BLOCK id=b1 threads=4 spinning=off config_verified=true engine_load_ms=443
+expired_guard=PASS checkpoint=before_bitmap native_calls=0
+FRAME id=b1_p0_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=31 det_inf=291 det_post=15 rec_pre=5 rec_inf=1014 rec_post=1 ort_input=10 ort_native=988 ort_output=42 ort_calls=50/50/50 elapsed=1443
+PARITY scope=baseline id=b1_p0_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+CANDIDATE_REFERENCE id=b1_p0_f0
+FRAME id=b1_p1_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=53 det_inf=261 det_post=10 rec_pre=10 rec_inf=919 rec_post=1 ort_input=5 ort_native=898 ort_output=37 ort_calls=50/50/50 elapsed=1330
+PARITY scope=baseline id=b1_p1_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+PARITY scope=candidate id=b1_p1_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b1_p2_f1 lines=57 batches=54 max_batch=2 empty=0 gate85=43 gate90=42 det_shape=480x1088 det_pre=48 det_inf=227 det_post=11 rec_pre=8 rec_inf=1010 rec_post=3 ort_input=6 ort_native=982 ort_output=45 ort_calls=54/54/54 elapsed=1387
+PARITY scope=baseline id=b1_p2_f1 lines_a=57 lines_b=57 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+CANDIDATE_REFERENCE id=b1_p2_f1
+FRAME id=b1_p3_f2 lines=48 batches=47 max_batch=2 empty=0 gate85=33 gate90=33 det_shape=480x1088 det_pre=49 det_inf=243 det_post=9 rec_pre=7 rec_inf=802 rec_post=0 ort_input=4 ort_native=784 ort_output=31 ort_calls=47/47/47 elapsed=1175
+PARITY scope=baseline id=b1_p3_f2 lines_a=48 lines_b=48 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+CANDIDATE_REFERENCE id=b1_p3_f2
+BLOCK id=b2 threads=4 spinning=off config_verified=true engine_load_ms=413
+expired_guard=PASS checkpoint=before_bitmap native_calls=0
+FRAME id=b2_p0_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=43 det_inf=251 det_post=10 rec_pre=4 rec_inf=911 rec_post=1 ort_input=4 ort_native=887 ort_output=38 ort_calls=50/50/50 elapsed=1294
+PARITY scope=baseline id=b2_p0_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+PARITY scope=candidate id=b2_p0_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b2_p1_f2 lines=48 batches=47 max_batch=2 empty=0 gate85=33 gate90=33 det_shape=480x1088 det_pre=47 det_inf=298 det_post=8 rec_pre=4 rec_inf=811 rec_post=1 ort_input=4 ort_native=791 ort_output=33 ort_calls=47/47/47 elapsed=1237
+PARITY scope=baseline id=b2_p1_f2 lines_a=48 lines_b=48 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+PARITY scope=candidate id=b2_p1_f2 lines_a=48 lines_b=48 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b2_p2_f1 lines=57 batches=54 max_batch=2 empty=0 gate85=43 gate90=42 det_shape=480x1088 det_pre=47 det_inf=229 det_post=10 rec_pre=6 rec_inf=1002 rec_post=1 ort_input=5 ort_native=975 ort_output=41 ort_calls=54/54/54 elapsed=1372
+PARITY scope=baseline id=b2_p2_f1 lines_a=57 lines_b=57 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+PARITY scope=candidate id=b2_p2_f1 lines_a=57 lines_b=57 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b2_p3_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=44 det_inf=231 det_post=9 rec_pre=10 rec_inf=1045 rec_post=5 ort_input=6 ort_native=1011 ort_output=47 ort_calls=50/50/50 elapsed=1419
+PARITY scope=baseline id=b2_p3_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+PARITY scope=candidate id=b2_p3_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+BLOCK id=b3 threads=4 spinning=default config_verified=true engine_load_ms=466
+expired_guard=PASS checkpoint=before_bitmap native_calls=0
+FRAME id=b3_p0_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=47 det_inf=539 det_post=23 rec_pre=125 rec_inf=2303 rec_post=9 ort_input=4 ort_native=2207 ort_output=115 ort_calls=50/50/50 elapsed=3135
+PARITY scope=baseline id=b3_p0_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b3_p1_f2 lines=48 batches=47 max_batch=2 empty=0 gate85=33 gate90=33 det_shape=480x1088 det_pre=48 det_inf=521 det_post=19 rec_pre=118 rec_inf=1810 rec_post=16 ort_input=4 ort_native=1693 ort_output=132 ort_calls=47/47/47 elapsed=2612
+PARITY scope=baseline id=b3_p1_f2 lines_a=48 lines_b=48 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b3_p2_f1 lines=57 batches=54 max_batch=2 empty=0 gate85=43 gate90=42 det_shape=480x1088 det_pre=33 det_inf=535 det_post=20 rec_pre=120 rec_inf=2284 rec_post=9 ort_input=30 ort_native=2113 ort_output=161 ort_calls=54/54/54 elapsed=3100
+PARITY scope=baseline id=b3_p2_f1 lines_a=57 lines_b=57 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b3_p3_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=51 det_inf=503 det_post=19 rec_pre=101 rec_inf=2070 rec_post=39 ort_input=5 ort_native=1920 ort_output=162 ort_calls=50/50/50 elapsed=2874
+PARITY scope=baseline id=b3_p3_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+RESULT=PASS
+FULL_OCR_SPIN_ANDROID_ART_X86_64 PASS runs=16 measured=12 parity_checks=18
