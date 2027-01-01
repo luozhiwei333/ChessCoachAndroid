@@ -125,9 +125,9 @@ class OCREngine(
         val recInputShapes = mutableListOf<List<Int>>()
         val perLineRecMs = mutableListOf<Long>()
         val batchSize = config.recBatchSize.coerceAtLeast(1)
-        // Look ahead at most eight raw regions, but invoke native inference on
-        // identical resized widths only (maximum four). No width padding is introduced.
-        val lookahead = if (exactWidthGrouping) 8 else batchSize
+        // Look ahead at most 16 raw regions and bound their total pixel buffer.
+        // Each native inference still takes at most four identical resized widths.
+        val lookahead = if (exactWidthGrouping) RecognitionWidthPlan.MAX_LOOKAHEAD else batchSize
 
         var i = 0
         while (i < sortedBoxes.size) {
@@ -135,14 +135,23 @@ class OCREngine(
             val batchCrops = mutableListOf<org.opencv.core.Mat>()
             val batchBoxIndices = mutableListOf<Int>()
             var next = i
+            var rawPixels = 0L
             try {
                 while (next < sortedBoxes.size && batchCrops.size < lookahead &&
                     (!exactWidthGrouping || next-i < lookahead)) {
                     guard.check("before_crop")
                     val crop = QuadTextCrop.crop(srcMat, sortedBoxes[next])
                     if (crop.rows() > 0 && crop.cols() > 0) {
+                        val pixels = crop.rows().toLong()*crop.cols()
+                        if (exactWidthGrouping && !RecognitionWidthPlan.canBuffer(rawPixels,pixels,batchCrops.size)) {
+                            // Keep every box. This crop is released and retried as the
+                            // first item of the next group, not silently omitted.
+                            crop.release()
+                            break
+                        }
                         batchCrops.add(crop)
                         batchBoxIndices.add(next)
+                        rawPixels += pixels
                     } else {
                         crop.release()
                     }

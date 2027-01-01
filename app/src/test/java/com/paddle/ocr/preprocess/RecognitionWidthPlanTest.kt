@@ -11,6 +11,18 @@ class RecognitionWidthPlanTest {
         assertEquals(3200,RecognitionWidthPlan.width(4000,10))
     }
 
+    @Test fun lookahead16AndPixelBudgetDoNotChangeSingleLineEligibility() {
+        val groups=RecognitionWidthPlan.groups(List(16) { 100 })
+        assertEquals(4,groups.size)
+        assertEquals((0..15).toList(),groups.flatten())
+        assertTrue(RecognitionWidthPlan.canBuffer(0L,900_000L,0))
+        assertTrue(RecognitionWidthPlan.canBuffer(500_000L,100_000L,1))
+        assertFalse(RecognitionWidthPlan.canBuffer(500_000L,100_001L,1))
+        assertFalse(RecognitionWidthPlan.canBuffer(900_000L,10L,1))
+        assertFalse(RecognitionWidthPlan.canBuffer(0L,1L,16))
+        assertFalse(RecognitionWidthPlan.canBuffer(0L,Long.MAX_VALUE,-1))
+    }
+
     @Test fun groupsExactlyEqualWidthsWithoutLosingIndexOrMixingShape() {
         val widths = listOf(165,30,165,31,165,30,165,165)
         val groups = RecognitionWidthPlan.groups(widths)
