@@ -89,4 +89,22 @@ class ShopRowStabilityTrackerTest {
         assertNull(tracker.observe(listOf(row()), 800L))
         assertNull(tracker.observe(listOf(row()), 1500L))
     }
+
+    @Test fun alternativeHypothesisCannotHideASlotConflictOrInflateSupport() {
+        val base = row()
+        for (alternate in listOf(base.candidates[2].copy(cost = 3),
+            base.candidates[2].copy(championId = "other"))) {
+            val changed = base.copy(candidates = base.candidates.mapIndexed { i, c ->
+                if (i == 2) alternate else c
+            })
+            for (options in listOf(listOf(base, changed), listOf(changed, base))) {
+                val tracker = ShopRowStabilityTracker()
+                assertNull(tracker.observe(options, 1000L))
+                assertNull(tracker.observe(listOf(base), 2000L))
+                val stable = requireNotNull(tracker.observe(listOf(base), 3000L))
+                assertEquals(3, stable.supportingFrames)
+                assertEquals(listOf(2), stable.changedSlotIndices)
+            }
+        }
+    }
 }

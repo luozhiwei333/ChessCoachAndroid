@@ -12,6 +12,31 @@ internal class ShopTrial {
     class Pending(val sample: Sample, val completedAt: Long) {
         // Main-thread diagnostics only; this never unlocks the sent trial.
         var expectedDebitSeen = false
+            private set
+        private var previousChange: ShopNameCoverage.FirstLabelChange? = null
+        private var lastCapture = completedAt
+        private val frames = mutableSetOf(sample.frame)
+
+        /** Never call this a purchase. Require independent post-tap observations
+         * before describing either a persistent label or a missing label. */
+        fun repeatedChange(
+            frame: String, captured: Long, result: GoldEvidence,
+            calibrationId: String?, coverage: ShopNameCoverage.Result?, retryFoundFirst: Boolean
+        ): ShopNameCoverage.FirstLabelChange? {
+            if (frame.isBlank() || captured <= lastCapture || !frames.add(frame)) return null
+            lastCapture = captured
+            if (result != GoldEvidence.EXPECTED_COST) {
+                previousChange = null
+                return null
+            }
+            expectedDebitSeen = true
+            val change = if (calibrationId == sample.offer.calibration && !retryFoundFirst)
+                coverage?.compareFirstAfter(sample.offer.quote) else null
+            val repeated = change != null && change != ShopNameCoverage.FirstLabelChange.INCONCLUSIVE &&
+                previousChange == change
+            previousChange = change
+            return if (repeated) change else null
+        }
         var lastBenchChange = TrialBenchEvidence.Change.INCONCLUSIVE
     }
     enum class Decision { BLOCKED, REVIEW, WAIT, SEND, LOCKED }
@@ -40,7 +65,7 @@ internal class ShopTrial {
     @Synchronized fun publish(sample: Sample?, expectedGeneration: Long) {
         if (generation != expectedGeneration) return
         latestSample = sample?.takeIf { it.generation == generation }
-        if (latestSample == null) armed = null
+        if (latestSample == null || latestSample?.offer != armed?.offer) armed = null
     }
 
     fun valid(sample: Sample, now: Long): Boolean = with(sample.offer) {
@@ -80,7 +105,7 @@ internal class ShopTrial {
         val sample = pending.sample
         if (sample.generation != generation || sample.offer.session != session)
             return GoldEvidence.CONTEXT_CHANGED
-        if (frame == sample.frame || captured <= pending.completedAt ||
+        if (frame.isBlank() || frame == sample.frame || captured <= pending.completedAt ||
             now - captured !in 0L..1500L || now - pending.completedAt !in 0L..5000L)
             return GoldEvidence.WAIT
         if (stage == null) return GoldEvidence.WAIT

@@ -65,11 +65,13 @@ internal class ShopRowStabilityTracker(
                 frame.rows.any { sameGeometry(candidate, it) }
             }
             if (support >= requiredFrames) {
-                val matchingRows = history.mapNotNull { frame ->
-                    frame.rows.firstOrNull { sameGeometry(candidate, it) }
+                // Count support once per frame, but inspect every competing row.
+                // An arbitrary first OCR hypothesis must not hide a slot conflict.
+                val matchingRows = history.flatMap { frame ->
+                    frame.rows.filter { sameGeometry(candidate, it) }
                 }
                 val changedSlots = (0 until 5).filter { slot ->
-                    matchingRows.mapNotNull { it.candidates.getOrNull(slot)?.championId }
+                    matchingRows.map { it.candidates[slot].let { c -> c.championId to c.cost } }
                         .distinct().size > 1
                 }
                 StableCandidate(candidate, support, history.size, changedSlots)

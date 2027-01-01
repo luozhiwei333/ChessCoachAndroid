@@ -80,4 +80,53 @@ class ShopTrialTest {
         gate.invalidate()
         assertEquals(ShopTrial.GoldEvidence.CONTEXT_CHANGED, observe(8))
     }
+
+    @Test fun intermediateOfferChangeCancelsReviewEvenIfTheFirstOfferReturns() {
+        val gate = ShopTrial()
+        gate.publish(first, 0)
+        gate.press(first, 1000)
+        gate.publish(next.copy(offer = offer.copy(gold = 11)), 0)
+        gate.publish(next, 0)
+        assertEquals(ShopTrial.Decision.REVIEW, gate.press(next, 2000))
+    }
+
+    private fun afterRow(missing: Boolean) = ShopNameCoverage.Result(offer.quote.mapIndexed { i, key ->
+        if (missing && i == 0) ShopNameCoverage.Slot(i, ShopNameCoverage.State.NO_LABEL)
+        else ShopNameCoverage.Slot(i, ShopNameCoverage.State.EXACT, key)
+    })
+
+    @Test fun duplicateOrEarlierCaptureCannotCorroborateAbsence() {
+        val p = ShopTrial.Pending(next, 2100)
+        fun read(id: String, t: Long) = p.repeatedChange(id, t,
+            ShopTrial.GoldEvidence.EXPECTED_COST, "cal", afterRow(true), false)
+        assertEquals(null, read("b", 2200))
+        assertEquals(null, read("c", 2300))
+        assertEquals(null, read("c", 2400))
+        assertEquals(null, read("d", 2300))
+        assertEquals(null, read("d", 2250))
+        assertEquals(ShopNameCoverage.FirstLabelChange.ABSENT_WITH_OTHERS_UNCHANGED, read("e", 2600))
+    }
+
+    @Test fun retryCalibrationAndDebitDisagreementBreakContinuity() {
+        for (mode in 0..4) {
+            val p = ShopTrial.Pending(next, 2100)
+            fun read(id: String, t: Long, disrupt: Boolean = false) = p.repeatedChange(id, t,
+                if (disrupt && mode == 0) ShopTrial.GoldEvidence.WAIT else ShopTrial.GoldEvidence.EXPECTED_COST,
+                if (disrupt && mode == 1) "other" else "cal",
+                if (disrupt && mode == 2) null else afterRow(!(disrupt && mode == 3)),
+                disrupt && mode == 4)
+            assertEquals(null, read("c", 2300))
+            assertEquals(null, read("d", 2600, true))
+            assertEquals(null, read("e", 2900))
+            assertEquals(ShopNameCoverage.FirstLabelChange.ABSENT_WITH_OTHERS_UNCHANGED, read("f", 3200))
+        }
+    }
+
+    @Test fun twoIndependentUnchangedRowsReportOnlyPersistentLabel() {
+        val p = ShopTrial.Pending(next, 2100)
+        fun read(id: String, t: Long) = p.repeatedChange(id, t,
+            ShopTrial.GoldEvidence.EXPECTED_COST, "cal", afterRow(false), false)
+        assertEquals(null, read("c", 2300))
+        assertEquals(ShopNameCoverage.FirstLabelChange.UNCHANGED, read("d", 2600))
+    }
 }

@@ -149,7 +149,7 @@ class CaptureService : Service() {
                         pendingTrial = null
                         if (awaiting.expectedDebitSeen) {
                             log("SHOP_TRIAL_BENCH state=${awaiting.lastBenchChange.name}; diagnostic_only=true; identity_unverified=true")
-                            notice("曾读到与价格一致的扣减，但备战席和持有仍未核实")
+                            notice("曾读到与价格一致的扣减，后续证据不足，结果未知")
                         } else notice("未及时读到金币，购买结果未知")
                     }
                 }, 5000L)
@@ -1041,6 +1041,7 @@ class CaptureService : Service() {
                 // Experimental diagnostic-only wide name retry. Two exact name anchors
                 // establish the row's left-aligned label strip. Never manufacture OCR
                 // bounding boxes or feed retry text into a trusted shop/agent frame.
+                var retryFoundFirst = false
                 val retryCalibration = shopAnalysis.calibration
                 val retryCoverage = shopAnalysis.coverage
                 val retryCatalog = championCatalog
@@ -1064,7 +1065,11 @@ class CaptureService : Service() {
                         } catch (_: Exception) { null }
                         if (!frameActive() || SystemClock.elapsedRealtime()-capturedAtElapsedMs !in 0L..1_500L) break
                         val match = ShopTargetedNameRetry.exactCandidate(retryCatalog,reading)
-                        if (match != null) exact++
+                        if (match != null) {
+                            exact++
+                            // A recovered label can veto an absence, never authorize a tap.
+                            if (crop.slot == 0) retryFoundFirst = true
+                        }
                         log("SHOP_NAME_RETRY slot=${crop.slot+1} exact_candidate=${match!=null} diagnostic_only=true")
                     }
                     if (attempted > 0) log("SHOP_NAME_RETRY attempts=$attempted exact=$exact diagnostic_only=true")
@@ -1220,12 +1225,15 @@ class CaptureService : Service() {
                                 LatestAgentFrameStore.isCurrent(captureFrameId, frameCaptureSessionId)) {
                                 val result = frameTrialGate.observeGold(pending, frameCaptureSessionId,
                                     captureFrameId, capturedAtElapsedMs, stage, balance, SystemClock.elapsedRealtime())
+                                val repeated = pending.repeatedChange(captureFrameId, capturedAtElapsedMs,
+                                    result, calibration?.calibrationId, shopAnalysis.coverage, retryFoundFirst)
                                 val benchChange = if (result == ShopTrial.GoldEvidence.EXPECTED_COST) {
                                     TrialBenchEvidence.compare(pending.sample.bench, trialBench)
                                 } else TrialBenchEvidence.Change.INCONCLUSIVE
                                 if (result == ShopTrial.GoldEvidence.EXPECTED_COST) {
-                                    pending.expectedDebitSeen = true
                                     pending.lastBenchChange = benchChange
+                                    log("SHOP_TRIAL_POST debit=expected repeated=${repeated?.name ?: "NONE"} retryFirst=$retryFoundFirst bench=${benchChange.name}")
+                                    if (repeated == null) return@post
                                     if (pending.sample.bench != null &&
                                         (benchChange == TrialBenchEvidence.Change.UNCHANGED ||
                                             benchChange == TrialBenchEvidence.Change.INCONCLUSIVE)) {
@@ -1236,11 +1244,9 @@ class CaptureService : Service() {
                                 }
                                 val message = when (result) {
                                     ShopTrial.GoldEvidence.WAIT -> null
-                                    ShopTrial.GoldEvidence.EXPECTED_COST -> when (
-                                        shopAnalysis.coverage?.compareFirstAfter(pending.sample.offer.quote)
-                                    ) {
+                                    ShopTrial.GoldEvidence.EXPECTED_COST -> when (repeated) {
                                         ShopNameCoverage.FirstLabelChange.ABSENT_WITH_OTHERS_UNCHANGED ->
-                                            "金币扣减与价格一致，第一格未读到标签、另四格一致，持有仍待核实"
+                                            "连续两帧扣款相符，第一格未读到、另四格一致，持有未核实"
                                         ShopNameCoverage.FirstLabelChange.UNCHANGED ->
                                             "金币扣减与价格一致，但第一格原标签仍可见，结果未知"
                                         else -> "金币扣减与价格一致，商店变化或持有棋子仍待核实"
