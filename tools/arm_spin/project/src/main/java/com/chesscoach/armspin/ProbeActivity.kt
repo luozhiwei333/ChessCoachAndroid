@@ -24,7 +24,7 @@ class ProbeActivity : Activity() {
         }
         report = TextView(this).apply { setTextIsSelectable(true) }
         column.addView(TextView(this).apply {
-            text = "四线程对照测试\n仅使用合成数据。请保持前台，退出后将在当前计算结束时停止。"
+            text = "四线程对照测试\n先测识字，再测完整模型。仅使用合成数据。请保持前台，退出后将在当前计算结束时停止。"
             textSize = 18f
         })
         startButton = Button(this).apply {
@@ -78,13 +78,13 @@ class ProbeActivity : Activity() {
         Thread {
             fun save(s: String) { check(prefs.edit().putString("report", s).commit()) }
             try {
-                save("RUNNING setup")
-                val result = SpinRun(ctx, { !flag.get() }, ::save).run("arm64-v8a")
-                save(result)
+                diagnostics(ctx, "arm64-v8a", { !flag.get() }, ::save)
             } catch (_: Exception) {
                 prefs.edit().putString("report","INTERRUPTED storage").apply()
             } finally { busy.set(false) }
         }.start()
+        report.text = "准备中"
+        report.removeCallbacks(refresh)
         refresh.run()
     }
 }

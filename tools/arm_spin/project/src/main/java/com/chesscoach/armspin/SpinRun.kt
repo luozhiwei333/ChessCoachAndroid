@@ -18,7 +18,8 @@ import java.util.Base64
 
 /** Standalone synthetic runner. A failed or interrupted run never returns timings. */
 internal class SpinRun(private val ctx: Context, private val active: () -> Boolean,
-                       private val checkpoint: (String) -> Unit) {
+                       private val checkpoint: (String) -> Unit,
+                       private val recOnly: Boolean = false) {
     private val pins = mapOf(
         "rec.onnx" to "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
         "det.onnx" to "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e",
@@ -31,7 +32,8 @@ internal class SpinRun(private val ctx: Context, private val active: () -> Boole
     private var same = 0
     private var off = 0
     private var status = "FAIL"
-    private val times = Array(4) { LongArray(5) }
+    private val cases = if (recOnly) 4 else 5
+    private val times = Array(4) { LongArray(cases) }
     private val baseline = arrayOfNulls<Sample>(5)
     private val disabled = arrayOfNulls<Sample>(5)
     private lateinit var alphabet: List<String>
@@ -178,7 +180,8 @@ internal class SpinRun(private val ctx: Context, private val active: () -> Boole
 
     @Suppress("DEPRECATION")
     fun run(abi: String): String {
-        val header = "SPIN_V1 abi=$abi sdk=${Build.VERSION.SDK_INT}"
+        val suite = if (recOnly) "REC_V1" else "SPIN_V1"
+        val header = "$suite abi=$abi sdk=${Build.VERSION.SDK_INT}"
         var dir: File? = null
         var success = false
         try {
@@ -192,11 +195,15 @@ internal class SpinRun(private val ctx: Context, private val active: () -> Boole
             dir = work
             prepare(work)
             for (block in 0..3) {
-                runModel(work,block,block%2 == 1)
-                runModel(work,block,block%2 == 0)
+                if (recOnly) runModel(work,block,false)
+                else {
+                    runModel(work,block,block%2 == 1)
+                    runModel(work,block,block%2 == 0)
+                }
             }
             guard()
-            check(calls == 40 && cross == 35 && same == 30 && off == 20)
+            check(calls == cases*8 && cross == cases*7 && same == cases*6 && off == cases*4)
+            check(times.all { row -> row.all { it > 0L } })
             success = true
         } catch (_: Halt) {
             // Only a closed reason and counters are returned.
@@ -211,8 +218,26 @@ internal class SpinRun(private val ctx: Context, private val active: () -> Boole
                 status = "CLEANUP"
             }
         }
+        if (success && !active()) { success = false; status = "STOPPED" }
+        if (success && SystemClock.elapsedRealtime()-start !in 0L..120000L) {
+            success = false
+            status = "TIME_BUDGET"
+        }
         val counts = "calls=$calls cross=$cross off=$off same=$same"
         if (!success) return "$header $status stage=$stage $counts"
         return "$header PASS $counts second_run_ns=" + times.joinToString("/") { it.joinToString(",") }
     }
+}
+
+/** Independent recognizer run first. Never promote it to a detector or complete pass. */
+internal fun diagnostics(ctx: Context, abi: String, active: () -> Boolean,
+                         save: (String) -> Unit): Pair<String,String> {
+    save("RUNNING rec_setup")
+    val rec = SpinRun(ctx, active, { save("$it rec_only") }, recOnly = true).run(abi)
+    val full = if (" PASS " in rec && active()) {
+        save("RUNNING full_setup\n$rec")
+        SpinRun(ctx, active, { save("$it full\n$rec") }).run(abi)
+    } else "NOT_RUN"
+    save("$full\n$rec")
+    return rec to full
 }
