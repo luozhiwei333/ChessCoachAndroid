@@ -2,6 +2,7 @@
 
 ## 当前交接（2027-01-01，中国时间）
 
+- OCR分阶段截止99aab9c0已通过564 JVM/88 Python。独立开通候选606原生611–648s补窗38帧，固定原录像摘要、不重传、不入库原图，5项本地回归通过；真实抽帧和结果人工审计待完成。
 - 用户继续委托后新增实际OCR分阶段截止：预处理耗尽预算不启动native，native返回过期不再CTC，仍只发布完整新鲜结果；4项回归待CI。上次04c195db Android 560 JVM/88 Python、双架构实际JNI reader成功。
 - 紧凑ORT test-only reader实际desktop Java独立CI成功，26畸形结果全拒绝、闭合资源后的快照与原CTC逐位一致。新增x64/ARM64双架构同测试，CI待验；上次93fcd80d Android 560 JVM/88 Python。
 - 原生ARM OpenCV/JNI与真实Kotlin新旧CHW 1120752位完整一致，5,870,592特例位也通过；新增独立test-only ORT reader与27个合成图，本地Python ORT实跑成功，Java JNI及Android CI待验。上次d7081787 560 JVM/88 Python。

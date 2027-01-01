@@ -2627,3 +2627,9 @@ For each future work session, append:
 - 04c195db独立compact ORT 双架构 53154342545 x64 job164600459599 与 AArch64 job164600459873 SUCCESS。两native库ELF/摘要、uname/JVM架构均核，27图实际运行，26畸形结果、3名字、6非有限、6参数拒绝，原CTC raw bits、2已关闭对象拒读、关闭Result/Session后的快照全部通过。仍非Android/真实模型，独立真实模型JNI对照准备中。
 - 旧识字守卫仅在整个批预处理+ORT+CTC前后检查。如果前处理耗尽预算，仍启动native ORT；如果native返回时过期，仍做完整CTC 18710类扫描才丢弃。新RecognitionStages纯Kotlin顺序执行同一prepare/infer/decode，在预处理完成后、native之前和native返回后、CTC之前分别复核原guard，过期/上下文变化/时钟异常立即抛出原OcrWorkAborted，绝不返回半批；保持外层原check与资源清理。CompletedTiming逐阶段累积已完成时长，只有完成decode才加batch；新checkpoint白名单有界。各阶段采用单调nanoTime算耗时，不改模型、输入、结果、置信度、原1350/1500ms或read-only无guard路径，不强行中断native call。
 - 新增四项直接测试纯stage runner：预处理过期不启动native/CTC；native后context失效不做CTC；decode后过期拒绝完整结果并记录batch；正常guarded与local无guard输出/顺序完全相同且不重复累计。Android完整CI待验；指定真机仍79e401c2，不宣称已见手机提速。
+
+## 2027-01-01 — 候选606的原画质连续时间补窗（仍不猜单轮结果）
+- 核对上一提交 99aab9c06cbafefc2f6346268be472cadc5c4102 / CI 53155288413 / job 164603428012 SUCCESS：564 JVM（0失败/错误/跳过）、88 Python、固定签名通过；artifact 18408171324，52909567 bytes，未过期，Actions ZIP SHA256 fd58ca868a6ea987c71275fff59fb9602117e5089aea3692c353ae59a07af390.
+- 旧密集640×288的1Hz已完整覆盖611–648秒，但不能可靠复核结果像素；原画质18205172072既有608–623.5，18391756846仅603、611、612、613、638、643六个锚点，缺624–637等连续原画质。原44尾锚点已存在且逐帧核验，避免重复抽取。
+- 新独立workflow只在对应文件路径变动触发/可手工触发，沿用户已授权github release固定原视频1951853732B与SHA a8b1bbccc009645feb87d8008ad8e34e2e36fd4c72cf3b48a28a71bb48b3479b。限制字节/时间/重试，单独提取611..648含端点38张1Hz原1600×720，ffmpeg逐秒seek按display matrix autorotate，不缩放、无音轨/字幕；manifest逐帧时间/尺寸/大小/SHA，outcome与identity均null，7天临时artifact，原视频或原图不commit。5项本地标准库回归通过，真实FFmpeg合成旋转烟测38/38且SHA一致、无display matrix尺寸错误正确拒绝。
+- 实际原片补窗独立CI和人工结算复核待执行，当前不能宣称任何单轮胜负。只补必要时点，无需用户重传；即使有结算，缺双方完整状态/版本仍不入训练，保持只读离线隔离。最新Android源码CI及指定包边界不变。
