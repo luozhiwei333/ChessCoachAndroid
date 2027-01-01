@@ -67,3 +67,6 @@ java -cp "/tmp/chw-check:$OPENCV:$KOTLIN_STDLIB" com.paddle.ocr.preprocess.Repla
 # 同此前固定模型/录屏依赖已备好时（只输出计数）
 python3 tools/shop/score_chw_candidate_coverage.py /path/to/18359981046.zip
 ```
+
+## Android CI 与进一步 ARM64 JNI 证据
+24acc4c5 / 53153166356 / job164596749684 SUCCESS，560 JVM、88 Python、固定签名，artifact 18407470984。新增独立 Linux ARM64 workflow，OpenPnP固定JAR的 `nu/pattern/opencv/linux/ARMv8/libopencv_java453.so` 为ELF64 LE/EM_AARCH64=183、25,761,864 bytes、SHA256 c21063a28b6a79522fa12a488d337b8c80e899ece4c42fa725a79736b073dc35，加载器架构映射aarch64/arm64均到ARMv8。11个Maven JAR固定SHA，另精确旧源码commit/blob，真实Java JNI专用基准、batch3、JUnit及实际新旧Kotlin完整预处理对照。标准免费公开仓库ARM runner，未使用原录像或其他私有数据。YAML和shell语法已检查，独立ARM CI待验，仍非Android/ART真机。
