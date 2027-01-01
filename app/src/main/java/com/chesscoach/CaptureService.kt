@@ -50,7 +50,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import kotlin.math.ceil
 import kotlin.math.max
 
 class CaptureService : Service() {
@@ -240,8 +239,9 @@ class CaptureService : Service() {
             recognitionEnabled && !serviceDestroyed && overlayEnabled && !overlayCollapsed &&
             !shopCalibrationActive && !boardCalibrationActive && captureSessionId == req.session
 
-    private suspend fun readShopOnly(req: ProbeRequest, image: Bitmap, captured: Long,
+    private suspend fun readShopOnly(req: ProbeRequest, frame: CapturedBitmap, captured: Long,
                                      build: String, frameId: String): ShopReadOnlyProbe.Feedback {
+        val image = frame.bitmap
         val reader = ShopReadOnlyProbe
         val calibration = ShopRegionCalibrationSecureStore.load(this)
             ?: return ShopReadOnlyProbe.Feedback("请先校准商店", "shop_probe_no_calibration")
@@ -279,7 +279,7 @@ class CaptureService : Service() {
         // Same bitmap, read-only. An optional HUD failure must not discard the shop result.
         val (goldCode, balance) = try {
             if (budget() && SystemClock.elapsedRealtime() - captured < 900L)
-                probeGold(image,engine,frameId,::budget) else "skipped" to null
+                probeGold(frame,engine,frameId,::budget) else "skipped" to null
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) { "error" to null }
@@ -313,12 +313,12 @@ class CaptureService : Service() {
                 build,image.width,image.height,frameId,captured,base.row,digits.toList(),balance,round))
     }
 
-    private suspend fun probeGold(image: Bitmap, engine: PaddleOcrEngine, frameId: String,
+    private suspend fun probeGold(frame: CapturedBitmap, engine: PaddleOcrEngine, frameId: String,
                                   budget: () -> Boolean): Pair<String, Int?> {
+        val image = frame.bitmap
         val w = image.width
         val h = image.height
-        val argb = IntArray(w*h)
-        image.getPixels(argb,0,w,0,0,w,h)
+        val argb = frame.takePixels()
         val pixels = MobileHudEvidence.scan(frameId,w,h,argb) ?: return "unsupported" to null
         val amount = pixels.gold ?: return "pixels_missing" to null
         val lines = mutableListOf<OcrLine>()
@@ -1001,7 +1001,7 @@ class CaptureService : Service() {
         frameTrialGate: ShopTrial,
         frameTrialGeneration: Long
     ) {
-        val sourceBitmap = try {
+        val captured = try {
             imageToSmallBitmap(image)
         } catch (e: Exception) {
             log("图片转换失败：${e.message}")
@@ -1010,12 +1010,13 @@ class CaptureService : Service() {
             image.close()
         }
 
-        if (sourceBitmap == null) {
+        if (captured == null) {
             capturePipelineMetrics.recordBitmapFailure()
             ocrBusy.set(false)
             return
         }
 
+        val sourceBitmap = captured.bitmap
         serviceScope.launch {
             var enlargedBitmap: Bitmap? = null
             var ocrStartedAtElapsedMs: Long? = null
@@ -1091,7 +1092,7 @@ class CaptureService : Service() {
                     initialForegroundStatus == "target_game_foreground" && capturedAtElapsedMs > req.clearAfter &&
                     req.claimed.compareAndSet(false,true)) {
                     val result = try {
-                        readShopOnly(req, sourceBitmap, capturedAtElapsedMs, boardGameBuild, captureFrameId)
+                        readShopOnly(req, captured, capturedAtElapsedMs, boardGameBuild, captureFrameId)
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
@@ -1121,11 +1122,7 @@ class CaptureService : Service() {
                             boardGameBuild.isNotBlank()
                     // Keep this local analysis available during an accessibility
                     // disconnect. The separate publication gate still checks focus.
-                    val pixels = IntArray(sourceBitmap.width * sourceBitmap.height)
-                    sourceBitmap.getPixels(
-                        pixels, 0, sourceBitmap.width, 0, 0,
-                        sourceBitmap.width, sourceBitmap.height
-                    )
+                    val pixels = captured.takePixels()
                     hudPixels = MobileHudEvidence.scan(
                         captureFrameId, sourceBitmap.width, sourceBitmap.height, pixels
                     )
@@ -2147,68 +2144,28 @@ class CaptureService : Service() {
         }
         return "金铲铲 AI 教练 · 决策链试运行\\n已识别：${detected.joinToString(" | ")}\\n安全校验：通过\\n经济层建议（非自动操作）：\\n$economyText\\n商店、棋盘、装备和强化符文尚未进入结构化决策，暂不生成具体买卖/站位指令\\n${checklist.joinToString("\\n")}"
     }
-    private fun imageToSmallBitmap(image: Image): Bitmap {
+    // The read-only probe and full-frame branch are mutually exclusive.
+    // Transfer the array once so OCR does not retain it across suspensions.
+    private class CapturedBitmap(val bitmap: Bitmap, private var pixels: IntArray?) {
+        fun takePixels(): IntArray = checkNotNull(pixels).also { pixels = null }
+    }
+
+    private fun imageToSmallBitmap(image: Image): CapturedBitmap {
         val plane = image.planes[0]
-        val buffer = plane.buffer
-        val basePosition = buffer.position()
-        val rowStride = plane.rowStride
-        val pixelStride = plane.pixelStride
-        val width = image.width
-        val height = image.height
-
-        val outputWidth = minOf(width, 1280)
-        val scale = width.toFloat() / outputWidth.toFloat()
-        val outputHeight = max(
-            1,
-            ceil(height / scale).toInt()
-        )
-
-        val pixels = IntArray(outputWidth * outputHeight)
-
-        for (y in 0 until outputHeight) {
-            val sourceY = minOf(height - 1, (y * scale).toInt())
-
-            for (x in 0 until outputWidth) {
-                val sourceX = minOf(width - 1, (x * scale).toInt())
-
-                val offset = basePosition +
-                    sourceY * rowStride +
-                    sourceX * pixelStride
-
-                if (offset < 0 || offset + 3 >= buffer.limit()) {
-                    continue
-                }
-
-                val red = buffer.get(offset).toInt() and 0xFF
-                val green = buffer.get(offset + 1).toInt() and 0xFF
-                val blue = buffer.get(offset + 2).toInt() and 0xFF
-                val alpha = buffer.get(offset + 3).toInt() and 0xFF
-
-                pixels[y * outputWidth + x] =
-                    (alpha shl 24) or
-                    (red shl 16) or
-                    (green shl 8) or
-                    blue
+        val frame = CaptureRgba.read(plane.buffer, image.width, image.height, plane.rowStride, plane.pixelStride)
+        val bitmap = Bitmap.createBitmap(frame.width, frame.height, Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.setPixels(frame.argb, 0, frame.width, 0, 0, frame.width, frame.height)
+            // With transparency Android's alpha premultiplication can change RGB.
+            // Preserve the old Bitmap.getPixels values without a second allocation.
+            if (!frame.opaque) {
+                bitmap.getPixels(frame.argb, 0, frame.width, 0, 0, frame.width, frame.height)
             }
+            return CapturedBitmap(bitmap, frame.argb)
+        } catch (failure: Throwable) {
+            bitmap.recycle()
+            throw failure
         }
-
-        val bitmap = Bitmap.createBitmap(
-            outputWidth,
-            outputHeight,
-            Bitmap.Config.ARGB_8888
-        )
-
-        bitmap.setPixels(
-            pixels,
-            0,
-            outputWidth,
-            0,
-            0,
-            outputWidth,
-            outputHeight
-        )
-
-        return bitmap
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
