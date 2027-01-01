@@ -19,7 +19,6 @@ import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
-import kotlin.math.ceil
 
 data class RecPreprocessResult(
     val tensorData: FloatArray,
@@ -27,8 +26,7 @@ data class RecPreprocessResult(
 )
 
 object RecPreprocessor {
-    private const val FIXED_HEIGHT = 48
-    private const val MAX_IMG_W = 3200
+    private const val FIXED_HEIGHT = RecognitionWidthPlan.HEIGHT
 
     fun preprocessBatch(crops: List<Mat>): RecPreprocessResult {
         // Convert BGR to RGB and resize to fixed height while preserving aspect ratio
@@ -39,8 +37,7 @@ object RecPreprocessor {
             Imgproc.cvtColor(crop, rgb, Imgproc.COLOR_BGR2RGB)
             val h = rgb.rows()
             val w = rgb.cols()
-            val aspectRatio = if (h > 0) w.toDouble() / h else 1.0
-            val newW = ceil(FIXED_HEIGHT * aspectRatio).toInt().coerceAtMost(MAX_IMG_W)
+            val newW = RecognitionWidthPlan.width(w,h)
             val dst = Mat()
             Imgproc.resize(rgb, dst, Size(newW.toDouble(), FIXED_HEIGHT.toDouble()), 0.0, 0.0, Imgproc.INTER_LINEAR)
             rgb.release()

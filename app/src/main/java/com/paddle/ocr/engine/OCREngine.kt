@@ -23,6 +23,7 @@ import com.paddle.ocr.model.OCRError
 import com.paddle.ocr.model.OCRResult
 import com.paddle.ocr.postprocess.BoxSorter
 import com.paddle.ocr.postprocess.QuadTextCrop
+import com.paddle.ocr.preprocess.RecognitionWidthPlan
 import com.paddle.ocr.util.BitmapUtils
 
 class OCREngine(
@@ -51,13 +52,13 @@ class OCREngine(
         recognitionEngine = RecognitionEngine(ortManager, configured.characterList)
     }
 
-    fun run(bitmap: Bitmap): OCREngineResult = runGuarded(bitmap) { null }
+    fun run(bitmap: Bitmap): OCREngineResult = runWithOwnedMat(BitmapUtils.bitmapToBGRMat(bitmap))
 
     internal fun runGuarded(bitmap: Bitmap, abortReason: () -> String?): OCREngineResult {
         val guard = OcrWorkGuard(abortReason)
         guard.check("before_bitmap")
         val srcMat = BitmapUtils.bitmapToBGRMat(bitmap)
-        return runWithOwnedMat(srcMat, guard)
+        return runWithOwnedMat(srcMat, guard, exactWidthGrouping = true)
     }
 
     // ChessCoach extension: the caller already located a single small line.
@@ -80,15 +81,16 @@ class OCREngine(
         return runWithOwnedMat(srcMat)
     }
 
-    private fun runWithOwnedMat(srcMat: org.opencv.core.Mat, guard: OcrWorkGuard = OcrWorkGuard { null }): OCREngineResult {
+    private fun runWithOwnedMat(srcMat: org.opencv.core.Mat, guard: OcrWorkGuard = OcrWorkGuard { null },
+                                exactWidthGrouping: Boolean = false): OCREngineResult {
         return try {
-            run(srcMat, guard)
+            run(srcMat, guard, exactWidthGrouping)
         } finally {
             srcMat.release()
         }
     }
 
-    private fun run(srcMat: org.opencv.core.Mat, guard: OcrWorkGuard): OCREngineResult {
+    private fun run(srcMat: org.opencv.core.Mat, guard: OcrWorkGuard, exactWidthGrouping: Boolean): OCREngineResult {
         val totalStart = System.currentTimeMillis()
         guard.check("before_detection")
         val detResult = detectionEngine.detect(srcMat)
@@ -123,6 +125,9 @@ class OCREngine(
         val recInputShapes = mutableListOf<List<Int>>()
         val perLineRecMs = mutableListOf<Long>()
         val batchSize = config.recBatchSize.coerceAtLeast(1)
+        // Look ahead at most eight raw regions, but invoke native inference on
+        // identical resized widths only (maximum four). No width padding is introduced.
+        val lookahead = if (exactWidthGrouping) 8 else batchSize
 
         var i = 0
         while (i < sortedBoxes.size) {
@@ -131,7 +136,8 @@ class OCREngine(
             val batchBoxIndices = mutableListOf<Int>()
             var next = i
             try {
-                while (next < sortedBoxes.size && batchCrops.size < batchSize) {
+                while (next < sortedBoxes.size && batchCrops.size < lookahead &&
+                    (!exactWidthGrouping || next-i < lookahead)) {
                     guard.check("before_crop")
                     val crop = QuadTextCrop.crop(srcMat, sortedBoxes[next])
                     if (crop.rows() > 0 && crop.cols() > 0) {
@@ -143,31 +149,37 @@ class OCREngine(
                     next++
                 }
                 if (batchCrops.isNotEmpty()) {
-                    guard.check("before_recognition")
-                    val batchResult = recognitionEngine.recognize(batchCrops)
-                    guard.check("after_recognition")
-                    totalRecPreMs += batchResult.preprocessMs
-                    totalRecInfMs += batchResult.inferenceMs
-                    totalRecPostMs += batchResult.postprocessMs
-                    totalRecMs += batchResult.timeMs
-                    recInputShapes.add(batchResult.inputShape)
-                    if (batchSize == 1) {
-                        perLineRecMs.add(batchResult.timeMs)
-                    }
-
-                    for (j in batchResult.texts.indices) {
-                        val boxIdx = batchBoxIndices[j]
-                        val (text, confidence) = batchResult.texts[j]
-                        if (confidence >= config.recScoreThresh) {
-                            allResults.add(
-                                OCRResult(
+                    val groups = if (exactWidthGrouping) {
+                        RecognitionWidthPlan.groups(batchCrops.map {
+                            RecognitionWidthPlan.width(it.cols(),it.rows())
+                        })
+                    } else listOf(batchCrops.indices.toList())
+                    val chunkResults = mutableListOf<Pair<Int,OCRResult>>()
+                    for (group in groups) {
+                        guard.check("before_recognition")
+                        val batchResult = recognitionEngine.recognize(group.map { batchCrops[it] })
+                        guard.check("after_recognition")
+                        check(batchResult.texts.size == group.size) { "OCR batch output count mismatch" }
+                        totalRecPreMs += batchResult.preprocessMs
+                        totalRecInfMs += batchResult.inferenceMs
+                        totalRecPostMs += batchResult.postprocessMs
+                        totalRecMs += batchResult.timeMs
+                        recInputShapes.add(batchResult.inputShape)
+                        if (group.size == 1) perLineRecMs.add(batchResult.timeMs)
+                        for (j in batchResult.texts.indices) {
+                            val boxIdx = batchBoxIndices[group[j]]
+                            val (text, confidence) = batchResult.texts[j]
+                            if (confidence >= config.recScoreThresh) {
+                                chunkResults.add(boxIdx to OCRResult(
                                     box = sortedBoxes[boxIdx],
                                     text = text,
                                     confidence = confidence,
-                                )
-                            )
+                                ))
+                            }
                         }
                     }
+                    // Regrouping must not change the association or reading order.
+                    allResults.addAll(chunkResults.sortedBy { it.first }.map { it.second })
                 }
             } finally {
                 batchCrops.forEach { it.release() }

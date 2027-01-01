@@ -1310,7 +1310,7 @@ class CaptureService : Service() {
                             )
                         }
                         selectedEngine = "PP-OCRv6"
-                        log("PADDLE_META lines=${result.lineCount} total=${result.totalTimeMs}ms det=${result.detectionTimeMs}ms rec=${result.recognitionTimeMs}ms")
+                        log("PADDLE_META lines=${result.lineCount} total=${result.totalTimeMs}ms det=${result.detectionTimeMs}ms rec=${result.recognitionTimeMs}ms batches=${result.recInputShapes.size} max_batch=${result.recInputShapes.maxOfOrNull { it.firstOrNull() ?: 0 } ?: 0}")
 
                         // Retry at 2x only when the native-resolution pass misses the stage badge.
                         if (mayRetryScreen() && parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
