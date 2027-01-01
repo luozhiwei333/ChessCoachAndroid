@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Isolated headless CI. No activity, service, permission or game bridge. -->
+    <application android:allowBackup="false" android:label="OpenCV ART CI diagnostic" />
+    <instrumentation
+        android:name="com.chesscoach.opencvdiagnostic.ProbeInstrumentation"
+        android:targetPackage="com.chesscoach.opencvdiagnostic.art"
+        android:functionalTest="true" />
+</manifest>

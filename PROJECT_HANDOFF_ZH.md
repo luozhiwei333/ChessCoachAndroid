@@ -2,6 +2,7 @@
 
 ## 当前交接（2027-01-02，中国时间）
 
+- 上一b88b883a Android573 JVM/118 Python、固定签名、artifact18411112667已验。新增完全隔离x86 ART OpenCV验证（真实生产AAR、当前/旧预处理与合成Bitmap、CHW逐位/所有权）；仅预备和静态检查，实际独立CI待验，未改生产APK或启用直接Bitmap捷径。
 - CC 第三轮接手自 eee66e81，核对上一提交71993c83：32次快进、0落后、117变更文件。Android CI 53161798927/164623807834 成功，573 JVM/118 Python、固定签名、artifact18410518338；本次新增ARM64可行性负面证据并全面收束交接记录，CI待验。指定真机仍为0.4.30(34) 79e401c2/53112173563/18389913366，用户暂无时间测试，不替换。
 - 实际OCR运行时：采集像素批量转换、ORT1.21.1 Java-owned heap重复复制消除、保守小尺寸CHW复制（x64/ARM OpenCV Linux JNI与旧逐位一致）、常规全屏HUD/棋盘各阶段、bitmap/native input创建、native返回Java输出/CTC/contour前及MLKit放大/输入/结果映射前后均守现有1350ms推理与1500ms发布，过期不做剩余工作、不输出半帧。新增识字ORT输入/native/output实际返回时长和次数的匿名分项（含过期，无逐batch日志、原安全门/只读隔离不变）。旧真机14/14全屏识别过期；无新版真实耗时。
 - 紧凑CTC：同架构 x86 22帧1216框、Linux ARM64 22帧1217框分别dense/ArgMax/显式finite/sum finite完整位/CTC/门一致，畸形全拒绝；实际固定rec模型Linux JNI双架构250步、两模式一致。Android独立x86 ART真实执行CI53161312180/job164622288346通过，SDK35/KVM、32资产/0权限、26+3+6+6拒绝，4合成输入/10行/250步每模式dense18710000→3032bytes且零winner/CTC/gate偏差，资源关闭后8拒绝；无发布/无手机。Android ARM64独立诊断编译签名通过、未运行。Google官方SDK目录15个Linux emulator archive均x64，虽有ARM guest但无Linux ARM64 host，GitHub免费ARM维护说明亦无nested KVM；勿重复下载或使用软件/付费回退。紧凑未生产部署。任意宽扩批改变位、同帧去重0、融合CTC实测1216行/12008合成确切等价但性能收益不稳且典型只省312B，均不采纳。

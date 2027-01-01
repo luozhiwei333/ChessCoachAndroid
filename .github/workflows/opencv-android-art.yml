@@ -1,0 +1,265 @@
+name: Execute isolated x86_64 Android OpenCV JNI diagnostic (no deployment)
+
+on:
+  workflow_dispatch:
+  # Only this workflow's reviewed initial/change commit triggers execution.
+  # No repeated emulator download for unrelated branch pushes.
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/opencv-android-art.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opencv-android-art-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  art-x86_64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Require native KVM and sufficient free runner storage before downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          if ! test -c /dev/kvm; then
+            echo "ANDROID_ART_BLOCKED no KVM device; no slow/paid fallback"
+            exit 1
+          fi
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+            echo "ANDROID_ART_BLOCKED inaccessible KVM device"
+            exit 1
+          fi
+          test "$(df -Pk "$RUNNER_TEMP" | awk 'NR==2 {print $4}')" -ge 7340032
+      - name: Install only the verified missing host emulator library if needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          # First run compiled and verified the APK, installed the pinned image,
+          # then qemu failed to load libpulse.so.0 even with guest audio disabled.
+          # Ubuntu noble's signed libpulse0 provides that loader dependency.
+          if ! ldconfig -p | grep -F 'libpulse.so.0'; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          ldconfig -p | grep -F 'libpulse.so.0'
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 4670fc611b3387200c17f1bc81d6c31be1f7a4c9
+          path: legacy-opencv-reference
+          sparse-checkout: app/src/main/java/com/paddle/ocr/preprocess/RecPreprocessor.kt
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare permission-free isolated project and pinned OpenCV AAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/opencv-android-art"
+          cp -a tools/android-opencv-probe "$D"
+          PRE="$D/src/main/java/com/paddle/ocr/preprocess"
+          UTIL="$D/src/main/java/com/paddle/ocr/util"
+          mkdir -p "$PRE" "$UTIL" "$D/libs"
+          cp app/src/main/java/com/paddle/ocr/preprocess/{RecPreprocessor.kt,RecognitionWidthPlan.kt,RecognitionChwPacking.java} "$PRE"
+          cp app/src/main/java/com/paddle/ocr/util/BitmapUtils.kt "$UTIL"
+          git hash-object app/src/main/java/com/paddle/ocr/preprocess/{RecPreprocessor.kt,RecognitionWidthPlan.kt,RecognitionChwPacking.java} app/src/main/java/com/paddle/ocr/util/BitmapUtils.kt
+          test "$(git -C legacy-opencv-reference rev-parse HEAD)" = 4670fc611b3387200c17f1bc81d6c31be1f7a4c9
+          OLD=legacy-opencv-reference/app/src/main/java/com/paddle/ocr/preprocess/RecPreprocessor.kt
+          test "$(git hash-object "$OLD")" = 5a42227c706a39f8ff07cf244646cde769350c81
+          python3 - "$OLD" "$PRE/LegacyRecPreprocessor.kt" <<'PY'
+          import pathlib, re, sys
+          source = pathlib.Path(sys.argv[1]).read_text()
+          source, count = re.subn(r"data class RecPreprocessResult\([\s\S]*?\n\)\n\n", "", source, count=1)
+          assert count == 1 and source.count("object RecPreprocessor {") == 1
+          pathlib.Path(sys.argv[2]).write_text(source.replace("object RecPreprocessor {", "object LegacyRecPreprocessor {"))
+          PY
+          AAR="$D/libs/opencv-4.5.3.0.aar"
+          curl -fsSL --retry 2 --retry-delay 60 --connect-timeout 30 \
+            https://repo.maven.apache.org/maven2/com/quickbirdstudios/opencv/4.5.3.0/opencv-4.5.3.0.aar -o "$AAR"
+          echo "5736e3c7a23153478b62c60937fd5224eee267c59e077c053957d90c6736469e  $AAR" | sha256sum -c -
+          python3 - "$AAR" <<'PY'
+          import hashlib, struct, sys, zipfile
+          expected = {
+              "jni/x86_64/libopencv_java4.so": "9584be69ba3b0d85800dc49b8a28de23a8f1917df5d022a597a0fd5e314deccd",
+              "jni/x86_64/libc++_shared.so": "92ca966d5969b25ff7e263dce5f981c4f92d0343cde94f4a9d5d16f60c839e20",
+          }
+          with zipfile.ZipFile(sys.argv[1]) as aar:
+              for name, digest in expected.items():
+                  data = aar.read(name)
+                  assert data[:6] == bytes((127,69,76,70,2,1))
+                  assert struct.unpack_from("<H",data,18)[0] == 62
+                  assert hashlib.sha256(data).hexdigest() == digest
+          print("OPENCV_ART_AAR_VERIFIED x86_64_native_elfs=2")
+          PY
+      - name: Compile separate x86_64 headless diagnostic
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/opencv-android-art"
+          test -d "$ANDROID_HOME/platforms/android-35"
+          gradle --no-daemon -p "$D" assembleDebug
+      - name: Validate compiled APK identity, no permissions or components, and native hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/opencv-android-art"
+          APK="$(find "$D/build/outputs/apk/debug" -maxdepth 1 -name '*.apk' -type f)"
+          test -f "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify "$APK"
+          "$AAPT" dump badging "$APK" > "$D/badging.txt"
+          grep -F "package: name='com.chesscoach.opencvdiagnostic.art' versionCode='1' versionName='1.0-diagnostic'" "$D/badging.txt"
+          "$AAPT" dump permissions "$APK" > "$D/permissions.txt"
+          if grep -Eq '(^|[[:space:]])uses-permission' "$D/permissions.txt"; then
+            echo "Unexpected permission in diagnostic APK"; exit 1
+          fi
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$D/manifest.txt"
+          if grep -Eq 'E: (service|receiver|provider|queries|uses-permission|activity|activity-alias)\b' "$D/manifest.txt"; then
+            echo "Unexpected manifest component in diagnostic APK"; exit 1
+          fi
+          test "$(grep -c 'E: instrumentation (' "$D/manifest.txt")" = 1
+          grep -F "com.chesscoach.opencvdiagnostic.ProbeInstrumentation" "$D/manifest.txt"
+          grep -F "com.chesscoach.opencvdiagnostic.art" "$D/manifest.txt"
+          python3 - "$APK" <<'PY'
+          import hashlib, struct, sys, zipfile
+          expected = {
+              "lib/x86_64/libopencv_java4.so": "9584be69ba3b0d85800dc49b8a28de23a8f1917df5d022a597a0fd5e314deccd",
+              "lib/x86_64/libc++_shared.so": "92ca966d5969b25ff7e263dce5f981c4f92d0343cde94f4a9d5d16f60c839e20",
+          }
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              assert {n for n in apk.namelist() if n.startswith("lib/") and n.endswith(".so")} == set(expected)
+              assert not any(n.startswith("assets/") and not n.endswith("/") for n in apk.namelist())
+              for name, digest in expected.items():
+                  data = apk.read(name)
+                  assert data[:6] == bytes((127,69,76,70,2,1))
+                  assert struct.unpack_from("<H", data, 18)[0] == 62
+                  assert hashlib.sha256(data).hexdigest() == digest
+          print("OPENCV_ART_APK_VERIFIED package=com.chesscoach.opencvdiagnostic.art permissions=0 assets=0 x86_64_native_elfs=2 execution=NOT_RUN")
+          PY
+          sha256sum "$APK"
+      - name: Install official API35 default x86_64 image and verify emulator acceleration
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/opencv-android-art"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          IMAGE="system-images;android-35;default;x86_64"
+          # Runtime download only after KVM gate. The SDK manager validates official packages.
+          # The runner's pre-accepted Android SDK licenses must suffice; no interactive steps.
+          timeout --kill-after=15s 10m "$SDKMANAGER" --install emulator "$IMAGE"
+          PROPS="$ANDROID_HOME/system-images/android-35/default/x86_64/source.properties"
+          grep -Eq '^Pkg.Revision=2([.]0)*$' "$PROPS"
+          grep -E '^(Pkg.Revision|AndroidVersion.ApiLevel|SystemImage.Abi|SystemImage.TagId)=' "$PROPS"
+          "$ANDROID_HOME/emulator/emulator" -version
+          "$ANDROID_HOME/emulator/emulator" -accel-check | tee "$D/accel.txt"
+          grep -Ei 'KVM.*installed and usable' "$D/accel.txt"
+      - name: Boot official emulator and execute only the OCR instrumentation
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/opencv-android-art"
+          export ANDROID_AVD_HOME="$D/avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          AVDMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/avdmanager' -type f | sort -V | tail -n 1)"
+          test -x "$AVDMANAGER"
+          IMAGE="system-images;android-35;default;x86_64"
+          printf 'no\n' | "$AVDMANAGER" create avd --force --name opencv-art \
+            --package "$IMAGE" --path "$ANDROID_AVD_HOME/opencv-art.avd"
+          EMU="$ANDROID_HOME/emulator/emulator"
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          SERIAL=emulator-5554
+          "$ADB" start-server
+          "$EMU" -avd opencv-art -port 5554 -no-window -no-audio -no-boot-anim \
+            -no-snapshot -accel on -gpu swiftshader -memory 4096 -cores 2 > "$D/emulator.log" 2>&1 &
+          EMU_PID=$!
+          cleanup() {
+            timeout 15s "$ADB" -s "$SERIAL" emu kill >/dev/null 2>&1 || true
+            kill "$EMU_PID" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          # Bounded boot. No software fallback.
+          deadline=$((SECONDS + 240))
+          booted=0
+          while (( SECONDS < deadline )); do
+            if ! kill -0 "$EMU_PID" 2>/dev/null; then
+              echo "ANDROID_ART_BLOCKED emulator exited before boot"; exit 1
+            fi
+            boot="$(timeout 8s "$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if test "$boot" = 1 && timeout 8s "$ADB" -s "$SERIAL" shell pm path android >/dev/null 2>&1; then
+              booted=1; break
+            fi
+            sleep 3
+          done
+          test "$booted" = 1 || { echo "ANDROID_ART_BLOCKED emulator boot timeout"; exit 1; }
+          prop() { timeout 10s "$ADB" -s "$SERIAL" shell getprop "$1" | tr -d '\r'; }
+          test "$(prop ro.product.cpu.abi)" = x86_64
+          test "$(prop ro.build.version.sdk)" = 35
+          if test "$(prop ro.kernel.qemu)" != 1 && test "$(prop ro.boot.qemu)" != 1; then
+            echo "ANDROID_ART_BLOCKED not a verified emulator"; exit 1
+          fi
+          APK="$(find "$D/build/outputs/apk/debug" -maxdepth 1 -name '*.apk' -type f)"
+          test -f "$APK"
+          timeout --kill-after=10s 90s "$ADB" -s "$SERIAL" install "$APK"
+          # Installation, native loader, synthetic Bitmap/CHW conversion, ownership and
+          # instrumentation must really succeed. No user phone/test service involved.
+          timeout --kill-after=10s 4m "$ADB" -s "$SERIAL" shell am instrument -w -r \
+            com.chesscoach.opencvdiagnostic.art/com.chesscoach.opencvdiagnostic.ProbeInstrumentation \
+            > "$D/instrumentation.txt"
+          python3 - "$D/instrumentation.txt" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          raw = Path(sys.argv[1]).read_text().splitlines()
+          codes = [line for line in raw if line.startswith("INSTRUMENTATION_CODE:")]
+          if codes != ["INSTRUMENTATION_CODE: -1"]:
+              # Preserve only anonymous, fixed stage/error names from synthetic failures.
+              for line in raw:
+                  if re.fullmatch(r"INSTRUMENTATION_RESULT: probe_line_\d+=RESULT=FAIL stage=[a-z0-9_]+ error=[A-Za-z0-9_]+",line):
+                      print(line)
+              raise AssertionError("Android instrumentation did not pass")
+          kv = {}
+          for line in raw:
+              if line.startswith("INSTRUMENTATION_RESULT: probe_"):
+                  key, value = line.removeprefix("INSTRUMENTATION_RESULT: ").split("=", 1)
+                  assert key not in kv
+                  kv[key] = value
+          assert set(kv) == {"probe_status"} | {f"probe_line_{i}" for i in range(7)}
+          assert kv["probe_status"] == "PASS"
+          expected = [
+              "OPENCV_ANDROID_ART_DIAGNOSTIC v1 OpenCV=4.5.3 sdk=35",
+              "abi=x86_64 permissions=0",
+              "BITMAP_UTILS opaque_pixels=35 rgb565_pixels=15 alpha_reference_pixels=35 png_pixels=35 roundtrip_pixels=50 shortcut_opaque_pixels=35 shortcut_owned_after_recycle=true shortcut_alpha_rgb565_rejected=true",
+              "CHW_RAW_LAYOUT values=4608 split_direct_bits_equal=true",
+              "CHW_KNOWN_LAYOUT values=18432 right_pad_zero_values=4608 rgb_endpoints_bits_equal=true",
+              "CHW_FULL_PREPROCESS direct_cases=7 fallback_cases=5 values=1120752 shape_and_bits_equal=true",
+              "RESULT=PASS",
+          ]
+          assert [kv[f"probe_line_{i}"] for i in range(7)] == expected
+          print("\n".join(expected))
+          print("OPENCV_ANDROID_ART_X86_64_BITMAP_AND_CHW_PARITY PASS")
+          PY
+      - name: Remove isolated build (no artifact publication)
+        if: always()
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/opencv-android-art"
