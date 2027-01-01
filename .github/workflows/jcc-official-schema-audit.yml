@@ -1,0 +1,28 @@
+name: Verify pinned official JCC schema evidence
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/jcc-official-schema-audit.yml'
+      - 'tools/data/audit_jcc_official_schema.py'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test offline schema checks
+        run: python3 -m unittest discover -s tools/tests -p test_audit_jcc_official_schema.py
+      - name: Verify pinned public source semantics and catalogue metadata
+        run: python3 tools/data/audit_jcc_official_schema.py
