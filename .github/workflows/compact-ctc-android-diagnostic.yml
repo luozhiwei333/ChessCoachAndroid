@@ -1,0 +1,149 @@
+name: Compile isolated Android OCR diagnostic (no deployment)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/compact-ctc-android-diagnostic.yml'
+      - 'tools/android-compact-probe/**'
+      - 'tools/shop/prepare_real_compact_ort_models.py'
+      - 'tools/shop/generate_compact_ort_fixtures.py'
+      - 'tools/shop/ReplayRealCompactOrtReader.kt'
+      - 'tools/shop/ReplayCompactOrtReader.kt'
+      - 'tools/shop/score_compact_ctc_finite.py'
+      - 'tools/shop/score_full_frame_compact_ctc.py'
+      - 'tools/shop/score_full_frame_roi.py'
+      - 'tools/shop/score_same_width_batch.py'
+      - 'tools/shop/score_shop_ocr.py'
+      - 'app/src/main/java/com/paddle/ocr/postprocess/CTCDecoder.kt'
+      - 'app/src/test/java/com/paddle/ocr/postprocess/OfflineCompactCtcProtocol.kt'
+      - 'app/src/test/java/com/paddle/ocr/postprocess/OfflineCompactOrtReader.kt'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compact-ctc-android-diagnostic-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare isolated temporary app and pinned offline assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/compact-android-diagnostic"
+          cp -a tools/android-compact-probe "$D"
+          SRC="$D/src/main/java/com/paddle/ocr/postprocess"
+          mkdir -p "$SRC" "$D/libs" "$D/src/main/assets/models"
+          cp app/src/main/java/com/paddle/ocr/postprocess/CTCDecoder.kt "$SRC"
+          cp app/src/test/java/com/paddle/ocr/postprocess/OfflineCompactCtcProtocol.kt "$SRC"
+          cp app/src/test/java/com/paddle/ocr/postprocess/OfflineCompactOrtReader.kt "$SRC"
+          cp tools/shop/ReplayRealCompactOrtReader.kt tools/shop/ReplayCompactOrtReader.kt "$SRC"
+          # The standalone probe does not refer to or build the primary Gradle project,
+          # never installs assets into the main app, and requires no secrets.
+          AAR="$D/libs/onnxruntime-android-1.21.1.aar"
+          curl -fsSL --retry 3 --connect-timeout 30 \
+            https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.21.1/onnxruntime-android-1.21.1.aar \
+            -o "$AAR"
+          echo "30e594a4b9246fe3ca25768570e90f71e6d33ceb7b7dd72f92dcd7c267611d3f  $AAR" | sha256sum -c -
+          M="$D/src/main/assets/models"
+          REC_BASE="https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/b8f84f0b80c529de40b4fbb3544b84fa7233a513"
+          curl -fsSL --retry 3 --connect-timeout 30 "$REC_BASE/inference.onnx" -o "$M/inference.onnx"
+          curl -fsSL --retry 3 --connect-timeout 30 "$REC_BASE/inference.yml" -o "$M/inference.yml"
+          echo "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634  $M/inference.onnx" | sha256sum -c -
+          echo "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1  $M/inference.yml" | sha256sum -c -
+          python3 -m pip install --quiet --only-binary=:all: numpy==1.26.4 onnx==1.17.0 protobuf==4.25.5 onnxruntime==1.21.1 opencv-python-headless==4.10.0.84 PyYAML==6.0.2 Pillow==11.0.0
+          python3 tools/shop/prepare_real_compact_ort_models.py "$M"
+          python3 tools/shop/generate_compact_ort_fixtures.py "$D/src/main/assets/fixtures"
+          echo "35175e79de77849c096b1c8cfaffde04aab83c3d0d30548fbba8265899368410  $M/explicit.onnx" | sha256sum -c -
+          echo "19861a765c696e5600d77880d7a1ec339d2f7a53127f2c6c4169a7c00876f7a8  $M/sum.onnx" | sha256sum -c -
+          echo "f82a9e7f0e9d294123dcbf8bba5829c2c05642bb8d82fdc14b6d276cf5a4c80e  $M/alphabet.b64" | sha256sum -c -
+          (
+            cd "$D/src/main/assets"
+            export LC_ALL=C
+            find models fixtures -type f -print0 | sort -z | xargs -0 sha256sum > files.sha256
+            test "$(wc -l < files.sha256)" = 32
+          )
+      - name: Compile standalone debug diagnostic (no device)
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/compact-android-diagnostic"
+          test -d "$ANDROID_HOME/platforms/android-35"
+          gradle --no-daemon -p "$D" assembleDebug
+      - name: Validate compiled APK identity, permission-free manifest and asset/native hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/compact-android-diagnostic"
+          APK="$(find "$D/build/outputs/apk/debug" -maxdepth 1 -name '*.apk' -type f)"
+          test -f "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify "$APK"
+          "$AAPT" dump badging "$APK" > "$D/badging.txt"
+          grep -F "package: name='com.chesscoach.ocrdiagnostic' versionCode='1' versionName='1.0-diagnostic'" "$D/badging.txt"
+          "$AAPT" dump permissions "$APK" > "$D/permissions.txt"
+          if grep -Eq '(^|[[:space:]])uses-permission' "$D/permissions.txt"; then
+            echo "Unexpected permission in diagnostic APK"; exit 1
+          fi
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$D/manifest.txt"
+          if grep -Eq 'E: (service|receiver|provider|queries|uses-permission|activity-alias)\b' "$D/manifest.txt"; then
+            echo "Unexpected manifest component in diagnostic APK"; exit 1
+          fi
+          test "$(grep -c 'E: activity (' "$D/manifest.txt")" = 1
+          python3 - "$APK" <<'PY'
+          import hashlib
+          import struct
+          import sys
+          import zipfile
+
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              expected_native = {
+                  "lib/arm64-v8a/libonnxruntime.so": "11ef853b751532dc827bd7799f557f9495e2ee7523b9b355753fc0344576bd5e",
+                  "lib/arm64-v8a/libonnxruntime4j_jni.so": "f657216254a2f88fcbd89c5e73a2f7ae5a8145d092f8700951aedba8e4a60ef2",
+              }
+              assert {n for n in apk.namelist() if n.startswith("lib/") and n.endswith(".so")} == set(expected_native)
+              for name, expected in expected_native.items():
+                  data = apk.read(name)
+                  assert data[:6] == bytes((127, 69, 76, 70, 2, 1))
+                  assert struct.unpack_from("<H", data, 18)[0] == 183
+                  assert hashlib.sha256(data).hexdigest() == expected
+              entries = dict((n, h) for h, n in (line.split("  ", 1) for line in apk.read("assets/files.sha256").decode("ascii").splitlines()))
+              fixed = {
+                  "models/inference.onnx": "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
+                  "models/inference.yml": "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1",
+                  "models/explicit.onnx": "35175e79de77849c096b1c8cfaffde04aab83c3d0d30548fbba8265899368410",
+                  "models/sum.onnx": "19861a765c696e5600d77880d7a1ec339d2f7a53127f2c6c4169a7c00876f7a8",
+                  "models/alphabet.b64": "f82a9e7f0e9d294123dcbf8bba5829c2c05642bb8d82fdc14b6d276cf5a4c80e",
+              }
+              assert {n: h for n, h in entries.items() if n.startswith("models/")} == fixed
+              assert len(entries) == 32 and sum(n.startswith("fixtures/") for n in entries) == 27
+              assert {n for n in apk.namelist() if n.startswith("assets/") and not n.endswith("/")} == {"assets/" + n for n in entries} | {"assets/files.sha256"}
+              for name, sha in entries.items():
+                  assert hashlib.sha256(apk.read("assets/" + name)).hexdigest() == sha
+              print("ANDROID_COMPACT_DIAGNOSTIC_COMPILE_ONLY package=com.chesscoach.ocrdiagnostic permissions=0 assets=32 arm64_native_elfs=2 execution=NOT_RUN")
+          PY
+          sha256sum "$APK"
+      - name: Remove isolated build and models (no artifact publication)
+        if: always()
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/compact-android-diagnostic"

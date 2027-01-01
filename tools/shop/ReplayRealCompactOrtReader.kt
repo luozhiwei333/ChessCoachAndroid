@@ -84,7 +84,11 @@ private fun compare(snapshot: OfflineCompactOrtReader.Snapshot, reference: Dense
 
 fun main(args: Array<String>) {
     require(args.size == 1)
-    val dir = Path.of(args[0])
+    println(runRealCompactOrtReplay(Path.of(args[0])))
+}
+
+/** Shared offline Android diagnostic entrypoint: returns counters only. */
+internal fun runRealCompactOrtReplay(dir: Path): String {
     val chars = Files.readAllLines(dir.resolve("alphabet.b64"))
         .map { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }
     check(chars.size == CLASSES - 1)
@@ -155,7 +159,7 @@ fun main(args: Array<String>) {
     val rows = cases.sumOf { it.batch }
     val denseBytes = steps * CLASSES * 4
     val compactBytes = steps * 12 + cases.size * 8
-    println("REAL_COMPACT_JNI cases=${cases.size} lines=$rows steps=$steps modes=2 " +
+    return "REAL_COMPACT_JNI cases=${cases.size} lines=$rows steps=$steps modes=2 " +
         "dense_bytes=$denseBytes compact_bytes_per_mode=$compactBytes winner_bit_mismatches=0 " +
-        "ctc_text_confidence_gate_mismatches=0 closed_result_rejections=$closedRejects after_session_close=true")
+        "ctc_text_confidence_gate_mismatches=0 closed_result_rejections=$closedRejects after_session_close=true"
 }

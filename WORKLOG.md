@@ -2651,3 +2651,9 @@ For each future work session, append:
 - 独立官方patch语义53156576567/job164607423769 SUCCESS：8单测、两个固定官网SHA均符，OLD/NEW均10 new_exact /4 new_two_value_prefix、14/14同、36/36技能及9数值字段同、整个data对象完全相等。公告证据unit修正后5 same/9 unspecified，17项before/after未改，非客户端补丁映射、未导入战斗属性。
 - 继续全屏协作截止：复用已测试单调时钟stage runner给detector，预处理完但当前帧已过期则不调用native detector；native返回过期/上下文失效则不做DBPostProcessor轮廓提取；后处理完成后仍复核原guard，不给部分检测框。保留原检测配置、原始尺寸传给DBProcessor、原外层check、资源释放和bitmap/native本地无guard入口。检测部分耗时累加实际已返回阶段，checkpoint区分是否完整；不重复记识字batch，不打断native调用。1350ms预算、1500ms独立发布、所有置信/操作隔离不变。
 - 新增3项JVM纯stage测试：pre截止不启动detector/post；native返回截止不提取轮廓；正常检测保留前处理几何及完整累计且无识字计数。白名单补2 checkpoint，完整Android CI待验。指定包不换，无手机性能证明。
+
+## 2027-01-01 — 独立无权限Android OCR诊断编译路径（不发布或安装）
+- 核对上一提交 dc7cc913f648756624085668c8556f3a47fda589 / CI 53156900443 / job 164608443423 SUCCESS：568 JVM（0失败/错误/跳过）、101 Python、固定签名通过；artifact 18407499757，52908951 bytes，未过期，Actions ZIP SHA256 2497669fa4c6478d18c20b55180060e5f61d8cf5f65354cebfe55342b0798185.
+- 为将Linux ARM64已验证的原模型/紧凑reader生命期推进到实际Android ABI与ART，构建独立临时Gradle项目 tools/android-compact-probe，AGP8.7.3/Kotlin2.0.21/Gradle8.9/JDK17/SDK35/arm64-v8a，与生产根settings/app目录/签名/版本不连接。包名com.chesscoach.ocrdiagnostic 1.0-diagnostic，默认临时debug签名，无网络/游戏查询/屏幕采集/悬浮窗/无障碍权限、service/receiver/provider；唯一launcher手动开始/复制匿名报告、防并发，不记录文字、账号、设备标识、文件路径或错误消息。
+- 在独立runner临时目录固定官方Android ORT AAR 1.21.1及Android ARM64 JNI/ELF摘要、原识别模型和已验证的两个finite派生图准确SHA、字典与27合成fixture共32文件逐一SHA；仅手动执行时本地cache核对和清理。复用前两次desktop测试函数（desktop main输出维持），分别真实synthetic reader错误拒绝和原模型4组合成输入的位级/CTC/阈值/关闭后生命周期；只记录计数和整个阶段耗时，不代表游戏速度。
+- 独立CI仅compile/验签/包名与零权限/唯一Activity/固定原生库ELF及文件hash；不使用真机、模拟器、生产签名secret、不上传APK或发布、不安装，结束删除临时构建。实际本地AAR下载与ELF/摘要检查通过，Android Gradle编译待CI。用户暂无时间，不交付或要求安装诊断，不替换生产0.4.30；即使将来诊断通过也不能自动部署紧凑识别、放宽1350/1500ms或联动购买。详情docs/OCR_COMPACT_ANDROID_DIAGNOSTIC_ZH.md。

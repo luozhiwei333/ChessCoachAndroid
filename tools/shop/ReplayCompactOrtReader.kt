@@ -45,7 +45,11 @@ private fun closedRejected(block: () -> Unit) {
 
 fun main(args: Array<String>) {
     require(args.size == 1)
-    val fixtures = Path.of(args[0])
+    println(runSyntheticCompactOrtReplay(Path.of(args[0])))
+}
+
+/** Shared offline Android diagnostic entrypoint: returns counters only. */
+internal fun runSyntheticCompactOrtReplay(fixtures: Path): String {
     val env = OrtEnvironment.getEnvironment()
     val d1 = floatArrayOf(
         0f,.9f,.9f,.1f,.1f, 0f,.85f,0f,0f,0f, 1f,0f,0f,0f,0f,
@@ -150,8 +154,8 @@ fun main(args: Array<String>) {
             }
         }
     }
-    println("COMPACT_ORT_BRIDGE native_fixture_rejects=${malformedFixtures.size} " +
+    return "COMPACT_ORT_BRIDGE native_fixture_rejects=${malformedFixtures.size} " +
         "model_name_rejects=${badNames.size} nonfinite_dense_rejects=$badDenseCount " +
         "request_rejects=$requestRejects two_batch_bit_parity=true " +
-        "closed_results_rejected=2 decoded_after_result_session_close=true")
+        "closed_results_rejected=2 decoded_after_result_session_close=true"
 }
