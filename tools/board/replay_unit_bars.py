@@ -3,7 +3,6 @@ import sys
 from hashlib import sha256
 from zipfile import ZipFile
 
-from compare_bench_reference import ARCHIVE
 from PIL import Image
 import numpy as np
 from pathlib import Path
@@ -143,6 +142,7 @@ def run(archive, floor_sampling):
 
 
 if __name__ == "__main__":
+    from compare_bench_reference import ARCHIVE
     path = Path(sys.argv[1])
     if sha256(path.read_bytes()).hexdigest() != ARCHIVE:
         raise SystemExit("Expected GitHub Actions artifact 18205172072")
