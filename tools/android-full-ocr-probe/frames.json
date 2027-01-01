@@ -1,0 +1,66 @@
+{
+  "archive": {
+    "id": 18359981046,
+    "run_id": 53036727124,
+    "size_bytes": 40706318,
+    "sha256": "097fbbea4f3e8b73872258caacfded5fba4c038f1507e49f51bb12e420931edc"
+  },
+  "native": {
+    "width": 1600,
+    "height": 720,
+    "format": "JPEG_RGB"
+  },
+  "replay": {
+    "width": 1280,
+    "height": 576,
+    "sampling": "Android software sRGB JPEG decode, float32 nearest floor coordinate from CaptureRgba, no live capture"
+  },
+  "frames": [
+    {
+      "id": "f0",
+      "member": "t0397/frame-05.jpg",
+      "file": "frame0.jpg",
+      "size_bytes": 260667,
+      "sha256": "cf7f210b66df3aefcea43731483d861d9fc71b9a20a9636871c82ed80902a0a2",
+      "layout": "open",
+      "python_reference": {
+        "lines": 54,
+        "batches": 49,
+        "gate85": 42,
+        "gate90": 40,
+        "empty": 0
+      }
+    },
+    {
+      "id": "f1",
+      "member": "t0983/frame-05.jpg",
+      "file": "frame1.jpg",
+      "size_bytes": 273642,
+      "sha256": "e1424a305c834face8ac711b3d8e16855a31ececc746fefe807aa7405cbdab82",
+      "layout": "open",
+      "python_reference": {
+        "lines": 57,
+        "batches": 54,
+        "gate85": 43,
+        "gate90": 42,
+        "empty": 0
+      }
+    },
+    {
+      "id": "f2",
+      "member": "t0397/frame-13.jpg",
+      "file": "frame2.jpg",
+      "size_bytes": 280187,
+      "sha256": "bc3f1da52093ada0d074ed7beb2f5390b51689295021efd0a4cebb537e6586c2",
+      "layout": "closed",
+      "python_reference": {
+        "lines": 48,
+        "batches": 47,
+        "gate85": 33,
+        "gate90": 33,
+        "empty": 0
+      }
+    }
+  ],
+  "note": "Python approximate OpenCV/ORT on same 1280 dimensions; anonymous reference only, not Android acceptance thresholds."
+}

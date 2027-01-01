@@ -2735,3 +2735,11 @@ For each future work session, append:
 - 顺带tools/shop原现有回归路径触发CI53164494506/job164632315596成功（派生档案，不重复下载1.95GB原录像）。1280宽名37/39、价格39/39、16阴性0误接受；价格抖动回退64标注52全抖动一致、0wrong；局部回合开店29/30、闭店2/6（4未知），同宽90行文本/两置信门0变化。未将离线数据当真实消费或操作。
 - 独立Android x86 ART benchmark run53164494604/job164632315715 SUCCESS、APK SHA8da94735954b1e561bc06871fd7eaa70e8f787f0041a20af3323c4378492c5a5，匿名70行严格验证。真实432 measured+216 warmup+6初值，144/144 dense实用生产优化数组，363步一轮不同形状 dense27,166,920→compact4,404bytes逻辑输出，winner/CTC/gate mismatch=0。两候选重复host收益5/6组，显式重复总收益0/6，sum仅3/191与4/320稳定达两block先验host+total信号（2/6；总时间配对比0.880/0.776和0.775/0.717），小批未证实重复总耗时优点。完整70行匿名聚合与筛选、具体成本和相对差异记录。共享x86 emulator/JIT/cache/三会话常驻与native波动不可外推真机；不部署、不降低预算及置信。
 - 原指定手机包不变。用户确认继续。准备独立Android x86全OCR真实录屏派生3张+重复首帧验证，仍不需要用户手机/重新上传；仅在归档固定哈希和输入白名单下，离线不发布，不触发任何操作。
+
+### 2027-01-02（中国时间）独立全屏原OCR Android集成测试准备
+- 核对上一提交 65c22bdb9fe66aa5b439b4596a7d5c16466c1297 / CI 53165321397 / job 164634920298 SUCCESS：573 JVM（0失败/错误/跳过）、118 Python、固定签名通过；artifact 18412292215，52909070 bytes，未过期，Actions ZIP SHA256 ba2a01da12b16b10cf39e36f7fc6bc06aecb2aaaa7fcce040c71ec6bf508d266.
+- 上一65c22bdb主项目573 JVM/118 Python、固定签名、artifact18412292215成功；紧凑输出实测结果完整记录。此前独立x86 ART的OpenCV与ORT各确认过，但从未据此冒称整链正确。
+- 新独立tools/android-full-ocr-probe及自身路径触发的CI：闭集29个原生产OCR引擎源与原始det+rec模型（3固定SHA），精确生产adapter配置1088 detector max/4线程/.20/.45/1.4/原rec门，原OpenCV/ORT Android AAR SHA+4个x86 ELF严格闭集，不复制CaptureService/PaddleOcrEngine/操作/发布路径；无游戏、用户设备、截图、手势、网络或额外权限。
+- 用户已授权的原録屏衍生归档18359981046/run53036727124（40,706,318 bytes SHA固定、未过期），从现有本地缓存核实三个白名单原1600×720 JPEG（t0397/frame05,t0983/frame05,t0397/frame13；总814496B，逐帧尺寸/哈希明确），CI唯一授权actions:read下载该归档，校验元数据、ZIP与三成员，取后删原ZIP，只在临时包放3帧+3模型，不出版APK/raw/text/coordinates。明确Gradle cache只读且禁build cache；临时文件退出清理。不重新下载原1.95GB录像。输入Android软件sRGB JPEG后确定性nearest映射1280×576，非live capture/非Python JPEG逐位相等。
+- 测试专用固定已过期原因prebitmap检查 + 同进程原dense OCREngine runGuarded(null)离线完整执行3独立帧及f0重复（线上1350/1500原门不改、不接发布）；对f0两次全内存文本/quad raw位/置信原位/识别门/shape完整比较；仅可输出严格固定匿名聚合计数、批数、各阶段实际时长，失配亦单独匿名报告并失败，不打印原始结果。不强求Python检测结果一致，不作手机速度或准确率判定。
+- 本地归档三成员实核/拒写仓库raw断言、静态Workflow/manifest/Python、固定29源与fixture在Kotlin2.0.21+真实OpenCV classes和合成Android/ORT签名桩编译通过，合格1/失配1/错误12报告解析行为验证。未实际SDK/JNI运行，主项目和独立CI待验。指定真机0.4.30(34)继续保持。

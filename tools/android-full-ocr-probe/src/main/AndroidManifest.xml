@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Test-only headless CI. No activity, service, permission or game integration. -->
+    <application android:allowBackup="false" android:label="Full OCR ART CI diagnostic" />
+    <instrumentation
+        android:name="com.chesscoach.fullocrdiagnostic.ProbeInstrumentation"
+        android:targetPackage="com.chesscoach.fullocrdiagnostic.art"
+        android:functionalTest="true" />
+</manifest>
