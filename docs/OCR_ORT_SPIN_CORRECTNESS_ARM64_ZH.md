@@ -16,3 +16,13 @@
 
 ## 已执行本地证据
 本地执行环境重新连接后原缓存目录已经消失，尝试真实模型 smoke 在 import 时因缺失本地 `onnxruntime` 停止；未重新下载任何wheel/模型，所以不声称本地 ORT 执行。完成真正本地纯NumPy self-test，验证 first max/blank、非winner的全dense位差会被检出、获胜概率位改变、.85门槛跨越、NaN拒绝、det负零原始位；Python compile、YAML parse、所有 shell bash -n 通过。额外用纯内存模拟Session报告验证40调用/35参考/30重复/20off对default：全位同输出 PASS，故意插入非winner bit不同报告明确 REJECTED（无真实ORT）。官方固定版本Python binding 缺键行为实际阅读源码确认。上述都是静态/合成验证，正式 native ARM64 CI 尚未执行；不据此改变任何生产参数。
+
+## 第一次实际 ARM64 正确性运行与失败定位补丁（2027-01-02 中国时间）
+8c2d28f3 / Actions 53170226474 / job164650426029：标准 ARM runner 实际 `uname=aarch64`，`nproc=1`，logical/affinity 均4；所有固定 original det/rec/config 与 ARM wheel SHA 及实际 native ELF 通过。随后在 `snapshot` 严格 finite/[0,1] 范围门抛出 `Invalid output range`，**未输出最终正确性结果**。因此目前没有 ARM default/off 或 baseline 重复逐位等价结论，根源（哪一原模型、case、profile、repeat及具体异常类别）尚未定位，不得依据单一失败推测出模型缺陷、线程导致或批准容错。低CPU不参与速度比较；旧 1/2/4 性能门继续完全不变。
+
+在同一 correctness-only 脚本中只增添 range-rejection 诊断、不修改接受/拒绝条件；仍须 `np.isfinite(full).all() and ((0 <= full) & (full <= 1)).all()`，任何越界（包括仅一ULP、负subnormal）均原样抛 `Invalid output range`，不剪裁、不重试、不调阈值、不输出部分parity。实际运行将固定闭集 `kind=rec/det`、`profile=default/off`、`case`、1-based block/repeat 传给 guard；仅失败时打印一行 `ORT_SPIN_ARM64_RANGE_REJECTED` JSON：
+- `elements`；`nonfinite` 及 NaN、+Inf、-Inf 子计数。
+- `finite_lt0` / `finite_gt1`（有限值计数，与 nonfinite 不重叠）；额外精确分桶 `finite_gt1_one_ulp`（1到Float32 nextafter(1,+Inf)，严格>1）和 `finite_lt0_subnormal`（严格<0且>−Float32 tiny）。后二项只是计数子集，**绝非任何容许误差**。
+- 不输出原始浮点值、概率、图、文本、账号或任何实际用户数据。只产出用于定位的匿名计数。合法输出不会增加日志也不改变位级/置信/资源或模型校验；任何最终正确性PASS仍需完整40调用等所有既有检查。
+
+本地实际静态 Python compile、现有 workflow YAML/bash -n、NumPy自检 exit0。新增7个混合异常元素（NaN/+Inf/-Inf、负subnormal/负有限、1ULP/更大正越界）计数完全符合预期，单一1ULP-det越界严格拒绝、正常值不打印诊断；另外通过 fake Session 集成检查：default block1/rec/b1w48/repeat2 唯一1ULP异常，`run_cases` 立即抛原range错误、仅诊断1行、**无 ORT_SPIN_ARM64_RESULT 或 CORRECTNESS_ONLY PASS**。均为合成静态测试，非真实ORT。待当前同一个已审核 correctness-only workflow 一次局部定位重跑，所有模型下载及权限/时限不变，不引入任何额外模型或新workflow。若再失败仅记录定位信息，不放宽门限、不进入生产、无Android ARM或手机性能结论。

@@ -75,9 +75,39 @@ def decode(indices, probabilities, alphabet):
                       tuple(bool(g <= confidence <= np.float32(1)) for g in gates)))
     return tuple(lines)
 
-def snapshot(full, data, kind, alphabet):
+def log_range_rejection(full, kind, context):
+    """Only emit closed labels and disjoint aggregate counts for a rejected output."""
+    block, profile, case, repeat = context
+    tags = {"rec": {f"b{b}w{w}" for b,w,_ in REC_CASES}, "det": {"b1h480w1088"}}
+    require(kind in tags and case in tags[kind] and block in range(1, len(PROFILES)+1)
+            and profile == PROFILES[block-1] and repeat in range(1, REPEATS+1),
+            "Invalid internal range diagnostic context")
+    finite = np.isfinite(full)
+    negative = finite & (full < np.float32(0))
+    above = finite & (full > np.float32(1))
+    # Count only: distinguish a one-ULP overshoot and negative subnormal values.
+    # They remain invalid; no tolerance, clipping, or exception is introduced.
+    one_ulp_high = above & (full <= np.nextafter(np.float32(1), np.float32(2)))
+    subnormal_negative = negative & (full > -np.float32(np.finfo(np.float32).tiny))
+    print("ORT_SPIN_ARM64_RANGE_REJECTED", json.dumps({
+        "block":block,"profile":profile,"kind":kind,"case":case,"repeat":repeat,
+        "elements":int(full.size),
+        "nonfinite":int(np.count_nonzero(~finite)),
+        "nan":int(np.count_nonzero(np.isnan(full))),
+        "positive_inf":int(np.count_nonzero(np.isposinf(full))),
+        "negative_inf":int(np.count_nonzero(np.isneginf(full))),
+        "finite_lt0":int(np.count_nonzero(negative)),
+        "finite_gt1":int(np.count_nonzero(above)),
+        "finite_gt1_one_ulp":int(np.count_nonzero(one_ulp_high)),
+        "finite_lt0_subnormal":int(np.count_nonzero(subnormal_negative)),
+    },sort_keys=True),flush=True)
+
+def snapshot(full, data, kind, alphabet, context=None):
     require(full.dtype == np.float32, "Wrong dense output dtype")
-    require(np.isfinite(full).all() and ((0 <= full) & (full <= 1)).all(), "Invalid output range")
+    valid = np.isfinite(full).all() and ((0 <= full) & (full <= 1)).all()
+    if not valid and context is not None:
+        log_range_rejection(full, kind, context)
+    require(valid, "Invalid output range")
     # Copy the entire dense float32 tensor to independent host-owned storage.
     # No printed tensor values, hashes of individual outputs, or OCR text.
     owned = np.array(full, dtype=np.float32, order="C", copy=True)
@@ -161,16 +191,16 @@ def case_inputs():
     rec = {f"b{b}w{w}": rec_input(b,w,s) for b,w,s in REC_CASES}
     return {"rec":rec, "det":{"b1h480w1088":det_input()}}
 
-def run_session(model, kind, profile, cases, alphabet):
+def run_session(model, kind, profile, cases, alphabet, block):
     before = thread_count()
     sess, input_name = create_session(model, profile)
     results = {}
     try:
         for case, data in cases.items():
             observations = []
-            for _ in range(REPEATS):
+            for repeat in range(1, REPEATS+1):
                 output, = sess.run(None, {input_name: data})
-                observations.append(snapshot(output,data,kind,alphabet))
+                observations.append(snapshot(output,data,kind,alphabet,(block,profile,case,repeat)))
                 del output
             results[case] = observations
     finally:
@@ -193,7 +223,7 @@ def run_cases(models, alphabet, cases):
         # Only one original det OR rec Session lives at once. Reverse model order
         # on alternating blocks. Check both frozen cross-profile and same-profile repeat.
         for kind in (("rec","det") if block%2 else ("det","rec")):
-            observed = run_session(models[kind],kind,profile,cases[kind],alphabet)
+            observed = run_session(models[kind],kind,profile,cases[kind],alphabet,block)
             require(set(observed)==set(cases[kind]))
             for tag, results in observed.items():
                 key = (kind, tag)
@@ -273,6 +303,56 @@ def self_test():
     e=d.copy(); e[0,0,0,0]=np.float32(-0)
     e.view(np.uint32)[0,0,0,0]=0x80000000
     require(compare(snapshot(d,d_input,"det",alpha),snapshot(e,d_input,"det",alpha),"det")["dense_bits"]==1)
+    # The new diagnostic runs only on an actual range rejection, and prints no
+    # tensor values/text or parity marker. A single-ULP >1 still fails.
+    import contextlib
+    import io
+    bad=x.copy()
+    bad.flat[:7]=[
+        np.nan, np.inf, -np.inf,
+        np.nextafter(np.float32(0), np.float32(-1)), np.float32(-.01),
+        np.nextafter(np.float32(1), np.float32(2)), np.float32(1.01),
+    ]
+    ctx=(1,"default","b1w48",2)
+    diag_data=rec_input(1,48,5)
+    buf=io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        try:
+            snapshot(bad,diag_data,"rec",alpha,ctx)
+        except RuntimeError as exc:
+            require(str(exc)=="Invalid output range","Wrong range rejection")
+        else:
+            raise RuntimeError("Range diagnostic accepted invalid output")
+    lines=buf.getvalue().splitlines()
+    require(len(lines)==1 and lines[0].startswith("ORT_SPIN_ARM64_RANGE_REJECTED "))
+    details=json.loads(lines[0].split(" ",1)[1])
+    require(details=={
+        "block":1,"profile":"default","kind":"rec","case":"b1w48","repeat":2,
+        "elements":15,"nonfinite":3,"nan":1,"positive_inf":1,"negative_inf":1,
+        "finite_lt0":2,"finite_gt1":2,"finite_gt1_one_ulp":1,"finite_lt0_subnormal":1,
+    })
+    clean=io.StringIO()
+    with contextlib.redirect_stdout(clean):
+        snapshot(x,diag_data,"rec",alpha,ctx)
+    require(clean.getvalue()=="","Unexpected range diagnostic on valid output")
+    # A sole +1 ULP off-profile detector output also fails, with distinct labels.
+    bad_det=d.copy()
+    bad_det[0,0,0,0]=np.nextafter(np.float32(1),np.float32(2))
+    det_buf=io.StringIO()
+    with contextlib.redirect_stdout(det_buf):
+        try:
+            snapshot(bad_det,d_input,"det",alpha,(2,"off","b1h480w1088",1))
+        except RuntimeError as exc:
+            require(str(exc)=="Invalid output range")
+        else:
+            raise RuntimeError("One-ULP detector overshoot was accepted")
+    det_lines=det_buf.getvalue().splitlines()
+    require(len(det_lines)==1 and det_lines[0].startswith("ORT_SPIN_ARM64_RANGE_REJECTED "))
+    det_details=json.loads(det_lines[0].split(" ",1)[1])
+    require(det_details["kind"]=="det" and det_details["profile"]=="off" and
+            det_details["finite_gt1"]==det_details["finite_gt1_one_ulp"]==1 and
+            det_details["nonfinite"]==det_details["finite_lt0"]==0 and
+            det_details["elements"]==d.size)
     print("ORT_SPIN_ARM64_SELF_TEST PASS",flush=True)
 
 def native_host():
