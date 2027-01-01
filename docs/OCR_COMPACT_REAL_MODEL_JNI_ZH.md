@@ -9,3 +9,6 @@
  
 ## 复现
 将已固定原识别inference.onnx/inference.yml放到临时目录；用前一finite replay的固定Python依赖执行 `python3 tools/shop/prepare_real_compact_ort_models.py /path/to/tmp`。用JDK17+Kotlin2.0.21和固定ORT1.21.1 JAR编译 CTCDecoder.kt、OfflineCompactCtcProtocol.kt、OfflineCompactOrtReader.kt 和 ReplayRealCompactOrtReader.kt，执行ReplayRealCompactOrtReaderKt临时目录。详细命令见CI。保持原1350/1500ms、所有置信度与只读隔离，指定测试包79e401c2不变。
+
+## 双架构原模型实际Java JNI复验
+ af613527 / run53156211147，x64 job164606270775、ARM64 job164606271210均SUCCESS，架构与ELF/hash核验。两架构临时explicit图SHA 35175e79de77849c096b1c8cfaffde04aab83c3d0d30548fbba8265899368410，sum图SHA 19861a765c696e5600d77880d7a1ec339d2f7a53127f2c6c4169a7c00876f7a8 一致；各架构4组10行250步、原输出18,710,000→每派生图3032 bytes，赢家概率/索引、旧CTC文字置信位与门槛变动0，8已关闭Result拒绝，Session关闭后快照有效。仅人工合成输入下本架构密集/compact精确对照，真人画面准确率及实际Android手机性能仍未知，不部署。

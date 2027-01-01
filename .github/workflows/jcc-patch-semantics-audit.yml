@@ -1,0 +1,30 @@
+name: Audit explicit patch field semantics in pinned official snapshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/jcc-patch-semantics-audit.yml'
+      - 'tools/data/audit_jcc_patch_semantics.py'
+      - 'tools/tests/test_audit_jcc_patch_semantics.py'
+      - 'app/src/main/assets/s19_19_2d_balance_overrides_zh_cn.json'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test field matching and bounded refusal
+        run: python3 -m unittest discover -s tools/tests -p test_audit_jcc_patch_semantics.py
+      - name: Compare public snapshot metadata and declared patch fields
+        run: python3 tools/data/audit_jcc_patch_semantics.py

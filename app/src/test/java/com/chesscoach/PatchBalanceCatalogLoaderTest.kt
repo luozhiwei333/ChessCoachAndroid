@@ -46,6 +46,25 @@ class PatchBalanceCatalogLoaderTest {
         assertNull(PatchBalanceCatalogLoader.parse(json(data = """{"category":"augment","target":"强化","attribute":"效果","before":"1","after":"2","unit":"数值"}""")))
     }
 
+    @Test fun packagedPatchDoesNotInventUnspecifiedChampionUnits() {
+        val file = java.io.File("src/main/assets/s19_19_2d_balance_overrides_zh_cn.json")
+        val catalog = requireNotNull(PatchBalanceCatalogLoader.parse(file.readText(Charsets.UTF_8)))
+        val champions = catalog.changes.filter { it.category == "champion" }
+        assertEquals(14, champions.size)
+        val unknown = champions.filter { it.unit == "公告未明确" }
+        assertEquals(setOf(
+            "俄洛伊|治疗", "萨勒芬妮|伤害", "萨勒芬妮|额外音符伤害",
+            "艾希|每支箭矢的伤害", "莫德凯撒|猛击目标伤害", "莫德凯撒|猛击圆形伤害",
+            "辛德拉|伤害", "辛德拉|次要伤害", "烬|小提琴伤害"
+        ), unknown.map { "${it.target}|${it.attribute}" }.toSet())
+        val explicit = champions.filter { it.unit != "公告未明确" }
+        assertEquals(mapOf(
+            "安妮|护盾值" to "法术加成", "贾克斯|伤害" to "法术加成",
+            "伊泽瑞尔|伤害物理加成" to "物理加成", "伊泽瑞尔|伤害法术加成" to "法术加成",
+            "烬|伤害物理加成" to "物理加成"
+        ), explicit.associate { "${it.target}|${it.attribute}" to it.unit })
+    }
+
     @Test fun packaged19_2dPatchAssetContainsExpectedChanges() {
         val file = java.io.File("src/main/assets/s19_19_2d_balance_overrides_zh_cn.json")
         assertTrue(file.isFile)
