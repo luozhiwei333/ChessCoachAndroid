@@ -23,3 +23,11 @@ Instrumentation 直接调用同一个 `ProbeRunner`，执行两套真实 Java/An
 
 ## 首次实际CI（失败未执行）及唯一针对性修正
 1ad50933 / 53160910005 / job164621014850：KVM device/磁盘前置通过，x86_64 APK实际编译、签名、包名、0权限、32资产及2个ELF校验通过，SHA256 `dffd5b918d5f4f7ab641962d839ce743ba64c7ff0421218ca9127b5c8296a859`；官方系统镜像已安装，四项属性确认SDK35/default/x86_64/rev2。`emulator -version` 启动宿主qemu时缺少 `libpulse.so.0`（exit127），还未到加速检查、启动或Instrumentation，**ART未运行**。同一提交ARM诊断重新编译独立CI 53160909929/job164621014414 成功，SHA256 `d15df5128f3f8519e6873dded282c401d7a56679aca8399d54953cf112330ca9`，仍未执行。官方 [Ubuntu 24.04 libpulse0 文件目录](https://packages.ubuntu.com/noble-updates/amd64/libpulse0/filelist) 证明该宿主库属于 `libpulse0`，仅在缺失时通过标准已签名 apt 安装此客户端库（不启用音频、无新增设备权限），保留 no-audio、KVM严门和无软件/付费回退。等待这一次修正后重新CI结果，不能宣布Android ART成功。
+
+## 第二次实际 Android ART 成功（2027-01-01 中国时间）
+6056c27c9f730644ecb4690e003e1116eaf63992 / Actions 53161312180 / job164622288346 **SUCCESS**。x86独立APK SHA256 `1a15d07407ffede9d0009dd5a366a411d4cb0ebeeb265ebb9cd6fc25f260e296`；宿主库修正后 emulator 37.3.10.0 build16970787，KVM v12 installed and usable，实际启动API35官方rev2、ADB安装且Instrumentation成功。实际日志9行均经过严格解析及 Android result code -1，最后 `ANDROID_ART_X86_64_SYNTHETIC_AND_REAL_PARITY PASS`。匿名证据：
+
+- Android ART SDK35，ORT1.21.1，ABI x86_64、权限0，32资产SHA全过。
+- 26 native fixture、3 model-name、6 nonfinite dense、6 request全部拒绝；two-batch bit parity=true，2 closed result拒绝，session/result关闭后解码仍正确。
+- 真实固定rec模型使用合成输入4 cases / 10 lines / 250 steps，2种紧凑模式，dense18,710,000 bytes 相比每种紧凑3,032 bytes；winner bits和CTC文本/置信门 mismatch均0，关闭后8次拒绝、资源关闭后结果正确。合成fixture诊断34ms，真实模型段1161ms，含资产验证和整体2282ms，仅该x86模拟器诊断、一组有限输入，不是手机游戏OCR、性能对比或全帧达标结果。
+- 该次未上传/发布APK、不使用用户手机。ARM64仍只有编译/桌面Linux ARM JNI正确性；不能把x86 ART通过当Android ARM64物理机证明。紧凑图仍未进入生产，也不能降低置信或截止保护。

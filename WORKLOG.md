@@ -2698,3 +2698,9 @@ For each future work session, append:
 - 上次9项官方字段/新增8项Python回归CI全过，573 JVM/118 Python，原指定真机不变。
 - 独立ARM编译53160909929/job164621014414成功：签名、0权限、32资产及2个ARM64 ELF，APK SHA d15df5128f3f8519e6873dded282c401d7a56679aca8399d54953cf112330ca9；execution=NOT_RUN，不发布。
 - 独立x86 ART首次53160910005/job164621014850：KVM device和空间预检通过，APK实际编译/签名/0权限/32资产/2x86_64 ELF通过，SHA dffd5b918d5f4f7ab641962d839ce743ba64c7ff0421218ca9127b5c8296a859；实际安装官方SDK35/default/x86_64/rev2镜像。宿主qemu版本命令动态链接libpulse.so.0缺失 exit127，ART未执行、-accel-check未到达；不是JNI或算法失败。官方Ubuntu目录确认唯一缺失库由libpulse0提供，新增有条件标准apt安装客户端库并验证加载缓存；不启动音频、不使用付费或软件回退、不触碰生产、权限或用户手机。修正后CI仍待验。
+
+### 2027-01-01（中国时间）Android ART 独立诊断重要里程碑
+- 核对上一提交 6056c27c9f730644ecb4690e003e1116eaf63992 / CI 53161312142 / job 164622288024 SUCCESS：573 JVM（0失败/错误/跳过）、118 Python、固定签名通过；artifact 18410850822，52909070 bytes，未过期，Actions ZIP SHA256 709a9c2f3113fb0fa24a4078126c982ecc365b21fb0d85039cd34782ff507d35.
+- 修正后Android主项目573 JVM/118 Python、签名、artifact18410850822成功。主分支未引入紧凑CTC模型。
+- 独立ART run53161312180/job164622288346实测SUCCESS：SDK35默认官方rev2，emulator37.3.10.0，KVM12可用，真实启动/ADB安装/Instrumentation result -1；APK SHA256 1a15d07407ffede9d0009dd5a366a411d4cb0ebeeb265ebb9cd6fc25f260e296。真实终端标记 ANDROID_ART_X86_64_SYNTHETIC_AND_REAL_PARITY PASS，严格9行验证。32资产、0权限；26 fixture+3 names+6 nonfinite+6 requests拒绝，双batch位一致、2关闭Result拒绝、session/result关闭后有效；固定真实rec模型合成输入4 cases/10 lines/250 steps、2 modes、dense18710000→每模式3032 bytes、winner/CTC/gate全零偏差、8关闭Result拒绝。34/1161/2282ms只表示该有限诊断阶段/整体耗时，非设备全屏性能；不得冒充ARM真机。无APK发布/真实游戏或用户手机参与。
+- 指定真机0.4.30(34)79e401c2/18389913366继续不变。ARM Android还须独立手机诊断；用户暂时没时间，不要求其测试。继续在离线层推进，禁止实际操作未验证情况下启用紧凑模型。
