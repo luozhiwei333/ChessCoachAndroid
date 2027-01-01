@@ -2876,3 +2876,9 @@ For each future work session, append:
 - 已核 53178607623 / 164677025071 成功，583 JVM、136 Python、固定签名通过，artifact 18416394582 未过期。8eceeebd 主构建 53178473852 已取消，独立 53178473992 成功复核 Android x86_64 原图与拆分同位 3 负、522240 项零位差，完整仍拒绝。
 - 53178607812 同图 Linux 双平台穷举 14 ≤ abs(x) < 20 的 float32，ARM64 负 1103391、上越界 281，x64 负 0、上越界 20。两者均拒绝。详见 docs/ARM_SPIN_SINGLE_PROBE_ZH.md。下步对 Android AAR 比较相同位模式。ARM 手机未运行。
 - 本次仅文档，CI 待核。指定真机包保持 79e401c2 / 18389913366，1350/1500 ms、可信门及只读隔离不变。录像身份和国服 S19 站位未新增验证，见历史交接。
+
+## 当前检查点（基线 6df799c8，Codex 单方写入）
+
+- 已核 53179013821 / 164678195260 成功，583 JVM、127+9 Python、固定签名通过，artifact 18417656063 未过期。
+- 只在临时 Android x86_64 API35 定位程序复刻 sigmoid_grid.py 两套输入，四线程，重复和移位 1/7 逐位核对。另取前缀产生负值的输入，移到全零张量开头重放。仅输出整数统计。工作流 YAML 和内嵌 Python 语法本地通过，编译和实跑待核。
+- 若中断，CC 先确认单方接手，git fetch origin 后检查 origin/ppocrv6-android-experiment 和同 SHA 两项 push CI。核 X86_GRID_ONLY、X86_TAIL_LOCATION_ONLY、FULL_REJECTED 与主包测试签名，回填结果。与 53178607812 对照，不能当作 ARM 手机结果。指定 79e401c2 / 18389913366 不变，1350/1500 ms、可信门和只读隔离不变。

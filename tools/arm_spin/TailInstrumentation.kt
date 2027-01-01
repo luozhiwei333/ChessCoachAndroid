@@ -37,6 +37,60 @@ class TailInstrumentation : Instrumentation() {
         }
     }
 
+    // Same binary32 inputs as sigmoid_grid.py. Count only the unpadded prefix.
+    private class Counts {
+        var total = 0
+        var negative = 0
+        var high = 0
+    }
+
+    private fun scan(x: FloatArray, count: Int, stats: Counts) {
+        val baseline = compute("tail.onnx", x, shape)
+        check(baseline.all { it.isFinite() })
+        for (shift in intArrayOf(0, 1, 7)) {
+            val moved = FloatArray(x.size) { x[(it + x.size - shift) % x.size] }
+            val y = compute("tail.onnx", moved, shape)
+            for (i in baseline.indices) {
+                check(y[(i + shift) % x.size].toRawBits() == baseline[i].toRawBits())
+            }
+        }
+        for (i in 0 until count) {
+            val value = baseline[i]
+            if (value < 0f || value > 1f) {
+                val ref = 1.0 / (1.0 + Math.exp(-x[i].toDouble()))
+                check(ref > 0.0 && ref < 1.0)
+                if (value < 0f) stats.negative++ else stats.high++
+            }
+        }
+        stats.total += count
+    }
+
+    private fun grid(logits: FloatArray, tail: FloatArray): String {
+        val size = logits.size
+        val coarse = Counts()
+        scan(FloatArray(size) { (it - size / 2) / 8192f }, size, coarse)
+        val dense = Counts()
+        val end = 20f.toRawBits()
+        for (base in 14f.toRawBits() until end step size) {
+            for (sign in intArrayOf(-1, 1)) {
+                val x = FloatArray(size) { Float.fromBits(base + it) * sign }
+                scan(x, minOf(end - base, size), dense)
+            }
+        }
+        check(coarse.total == 522240 && dense.total == 8388608)
+        val bad = tail.indices.filter { tail[it] < 0f }
+        // Replay the actual failing inputs in new positions, surrounded by zeros.
+        val isolated = FloatArray(size)
+        bad.forEachIndexed { i, index -> isolated[i] = logits[index] }
+        val replay = compute("tail.onnx", isolated, shape)
+        check(replay.all { it.isFinite() })
+        val same = bad.indices.count { replay[it].toRawBits() == tail[bad[it]].toRawBits() }
+        val inside = bad.count { logits[it] <= -14f && logits[it] > -20f }
+        return "coarse_neg=${coarse.negative} coarse_high=${coarse.high} " +
+            "dense_neg=${dense.negative} dense_high=${dense.high} " +
+            "tail_bad=${bad.size} in_negative_band=$inside replay_same=$same"
+    }
+
     override fun onStart() {
         check(Build.SUPPORTED_ABIS.first() == "x86_64" && Build.VERSION.SDK_INT == 35)
         val input = SpinInputs(4)
@@ -57,6 +111,10 @@ class TailInstrumentation : Instrumentation() {
             "tail_neg=${tail.count { it < 0 }} shared_neg=$shared " +
             "high=${full.count { it > 1 } + tail.count { it > 1 }} " +
             "bit_diff=$mismatch ref_pos_at_tail_neg=$positiveReference"
-        finish(Activity.RESULT_OK, Bundle().apply { putString("location",report) })
+        val measurement = grid(logits, tail)
+        finish(Activity.RESULT_OK, Bundle().apply {
+            putString("location", report)
+            putString("grid", measurement)
+        })
     }
 }

@@ -221,6 +221,15 @@ jobs:
           report = records[0].split("location=")[1]
           assert re.fullmatch(r"elements=522240 full_neg=[0-9]+ tail_neg=[0-9]+ shared_neg=[0-9]+ high=[0-9]+ bit_diff=[0-9]+ ref_pos_at_tail_neg=[0-9]+", report)
           print("X86_TAIL_LOCATION_ONLY", report)
+          grids = [s for s in lines if s.startswith("INSTRUMENTATION_RESULT: grid=")]
+          assert len(grids) == 1
+          grid = grids[0].split("grid=")[1]
+          match = re.fullmatch(r"coarse_neg=(\d+) coarse_high=(\d+) dense_neg=(\d+) dense_high=(\d+) tail_bad=(\d+) in_negative_band=(\d+) replay_same=(\d+)", grid)
+          assert match
+          a, b, c, d, bad, inside, same = map(int, match.groups())
+          assert a+b <= 522240 and c+d <= 8388608
+          assert inside <= bad and same <= bad and bad == int(dict(p.split("=") for p in report.split())["tail_neg"])
+          print("X86_GRID_ONLY", "RANGE_REJECTED" if a+b+c+d else "GRID_IN_RANGE", grid)
           PY
       - name: Remove temporary builds and models
         if: always()
