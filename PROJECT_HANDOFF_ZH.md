@@ -2,6 +2,7 @@
 
 ## 当前交接（2027-01-02，中国时间）
 
+- 上一69c47a8d Android579 JVM/126 Python/签名已验。x86 Android限定scope真16调用/18逐位PASS，8candidate原402→320批/338限定输出、6混组额外隐藏，6原始配对均缩短；域外UNKNOWN，非全帧/真机。ORT1.21.1主动跨线程终止源码有同步/内核延迟风险，明确不采用，保持协作截止。
 - 上一113c6bf9 Android579 JVM/126 Python、签名已验。新增独立Android x86 full/scope原整组对照（精确临时3处hook、16调用/18比较，混组额外不返回、域外UNKNOWN），只诊断不改原生产；真实CI待验。
 - 上一34d7a30f Android579 JVM/126 Python/签名已验。真实22幅度完整保留组scope回放成功952保留行逐位/字段等，批546→431/575→439、范围外UNKNOWN非全帧。ARM严格异常定位默认det合成输入6有限负值，非off；停止重跑，不降界、不部署。
 - 上一8c2d28f3 Android579 JVM/126 Python及签名已验。ARM Linux同4 spin正确性首次真native预检过但原输出范围门失败；仅加匿名拒绝定位、严格门不动。新增完整原调度的限定scope整组skip离线实际回放CI（合成1008通过，未真实验）；不改运行时或接购买。

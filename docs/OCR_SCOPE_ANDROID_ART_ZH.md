@@ -15,3 +15,14 @@
 本地真实 OCREngine 源 Git blob 一次注入通过、重复与错误路径拒绝；YAML13步骤/全部shell bash -n/内嵌 Python 编译通过。匿名解析器 synthetic 1 正向、2 合法负向（位差、计划差异）及12 畸形输入通过，畸形无输出。未本地编译 Kotlin（缓存已重置），未下载模型/源录像或启动模拟器；原生实际结果由专用 CI 执行。
 
 单独 workflow path-only trigger；精确已授权40.7MB archive 18359981046 metadata/SHA、只取既有三帧且各成员 SHA 验证、临时 APK 权限/ABI/assets/签名检查，同原版模型 SHA，actions:read 限定 archive 下载、构建缓存只读且 --no-build-cache。无图片、识别文本、坐标、APK、其他 artifact 上传。匿名报告52行白名单校验完整后才显示，合法误差失败且仅保留计数。清理全部临时项目。结果即使严格通过也只限 x86 该三帧和有限诊断范围，不证明真实手机、整帧时限、购买成功或整局自动化。任何差异拒绝采用。
+
+## 实际 Android ART 完整原组scope验证（2027-01-02 中国时间）
+69c47a8ddb942fb202786b6bcb7d003d612edac4 / run53171655119 / job164654980252 SUCCESS。精确临时OCREngine三处hook通过，APK SHA `fa86718ecebe7987a1c2a952e6fe0b6b1963b9659ce2d8d38132c8eb2d3a7687`，0权限/6资产/固定4 ELF及API35 x86_64 KVM实际运行。52行严格匿名报告及Android成功code=-1；终端 `FULL_OCR_SCOPE_ANDROID_ART_X86_64 PASS calls=16 measured=12 parity_checks=18`。完整匿名结果同目录 OCR_SCOPE_ANDROID_ART_RESULT.txt。
+
+|固定帧|完整原批→限定批|完整行→实际计算行→仅scope返回行|被保留混组的额外行但不返回|
+|---|---:|---:|---:|
+|f0|50→39|54→43→43|0|
+|f1|54→45|57→48→45|3|
+|f2|47→37|48→38→38|0|
+
+8次candidate调用同完整计划共402原批、保留320、跳过82（20.4%）；原426行、实际计算344、scope返回338、混组6额外行必扣下。4个过期guard before_bitmap零native; 18次对照全plan/execution/ids true、确切有序text/box float raw bits/confidence bit/gate mismatch全0（不宣称Android全dense概率raw一致）。完整/限定profile均同4线程默认spin。范围外UNKNOWN，不公布真实内容。六配对的原始离线elapsed（ms，前组按f0,f1,f2，后组f2,f1,f0）：2375→1462、2324→1616、2128→1497、1542→1337、2057→1782、1885→1455。6/6同方向，仅是同runner的固定三帧/两重复；涉及额外trace且全部裁剪仍执行，不包含真实手机采集或线上发布，候选多次仍超1350/1500离线时长。禁止将结果宣称全屏优化/实际操作或真机时限达标，也不能与此前关闭spin结果相乘或合并成预测速度。暂不部署，保留为未来明确范围的快速诊断研究候选。
