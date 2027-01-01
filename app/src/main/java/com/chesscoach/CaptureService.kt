@@ -67,7 +67,13 @@ class CaptureService : Service() {
     // Main-thread owner prevents a previous callback/timeout from disabling a new trial.
     private var trialDispatchInFlight: ShopTrial? = null
 
+    private class ProbeRequest(val gate: ShopTrial, val generation: Long, val session: String, val at: Long) {
+        val claimed = AtomicBoolean(false)
+    }
+    @Volatile private var probeRequest: ProbeRequest? = null
+
     private fun invalidateTrialContext() {
+        probeRequest = null
         trial.invalidate()
         pendingTrial = null
     }
@@ -125,11 +131,81 @@ class CaptureService : Service() {
 
     private fun checkShopOnly() {
         recordAgentDiagnostic(AgentDiagnosticEvent.Category.CAPTURE, AgentDiagnosticEvent.Outcome.STARTED, "shop_check_pressed")
-        val message = shopStatus(trial)
-        trialNotice(message, "shop_check_feedback", checkOnly = true)
+        val gate = trial
+        val session = captureSessionId
+        val message = shopStatus(gate) // also cancels a prior confirmation
+        if (!recognitionEnabled || boardCalibrationActive || shopCalibrationActive ||
+            session == null || !gate.canCollectQuote() || pendingTrial != null ||
+            trialDispatchInFlight != null || !ChessCoachAccessibilityService.isTargetGameForeground() ||
+            !ChessCoachAccessibilityService.isConnected() || gate.latestSample?.let {
+                gate.valid(it, SystemClock.elapsedRealtime()) && LatestAgentFrameStore.isCurrent(it.frame, session)
+            } == true) {
+            trialNotice(message, "shop_check_feedback", checkOnly = true)
+            return
+        }
+        // A burst is a single request. Never push the capture deadline back with each press.
+        if (probeRequest != null) return
+        invalidateTrialContext()
+        val request = ProbeRequest(gate, gate.generation(), session, SystemClock.elapsedRealtime())
+        probeRequest = request
+        trialNotice("正在读取新画面，请保持商店打开", "shop_probe_requested", true)
+        mainHandler.postDelayed({
+            if (probeRequest === request) {
+                probeRequest = null
+                if (trial === gate && gate.generation() == request.generation)
+                    trialNotice("未及时收到可用画面", "shop_probe_timeout", true)
+            }
+        }, 6000L)
+    }
+
+    private fun probeActive(req: ProbeRequest): Boolean =
+        probeRequest === req && trial === req.gate && trial.generation() == req.generation &&
+            recognitionEnabled && !serviceDestroyed && overlayEnabled && !overlayCollapsed &&
+            !shopCalibrationActive && !boardCalibrationActive && captureSessionId == req.session
+
+    private suspend fun readShopOnly(req: ProbeRequest, image: Bitmap, captured: Long,
+                                     build: String): ShopReadOnlyProbe.Feedback {
+        val reader = ShopReadOnlyProbe
+        val calibration = ShopRegionCalibrationSecureStore.load(this)
+            ?: return ShopReadOnlyProbe.Feedback("请先校准商店", "shop_probe_no_calibration")
+        val boxes = reader.crops(calibration, build, image.width, image.height)
+        if (boxes.isEmpty()) return ShopReadOnlyProbe.Feedback("局部读取不适配当前画面或校准", "shop_probe_layout")
+        val quality = ShopSlotVisualQuality.inspect(image.width,image.height,calibration) { x,y -> image.getPixel(x,y) }
+        if (!quality.allSlotsRendered)
+            return ShopReadOnlyProbe.Feedback("商店画面不完整，请移开面板", "shop_probe_unrendered")
+        val engine = paddleOcrEngine
+        val catalog = championCatalog
+        if (engine == null || !engine.isReady || catalog == null)
+            return ShopReadOnlyProbe.Feedback("识别引擎或目录未就绪", "shop_probe_not_ready")
+        val readings = mutableListOf<Pair<String,Float>?>()
+        for (box in boxes) {
+            if (!probeActive(req) || !reader.mayStart(req.at,captured,SystemClock.elapsedRealtime())) break
+            readings.add(engine.recognizeLineBounds(image,box.left,box.top,box.right,box.bottom))
+        }
+        return reader.summarize(catalog,readings)
+    }
+
+    private fun finishProbe(req: ProbeRequest, captured: Long, result: ShopReadOnlyProbe.Feedback) {
+        mainHandler.post {
+            if (probeRequest !== req) return@post
+            val active = probeActive(req)
+            probeRequest = null
+            if (!active) return@post
+            val foreground = ChessCoachAccessibilityService.isTargetGameForeground()
+            val now = SystemClock.elapsedRealtime()
+            when {
+                !foreground -> trialNotice("游戏已离开前台", "shop_probe_background", true)
+                !ShopReadOnlyProbe.fresh(req.at,captured,now) ->
+                    trialNotice("局部读取超时，结果已丢弃", "shop_probe_stale", true)
+                else -> trialNotice(result.message, result.code, true)
+            }
+            recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.UNKNOWN,
+                "shop_probe_duration", (now-captured).coerceAtLeast(0L))
+        }
     }
 
     private fun tryShopOnce() {
+        probeRequest = null
         val gate = trial
         val sample = gate.latestSample
         recordAgentDiagnostic(AgentDiagnosticEvent.Category.CAPTURE, AgentDiagnosticEvent.Outcome.STARTED, "shop_trial_pressed")
@@ -602,7 +678,7 @@ class CaptureService : Service() {
                         val now = SystemClock.elapsedRealtime()
                         val frameTrialGate = trial
                         val frameTrialGeneration = frameTrialGate.generation()
-                        val shouldRunOcr = isOcrDue(lastOcrTime, now, ocrBusy.get()) {
+                        val shouldRunOcr = probeRequest?.let { probeActive(it) && !it.claimed.get() && now > it.at } == true || isOcrDue(lastOcrTime, now, ocrBusy.get()) {
                             frameChangeMonitor.shouldAnalyze(image) ||
                                 frameTrialGate.needsFreshFrame(now) ||
                                 (pendingTrial?.let { now - it.completedAt in 0L..5000L } == true)
@@ -783,6 +859,23 @@ class CaptureService : Service() {
                         ChessCoachAccessibilityService.TARGET_GAME_PACKAGE, 0
                     ).versionName.orEmpty()
                 } catch (_: Exception) { "" }
+                // Take one newly acquired bitmap instead of running the detector and all board work.
+                // No result from this branch reaches the publication gate or trial candidates.
+                val req = probeRequest
+                if (req != null && req.gate === frameTrialGate && req.generation == frameTrialGeneration &&
+                    req.session == frameCaptureSessionId && probeActive(req) &&
+                    initialForegroundStatus == "target_game_foreground" && capturedAtElapsedMs > req.at &&
+                    req.claimed.compareAndSet(false,true)) {
+                    val result = try {
+                        readShopOnly(req, sourceBitmap, capturedAtElapsedMs, boardGameBuild)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        ShopReadOnlyProbe.Feedback("局部读取失败", "shop_probe_error")
+                    }
+                    finishProbe(req, capturedAtElapsedMs, result)
+                    return@launch
+                }
                 if (projection != null &&
                     CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId) &&
                     initialForegroundStatus == "target_game_foreground" && boardGameBuild.isNotBlank()
@@ -2482,6 +2575,7 @@ class CaptureService : Service() {
     private fun setRecognitionEnabled(enabled: Boolean, source: String) {
         if (!enabled) {
             trial = ShopTrial()
+            probeRequest = null
             pendingTrial = null
         }
         if (!enabled || !recognitionEnabled) lastOcrTime = 0L
@@ -2523,6 +2617,7 @@ class CaptureService : Service() {
         lastHudAvailability = null
         agentFramePublicationGate.setEnabled(false)
         trial = ShopTrial()
+        probeRequest = null
         pendingTrial = null
         getSharedPreferences("coach_settings", MODE_PRIVATE).edit()
             .putBoolean("recognition_enabled", false).apply()
