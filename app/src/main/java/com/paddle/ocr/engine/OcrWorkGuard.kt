@@ -29,11 +29,23 @@ internal class OcrWorkGuard(private val abortReason: () -> String?) {
         detectionMs = durationMs.coerceAtLeast(0L)
     }
 
-    fun recordRecognition(preMs: Long, inferenceMs: Long, postMs: Long) {
-        recPreMs += preMs.coerceAtLeast(0L)
-        recInferenceMs += inferenceMs.coerceAtLeast(0L)
-        recPostMs += postMs.coerceAtLeast(0L)
+    fun recordRecognitionPreprocess(durationMs: Long) {
+        recPreMs += durationMs.coerceAtLeast(0L)
+    }
+
+    fun recordRecognitionInference(durationMs: Long) {
+        recInferenceMs += durationMs.coerceAtLeast(0L)
+    }
+
+    fun recordRecognitionPostprocess(durationMs: Long) {
+        recPostMs += durationMs.coerceAtLeast(0L)
         recBatches++
+    }
+
+    fun recordRecognition(preMs: Long, inferenceMs: Long, postMs: Long) {
+        recordRecognitionPreprocess(preMs)
+        recordRecognitionInference(inferenceMs)
+        recordRecognitionPostprocess(postMs)
     }
 
     fun check(checkpoint: String) {

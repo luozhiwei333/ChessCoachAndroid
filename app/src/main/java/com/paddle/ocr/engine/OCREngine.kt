@@ -167,8 +167,9 @@ class OCREngine(
                     val chunkResults = mutableListOf<Pair<Int,OCRResult>>()
                     for (group in groups) {
                         guard.check("before_recognition")
-                        val batchResult = recognitionEngine.recognize(group.map { batchCrops[it] })
-                        guard.recordRecognition(batchResult.preprocessMs, batchResult.inferenceMs, batchResult.postprocessMs)
+                        val batchResult = recognitionEngine.recognize(group.map { batchCrops[it] }, guard)
+                        // Stage runner records each completed phase, including an
+                        // inference whose result arrived after the deadline.
                         guard.check("after_recognition")
                         check(batchResult.texts.size == group.size) { "OCR batch output count mismatch" }
                         totalRecPreMs += batchResult.preprocessMs

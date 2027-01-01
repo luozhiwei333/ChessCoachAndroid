@@ -31,29 +31,22 @@ class RecognitionEngine(
         val inputShape: List<Int>,
     )
 
-    fun recognize(crops: List<Mat>): RecognitionResult {
-        // Preprocess
-        val preStart = System.currentTimeMillis()
-        val preResult = RecPreprocessor.preprocessBatch(crops)
-        val preprocessMs = System.currentTimeMillis() - preStart
+    fun recognize(crops: List<Mat>): RecognitionResult = recognize(crops, null)
 
-        // Inference
-        val infStart = System.currentTimeMillis()
-        val (outputData, outputShape) = ortManager.runRecognition(preResult.tensorData, preResult.shape)
-        val inferenceMs = System.currentTimeMillis() - infStart
-
-        // Postprocess (CTC decode)
-        val postStart = System.currentTimeMillis()
-        val decoded = CTCDecoder.decode(outputData, outputShape, characterList)
-        val postprocessMs = System.currentTimeMillis() - postStart
-
-        val inputShape = preResult.shape.map { it.toInt() }
-        val timeMs = preprocessMs + inferenceMs + postprocessMs
+    internal fun recognize(crops: List<Mat>, guard: OcrWorkGuard?): RecognitionResult {
+        val phases = RecognitionStages.run(
+            guard = guard,
+            prepare = { RecPreprocessor.preprocessBatch(crops) },
+            infer = { ortManager.runRecognition(it.tensorData, it.shape) },
+            decode = { (outputData, outputShape) -> CTCDecoder.decode(outputData, outputShape, characterList) },
+        )
+        val inputShape = phases.preprocessed.shape.map { it.toInt() }
+        val timeMs = phases.preprocessMs + phases.inferenceMs + phases.postprocessMs
         return RecognitionResult(
-            texts = decoded,
-            preprocessMs = preprocessMs,
-            inferenceMs = inferenceMs,
-            postprocessMs = postprocessMs,
+            texts = phases.decoded,
+            preprocessMs = phases.preprocessMs,
+            inferenceMs = phases.inferenceMs,
+            postprocessMs = phases.postprocessMs,
             timeMs = timeMs,
             inputShape = inputShape,
         )

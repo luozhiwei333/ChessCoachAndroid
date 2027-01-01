@@ -2621,3 +2621,9 @@ For each future work session, append:
 - 核对上一提交 93fcd80d1d2789bdb0507f11fb5bd1bc49a13686 / CI 53153950656 / job 164599228969 SUCCESS：560 JVM（0失败/错误/跳过）、88 Python、固定签名通过；artifact 18406304704，52902951 bytes，未过期，Actions ZIP SHA256 70af06464efec7ef0a95717159e8b6d5812f7c81af5c29d3514a0c765a80442a.
 - 独立native JVM 53153950710/job164599227157 SUCCESS：固定JAR和Kotlin zip摘要，实际JDK17.0.21.1/Kotlin2.0.21编译与native ORT1.21.1加载27合成图；26畸形结果、3模型输出名、6非有限dense、6坏请求均严格拒绝，有效两批原CTC raw-bit parity；2已关闭Result拒读，关闭input/Result/Session或再推理后独立快照仍正确解码。同期原Shop回放53153950694成功。只在test目录，无运行时启用。
 - 固定Maven JAR实际136888228字节、SHA已核，包含linux-aarch64两ELF64 native/JNI (e_machine=183)，各SHA与官方加载器aarch64映射证据见workflow。现在标准公开仓库native Linux ARM64+原x64的matrix分别验证uname/JVM架构/ELF头/两个native摘要，复用同一27个纯合成图和reader生命期，无原始录像/模型/隐私素材。ARM与x64独立CI待验，无手机ABI/ART/JNI或时延结论；不部署、不改1350/1500、置信度、操作或指定测试包。
+
+## 2027-01-01 — 全屏识字分阶段协作截止（实际调度改进）
+- 核对上一提交 04c195db5c345965be0872eee99f5374ac71c8bb / CI 53154342450 / job 164600459218 SUCCESS：560 JVM（0失败/错误/跳过）、88 Python、固定签名通过；artifact 18408071419，52902951 bytes，未过期，Actions ZIP SHA256 a17ba9f20435cf54455bafc32b0dd6482f1fee8fbea907b72d916681ef81ef7b.
+- 04c195db独立compact ORT 双架构 53154342545 x64 job164600459599 与 AArch64 job164600459873 SUCCESS。两native库ELF/摘要、uname/JVM架构均核，27图实际运行，26畸形结果、3名字、6非有限、6参数拒绝，原CTC raw bits、2已关闭对象拒读、关闭Result/Session后的快照全部通过。仍非Android/真实模型，独立真实模型JNI对照准备中。
+- 旧识字守卫仅在整个批预处理+ORT+CTC前后检查。如果前处理耗尽预算，仍启动native ORT；如果native返回时过期，仍做完整CTC 18710类扫描才丢弃。新RecognitionStages纯Kotlin顺序执行同一prepare/infer/decode，在预处理完成后、native之前和native返回后、CTC之前分别复核原guard，过期/上下文变化/时钟异常立即抛出原OcrWorkAborted，绝不返回半批；保持外层原check与资源清理。CompletedTiming逐阶段累积已完成时长，只有完成decode才加batch；新checkpoint白名单有界。各阶段采用单调nanoTime算耗时，不改模型、输入、结果、置信度、原1350/1500ms或read-only无guard路径，不强行中断native call。
+- 新增四项直接测试纯stage runner：预处理过期不启动native/CTC；native后context失效不做CTC；decode后过期拒绝完整结果并记录batch；正常guarded与local无guard输出/顺序完全相同且不重复累计。Android完整CI待验；指定真机仍79e401c2，不宣称已见手机提速。
