@@ -2722,3 +2722,10 @@ For each future work session, append:
 - 09aa2e72 主项目573 JVM/118 Python与固定签名均已核实。独立OpenCV x86 ART workflow 53163200231/job164628226060真实运行通过，APK SHA 0e832f456ebfcc19dc51ed3f5ce4d91f0e402411923944b00222593a68d91ab5，签名/0权限/0资产/两个x86固定ELF一致，实际KVM12/API35启动/ADB install/Instrumentation Android成功码-1和7行报告通过，终端 OPENCV_ANDROID_ART_X86_64_BITMAP_AND_CHW_PARITY PASS。
 - 合成Bitmap opaque35/RGB565 15/alpha35/PNG35/roundtrip50完全通过，独立直读不透明sRGB35像素与旧copy一致、源bitmap recycle后Mat仍正确，alpha/RGB565不满足捷径条件。原始CHW 4608原始位等、独立Oracle 18432含4608补零、完整新旧预处理12组（7直/5fallback）1120752位/shape全部一致。这是Android x86 ART证据，不是ARM Android或真实帧耗时；不启用生产Bitmap捷径、不降低原置信/安全门、不上传/发布APK、不访问游戏。
 - 用户确认继续；其暂不测试，指定真机0.4.30(34) 79e401c2/18389913366不变。下一步研究重复配对x86 ART dense vs compact各阶段性能对比，严格区分实际测量与真机速度。
+
+### 2027-01-02（中国时间）严格 Android ART识字紧凑输出成本对照
+- 核对上一提交 e265e73c90fdbd3c20b89d0554b7268df5a729d9 / CI 53163770746 / job 164630044053 SUCCESS：573 JVM（0失败/错误/跳过）、118 Python、固定签名通过；artifact 18410982571，52909070 bytes，未过期，Actions ZIP SHA256 a878531e3d3bcfe3b8716d6d12f75aa70148ab0d48086e20ed81c08680b2199e.
+- 上一e265e73c主项目573 JVM/118 Python、固定签名及artifact18410982571确认。实际x86 ART OCR输出和OpenCV前处理两个独立诊断都已运行成功，ARM手机尚未实测。
+- 不改现有生产或诊断 workflow：新增独立x86 ART benchmark，仅固定真实rec图与2种派生图、合成[-1,1]输入。六种代表性B/W（1/48、1/128、1/677、2/95、3/191、4/320）×2 block均衡交错模式顺序，216预热/432正式测量+6起始参考、完整安全与文本/置信位/.85/.90门每次重验；dense严格使用已优化当前生产OwnedFloatBuffer（144次实测拥有数组通路），不人为放大旧复制开销。计输入Tensor、session.run返回、严格输出提取、资源关闭、CTC解码、host与总耗时；只回匿名聚合中位/p90及配对胜出、节省、比值。先验两block筛选host比≤.8/中位节省≥0.2ms/≥10/12/p90不恶化；total比≤.9/≥9/12/p90≤1.05，噪声或混合不判断真机效果。预先固定而非选择好看结果。
+- 只在独立workflow路径触发、无权限/游戏/录屏/用户设备，无APK发布、不改变1350/1500/置信界限。依既有已证实KVM与宿主缺库修正，官方API35 x86镜像，35min总限制及6min instrumentation，实际APK与结果70行Android成功码及固定计数严格校验。实际本地YAML、shell、嵌入Python、manifest静态检查和报告1真12假回归通过；尚未Kotlin/Android编译或运行，此处不能宣称性能提升。独立Android CI和主项目CI待验。
+- 继续准备原始录屏少量隔离dense全OCR流程复验可行性，未重复下载1.95GB原录像；原真机包0.4.30(34)不换，用户暂无空不要求测试。

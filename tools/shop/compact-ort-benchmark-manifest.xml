@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Headless CI benchmark only; no permissions, activity, service, receiver, provider or query. -->
+    <application android:allowBackup="false" android:label="OCR ART timing diagnostic" />
+    <instrumentation
+        android:name="com.chesscoach.ocrdiagnostic.BenchmarkInstrumentation"
+        android:targetPackage="com.chesscoach.ocrdiagnostic.benchmark"
+        android:functionalTest="true" />
+</manifest>
