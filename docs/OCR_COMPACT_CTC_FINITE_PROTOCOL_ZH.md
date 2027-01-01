@@ -37,3 +37,7 @@ python3 tools/shop/score_compact_ctc_finite.py --microbench
 python3 tools/shop/score_compact_ctc_finite.py /path/to/18359981046.zip --limited --threads 2
 ```
 省略 --limited 则每宽覆盖原11帧（本地未执行全11帧版本；独立CI默认全11帧，待核）。JVM测试适用 `gradle testDebugUnitTest`。不保存图片、模型图、原始输出或私人信息。
+
+## 独立CI完整22帧复验（2027-01-01）
+- ce8e1148 / 53151034666 / job164590024400 SUCCESS：两种哨兵各174注入及19个畸形host拒绝用例通过；1280 11帧593框546批8299步，dense621097160 / plain99588 / flag103956 bytes；1600 11帧623框575批8556步，dense640331040 / plain102672 / flag107272 bytes。原始、plain、显式、sum 全部赢家索引/float位/CTC/门槛/独立标注字段变化0。repeat/tie/blank与旧decoder Kotlin CI也通过（556 JVM、81 Python）。
+- 固定单线程kernel中位 plain1.3535/显式2.4261/sum1.5102ms；2线程22帧 native 累计1280 dense/plain/显式/sum=5.157/5.328/5.318/5.251s，1600=5.393/5.420/5.604/5.533s。图计算未见明显端到端提速；Java传输/内存收益待真实设备核实。继续隔离模型，不降低任何门槛。
