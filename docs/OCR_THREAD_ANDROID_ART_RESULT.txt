@@ -1,0 +1,53 @@
+3a7db9934451732571e1478c562cb99b50d7a531 / run53167191311 / job164640809494 / anonymous rejected parity report
+FULL_OCR_THREAD_ART v1 OpenCV=4.5.3 ORT=1.21.1 sdk=35 abi=x86_64 permissions=0
+assets_sha256=PASS count=6 dictionary=18709
+fixture=input_1280x576 det_edge=1088 profiles=4,2,2,4 guarded_equal_width=true offline_completion_only=true
+BLOCK id=b0 threads=4 engine_load_ms=528
+expired_guard=PASS checkpoint=before_bitmap native_calls=0
+FRAME id=b0_p0_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=14 det_inf=360 det_post=10 rec_pre=57 rec_inf=1620 rec_post=104 ort_input=3 ort_native=1520 ort_output=115 ort_calls=50/50/50 elapsed=2249
+REFERENCE id=b0_p0_f0
+FRAME id=b0_p1_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=18 det_inf=412 det_post=21 rec_pre=73 rec_inf=1547 rec_post=31 ort_input=6 ort_native=1400 ort_output=161 ort_calls=50/50/50 elapsed=2191
+PARITY scope=baseline id=b0_p1_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b0_p2_f1 lines=57 batches=54 max_batch=2 empty=0 gate85=43 gate90=42 det_shape=480x1088 det_pre=25 det_inf=370 det_post=15 rec_pre=76 rec_inf=1589 rec_post=60 ort_input=9 ort_native=1544 ort_output=51 ort_calls=54/54/54 elapsed=2225
+REFERENCE id=b0_p2_f1
+FRAME id=b0_p3_f2 lines=48 batches=47 max_batch=2 empty=0 gate85=33 gate90=33 det_shape=480x1088 det_pre=27 det_inf=411 det_post=20 rec_pre=43 rec_inf=1260 rec_post=38 ort_input=5 ort_native=1193 ort_output=85 ort_calls=47/47/47 elapsed=1939
+REFERENCE id=b0_p3_f2
+BLOCK id=b1 threads=2 engine_load_ms=309
+expired_guard=PASS checkpoint=before_bitmap native_calls=0
+FRAME id=b1_p0_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=12 det_inf=141 det_post=5 rec_pre=2 rec_inf=460 rec_post=1 ort_input=4 ort_native=457 ort_output=19 ort_calls=50/50/50 elapsed=689
+PARITY scope=baseline id=b1_p0_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=2 gate_mismatch=0 shapes_equal=true
+CANDIDATE_REFERENCE id=b1_p0_f0
+FRAME id=b1_p1_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=19 det_inf=138 det_post=7 rec_pre=8 rec_inf=446 rec_post=1 ort_input=6 ort_native=442 ort_output=24 ort_calls=50/50/50 elapsed=695
+PARITY scope=baseline id=b1_p1_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=2 gate_mismatch=0 shapes_equal=true
+PARITY scope=candidate id=b1_p1_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b1_p2_f1 lines=57 batches=54 max_batch=2 empty=0 gate85=43 gate90=42 det_shape=480x1088 det_pre=23 det_inf=125 det_post=6 rec_pre=2 rec_inf=484 rec_post=1 ort_input=3 ort_native=477 ort_output=28 ort_calls=54/54/54 elapsed=717
+PARITY scope=baseline id=b1_p2_f1 lines_a=57 lines_b=57 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=3 gate_mismatch=0 shapes_equal=true
+CANDIDATE_REFERENCE id=b1_p2_f1
+FRAME id=b1_p3_f2 lines=48 batches=47 max_batch=2 empty=0 gate85=33 gate90=33 det_shape=480x1088 det_pre=18 det_inf=130 det_post=7 rec_pre=6 rec_inf=404 rec_post=0 ort_input=2 ort_native=405 ort_output=16 ort_calls=47/47/47 elapsed=632
+PARITY scope=baseline id=b1_p3_f2 lines_a=48 lines_b=48 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=1 gate_mismatch=0 shapes_equal=true
+CANDIDATE_REFERENCE id=b1_p3_f2
+BLOCK id=b2 threads=2 engine_load_ms=288
+expired_guard=PASS checkpoint=before_bitmap native_calls=0
+FRAME id=b2_p0_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=19 det_inf=137 det_post=5 rec_pre=1 rec_inf=452 rec_post=1 ort_input=3 ort_native=447 ort_output=22 ort_calls=50/50/50 elapsed=684
+PARITY scope=baseline id=b2_p0_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=2 gate_mismatch=0 shapes_equal=true
+PARITY scope=candidate id=b2_p0_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b2_p1_f2 lines=48 batches=47 max_batch=2 empty=0 gate85=33 gate90=33 det_shape=480x1088 det_pre=15 det_inf=134 det_post=5 rec_pre=3 rec_inf=392 rec_post=0 ort_input=2 ort_native=395 ort_output=15 ort_calls=47/47/47 elapsed=616
+PARITY scope=baseline id=b2_p1_f2 lines_a=48 lines_b=48 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=1 gate_mismatch=0 shapes_equal=true
+PARITY scope=candidate id=b2_p1_f2 lines_a=48 lines_b=48 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b2_p2_f1 lines=57 batches=54 max_batch=2 empty=0 gate85=43 gate90=42 det_shape=480x1088 det_pre=26 det_inf=122 det_post=6 rec_pre=1 rec_inf=500 rec_post=1 ort_input=3 ort_native=491 ort_output=28 ort_calls=54/54/54 elapsed=732
+PARITY scope=baseline id=b2_p2_f1 lines_a=57 lines_b=57 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=3 gate_mismatch=0 shapes_equal=true
+PARITY scope=candidate id=b2_p2_f1 lines_a=57 lines_b=57 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b2_p3_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=26 det_inf=126 det_post=5 rec_pre=5 rec_inf=456 rec_post=1 ort_input=3 ort_native=449 ort_output=25 ort_calls=50/50/50 elapsed=689
+PARITY scope=baseline id=b2_p3_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=2 gate_mismatch=0 shapes_equal=true
+PARITY scope=candidate id=b2_p3_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+BLOCK id=b3 threads=4 engine_load_ms=356
+expired_guard=PASS checkpoint=before_bitmap native_calls=0
+FRAME id=b3_p0_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=18 det_inf=293 det_post=13 rec_pre=72 rec_inf=1416 rec_post=27 ort_input=6 ort_native=1306 ort_output=125 ort_calls=50/50/50 elapsed=1919
+PARITY scope=baseline id=b3_p0_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b3_p1_f2 lines=48 batches=47 max_batch=2 empty=0 gate85=33 gate90=33 det_shape=480x1088 det_pre=16 det_inf=272 det_post=7 rec_pre=50 rec_inf=1112 rec_post=29 ort_input=49 ort_native=994 ort_output=89 ort_calls=47/47/47 elapsed=1573
+PARITY scope=baseline id=b3_p1_f2 lines_a=48 lines_b=48 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b3_p2_f1 lines=57 batches=54 max_batch=2 empty=0 gate85=43 gate90=42 det_shape=480x1088 det_pre=11 det_inf=318 det_post=12 rec_pre=97 rec_inf=1590 rec_post=12 ort_input=3 ort_native=1528 ort_output=80 ort_calls=54/54/54 elapsed=2136
+PARITY scope=baseline id=b3_p2_f1 lines_a=57 lines_b=57 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=b3_p3_f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=26 det_inf=264 det_post=13 rec_pre=63 rec_inf=1487 rec_post=18 ort_input=3 ort_native=1386 ort_output=120 ort_calls=50/50/50 elapsed=1954
+PARITY scope=baseline id=b3_p3_f0 lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+RESULT=FAIL stage=profile_bit_parity

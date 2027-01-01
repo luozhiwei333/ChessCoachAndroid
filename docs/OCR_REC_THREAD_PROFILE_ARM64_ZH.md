@@ -21,3 +21,6 @@ Android x86 完整离线回放中，识字 native 约961–1308ms、输出获取
 
 ## 已执行证据
 本地 `compile` Python 源码、YAML parse、全部 shell `bash -n` 实际通过（ARM_THREADS_STATIC PASS）。基础 self-test 实际通过，验证 tie/blank/repeat、首max raw概率差、winner切换、非胜出NaN拒绝、.85门槛跨越。使用本来已缓存的固定真实 rec 模型在 x86 本地只做 B1/W48 代码与 Session 生命周期 smoke：1/2/4各3预热6测量，mismatched_samples 均0，worker pool 返回生成前线程数，exit0；不报告x86计时、非ARM结果。未下载新模型/SDK/wheel/录像，未运行 ARM CI、未变生产。若 ARM 测试无信号或worker/CPU门失败则保守记录，不反复消耗CI。
+
+## 首次实际标准ARM64 runner预检（2027-01-02中国时间）
+3a7db9934451732571e1478c562cb99b50d7a531 / run53167191354 / job164640810258 FAILURE，实际runner image `ubuntu-24.04-arm`，在 `Check runner architecture and minimum CPU count` 步骤直接退出1；当步要求uname=aarch64及nproc≥4，未打印具体值，因此不确定哪项未满足，不推测实际CPU数。未checkout项目、未下载模型/依赖、未开始Python/实际native模型，不存在ARM 1/2/4性能或正确性结论。这正是预先设计的可用资源硬门，不为结果降低门槛，不转付费runner/软件翻译、不盲重试。未来若可靠4有效CPU可用，再明确打印实际uname/nproc/affinity、cgroup quota后复验；当前保留独立Android x86线程研究，生产不改变。

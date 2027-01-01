@@ -17,3 +17,10 @@ Workflow YAML 13 steps、全部 shell bash -n 通过，无 artifact 上传。两
 
 ## 结论边界
 仅在路径触发或手动启动 `.github/workflows/ocr-thread-android-art.yml` 后才可记录原生结果。即使严格通过、2-thread 看起来更快，也只说明两核 x86_64 模拟器上的 3 个同一录像帧的证据，非 vivo ARM 真机调参推荐、不得更改正式配置。线程调度、缓存、内存、JIT 和温度差异均影响结果；压测不构成1500ms时限实机达标、购买成功或整局自动化证据。任何 bit parity 差异保留负面证据，不降低可信度、不部署。
+
+## 实际 Android x86 ART严格负结果（2027-01-02 中国时间）
+3a7db9934451732571e1478c562cb99b50d7a531 / run53167191311 / job164640809494 **FAILURE（预设置信位一致性拒绝，非构建故障）**。独立APK SHA `1f7491ecc6338ce2969da4c0af417eee1dbed20528e349f47f3fccb798288c38`，签名/0权限/6资产/4固定ELF，KVM12/SDK35真实启动，实际4个过期guard全部0native调用、16次完整原模型离线回放/18次严格比较并生成全52条合法匿名结果。解析器 `Valid anonymous report indicates profile parity mismatch; timings not compared` 如设计拒绝。全文匿名聚合参见 `OCR_THREAD_ANDROID_ART_RESULT.txt`。
+
+4线程同帧重复（含重新加载）及2线程同帧的5次候选自重复全部一致；但8次2线程结果与4线程基准每次均有置信原始Float bit差：f0每次2行（4次），f1每次3行（2次），f2每次1行（2次），合计16行次（这不是16个独立样本），三帧的固定行差均复现。18次比较 text/box bit/gate mismatch皆0，shapes_equal=true；不将本有限样本门不变推论为普适置信正确性。
+
+实际原始外层耗时记录2线程各次616–732ms、4线程各次1573–2249ms；这是2核x86 emulator，原4线程可能超配；严格门已拒绝，**不计算或认可性能比较中位数、不更改任何生产线程/置信/安全门**。可见较大原始时间差值得以后在ARM真机严谨研究，但目前无法排除真实Android ARM结果变化，不用这次实验冒称全屏时限恢复。Linux ARM profile CI独立在uname/nproc预检失败，未运行，无法补足手机证据。

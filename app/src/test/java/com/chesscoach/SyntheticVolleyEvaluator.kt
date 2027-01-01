@@ -10,8 +10,18 @@ import kotlin.math.abs
  * Team-local row 0 faces the centre. Rotate the opposing half by 180 degrees.
  */
 internal class SyntheticVolleyEvaluator(
-    own: Map<String, Stats>, opponents: List<Opponent>, private val ticks: Int
+    own: Map<String, Stats>, opponents: List<Opponent>, private val ticks: Int,
+    private val rules: Rules = Rules()
 ) : OfflinePositioningSearch.Evaluator {
+    // All alternatives are deliberately invented test rules. The default
+    // exactly preserves the previous benchmark, not verified client mechanics.
+    enum class TargetPolicy { NEAREST, LOWEST_CURRENT_HP_THEN_NEAREST }
+    enum class ReachConvention { INCLUSIVE, EXCLUSIVE }
+    enum class FirstVolley { IMMEDIATE, END_OF_FIRST_INTERVAL }
+    data class Rules(val targeting: TargetPolicy = TargetPolicy.NEAREST,
+                     val reach: ReachConvention = ReachConvention.INCLUSIVE,
+                     val firstVolley: FirstVolley = FirstVolley.IMMEDIATE)
+
     data class Stats(val hp: Int, val damage: Int, val reach: Int, val interval: Int) {
         init {
             require(hp in 1..1000000 && damage in 1..1000000)
@@ -64,15 +74,30 @@ internal class SyntheticVolleyEvaluator(
             incoming.fill(0)
             for (i in stats.indices) {
                 val unit = stats[i]
-                if (hp[i] <= 0 || t % unit.interval != 0) continue
+                val attackTick = when (rules.firstVolley) {
+                    FirstVolley.IMMEDIATE -> t % unit.interval == 0
+                    FirstVolley.END_OF_FIRST_INTERVAL -> (t + 1) % unit.interval == 0
+                }
+                if (hp[i] <= 0 || !attackTick) continue
                 val targets = if (i < split) split until stats.size else 0 until split
                 var target = -1
-                var best = unit.reach + 1
+                var bestDistance = Int.MAX_VALUE
                 for (j in targets) {
                     if (hp[j] <= 0) continue
                     val d = if (i < split) distance[i][j - split] else distance[j][i - split]
-                    if (d < best || (reverse && d == best && target >= 0)) {
-                        best = d
+                    val inReach = when (rules.reach) {
+                        ReachConvention.INCLUSIVE -> d <= unit.reach
+                        ReachConvention.EXCLUSIVE -> d < unit.reach
+                    }
+                    if (!inReach) continue
+                    val compare = when {
+                        target < 0 -> -1
+                        rules.targeting == TargetPolicy.LOWEST_CURRENT_HP_THEN_NEAREST &&
+                            hp[j] != hp[target] -> hp[j].compareTo(hp[target])
+                        else -> d.compareTo(bestDistance)
+                    }
+                    if (compare < 0 || (reverse && compare == 0)) {
+                        bestDistance = d
                         target = j
                     }
                 }
