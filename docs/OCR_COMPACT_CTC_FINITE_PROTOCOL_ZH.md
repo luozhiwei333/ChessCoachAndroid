@@ -41,3 +41,6 @@ python3 tools/shop/score_compact_ctc_finite.py /path/to/18359981046.zip --limite
 ## 独立CI完整22帧复验（2027-01-01）
 - ce8e1148 / 53151034666 / job164590024400 SUCCESS：两种哨兵各174注入及19个畸形host拒绝用例通过；1280 11帧593框546批8299步，dense621097160 / plain99588 / flag103956 bytes；1600 11帧623框575批8556步，dense640331040 / plain102672 / flag107272 bytes。原始、plain、显式、sum 全部赢家索引/float位/CTC/门槛/独立标注字段变化0。repeat/tie/blank与旧decoder Kotlin CI也通过（556 JVM、81 Python）。
 - 固定单线程kernel中位 plain1.3535/显式2.4261/sum1.5102ms；2线程22帧 native 累计1280 dense/plain/显式/sum=5.157/5.328/5.318/5.251s，1600=5.393/5.420/5.604/5.533s。图计算未见明显端到端提速；Java传输/内存收益待真实设备核实。继续隔离模型，不降低任何门槛。
+
+## 下一层独立架构验证
+GitHub官方文档 https://docs.github.com/en/actions/reference/runners/github-hosted-runners 确认公开仓库标准 `ubuntu-24.04-arm` runner 为 ARM64 且标准用量免费；PyPI固定ORT1.21.1、onnx1.17.0、opencv-python-headless4.10.0.84 均提供对应Linux ARM64 wheel。新增独立工作流 `.github/workflows/compact-ctc-finite-arm64.yml`，检查 `uname -m=aarch64`，仅安装二进制wheel（缺失则失败，不尝试长时间编译），用同一固定录像与模型SHA跑原完整有限值哨兵协议与microbench。结果待核；Linux ARM64 ORT并非Android ARM ABI、ART/JNI、手机硬件或真实设备耗时，不能据此部署模型或保证真机安全/性能。

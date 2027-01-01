@@ -2594,3 +2594,8 @@ For each future work session, append:
 - 核对上一提交 68d733a62f1e2aa5cbe949d454cec3d17de1501a / CI 53152031923 / job 164593199237 SUCCESS：556 JVM（0失败/错误/跳过）、86 Python、固定签名通过；artifact 18407220689，52900167 bytes，未过期，Actions ZIP SHA256 5fffd500d200f95c65711b32ee050adc1ee55034275abbc16774a773d3d54b49.
 - 独立同帧调度 53152032119 / job 164593199903 SUCCESS，22帧1216框、exact duplicate 0，独立复现378概率位/119行置信位变化、全部22帧；索引/文本/门/标注字段同。2线程native累计2.133→2.055s、2.198→2.135s，仍不满足严格位级，不能部署。同期Shop回放53152031985成功。
 - 前次官方七源独立CI两次分别在hero、job TLS timeout失败，本地七源完整成功。不是权限或源漂移错误。为减少整套重复网络请求，audit_jcc_official_schema.fetch 对当前唯一固定URL仅在timeout/connection reset或HTTP502/503/504时等待1秒重试一次，保持原超时25秒、SHA/路径/证书检查；403、证书验证错误、重定向和源漂移不重试，不兜底替换数据。补2项mock回归，实际本地13/13通过（同源有限次数、不绕失败/漂移），独立workflow待验。运行时数据、动作保护及指定手机包不变。
+
+## 2027-01-01 — 原生ARM64架构独立回放，减少真机试错
+- 核对上一提交 4670fc611b3387200c17f1bc81d6c31be1f7a4c9 / CI 53152426267 / job 164594396940 SUCCESS：556 JVM（0失败/错误/跳过）、88 Python、固定签名通过；artifact 18406838442，52900167 bytes，未过期，Actions ZIP SHA256 88fb75f573782ca600c9502928bb5dd8b03a5377af7c27e4bd224d37ae6450e8.
+- 官方独立七源 53152426900/job164594398698 SUCCESS，13单测、索引一次瞬时失败后同源有限重试，全部7个固定摘要相符，94组376行、94个一星九数值、90/94原price、94/94官网展示价、15/15录像锚点、2/2阿卡丽、10/10历史一星属性完整复验。保留官网编号、用户客户端补丁、实际扣费与技能机制差别。
+- 公开仓库可使用标准原生Linux ARM64 GitHub runner（官方GitHub文档确认 ubuntu-24.04-arm、标准公开仓库不收费）；检查固定PyPI 1.21.1 ORT/1.17.0 ONNX/4.10.0.84 OpenCV的arm64 wheel。新增单独ARM工作流，显式 aarch64 检查，--only-binary 约束无源编译，复用原固定模型/录屏归档、完整22帧有限值协议与合成非有限注入。只输出汇总，不部署，不改变现有x86工作流。独立ARM和Android CI待验。Linux ARM不是Android设备/ART/JNI/实际运行时，不可替代真机或放宽1350/1500ms。
