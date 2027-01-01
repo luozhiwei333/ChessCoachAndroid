@@ -1,0 +1,111 @@
+package com.chesscoach
+
+import com.chesscoach.OfflinePositioningSearch.Placement
+import com.chesscoach.OfflinePositioningSearch.Scenario
+import kotlin.math.abs
+
+/**
+ * Offline synthetic benchmark. Stationary simultaneous volleys, no pathing,
+ * spells, mana, items, traits or client rules. No default champion attributes.
+ * Team-local row 0 faces the centre. Rotate the opposing half by 180 degrees.
+ */
+internal class SyntheticVolleyEvaluator(
+    own: Map<String, Stats>, opponents: List<Opponent>, private val ticks: Int
+) : OfflinePositioningSearch.Evaluator {
+    data class Stats(val hp: Int, val damage: Int, val reach: Int, val interval: Int) {
+        init {
+            require(hp in 1..1000000 && damage in 1..1000000)
+            require(reach in 1..14 && interval in 1..64)
+        }
+    }
+    data class Opponent(val board: Scenario, val stats: Map<String, Stats>)
+    data class Report(val wins: Int, val losses: Int, val mutual: Int, val unresolved: Int) {
+        // Do not drop censored matchups or silently award half a win for them.
+        val reward: Double? get() = if (unresolved != 0) null
+            else (wins - losses).toDouble() / (wins + losses + mutual)
+    }
+    private val friendly = own.toMap()
+    private val enemies = opponents.map { o ->
+        Opponent(o.board.copy(units = o.board.units.sortedBy { it.instanceId }), o.stats.toMap())
+    }
+
+    init {
+        require(ticks in 1..64 && enemies.size in 1..8)
+        require(friendly.size in 1..12 && friendly.keys.none { it.isBlank() })
+        require(enemies.all {
+            it.stats.size in 1..12 && OfflinePositioningSearch.valid(it.board) &&
+                it.board.units.map { u -> u.instanceId }.toSet() == it.stats.keys
+        })
+    }
+
+    // Odd-row offset hex grid on 8x7. Distance is symmetric under side exchange.
+    private fun across(a: BoardPosition, b: BoardPosition): Int {
+        val ra = 4 + a.row
+        val rb = 3 - b.row
+        val dq = a.column - ra / 2 - (6 - b.column - rb / 2)
+        val dr = ra - rb
+        return (abs(dq) + dr + abs(dq + dr)) / 2
+    }
+
+    private enum class End { WIN, LOSS, MUTUAL, UNKNOWN }
+
+    private fun fight(left: List<Placement>, enemy: Opponent, reverse: Boolean): End {
+        val right = enemy.board.units
+        val split = left.size
+        val stats = left.map { friendly.getValue(it.instanceId) } +
+            right.map { enemy.stats.getValue(it.instanceId) }
+        val hp = IntArray(stats.size) { stats[it].hp }
+        val incoming = IntArray(stats.size)
+        val distance = Array(split) { i ->
+            IntArray(right.size) { j -> across(left[i].cell, right[j].cell) }
+        }
+        // Evaluate both tie orders using the same frozen identities in all placements.
+        repeat(ticks) { t ->
+            incoming.fill(0)
+            for (i in stats.indices) {
+                val unit = stats[i]
+                if (hp[i] <= 0 || t % unit.interval != 0) continue
+                val targets = if (i < split) split until stats.size else 0 until split
+                var target = -1
+                var best = unit.reach + 1
+                for (j in targets) {
+                    if (hp[j] <= 0) continue
+                    val d = if (i < split) distance[i][j - split] else distance[j][i - split]
+                    if (d < best || (reverse && d == best && target >= 0)) {
+                        best = d
+                        target = j
+                    }
+                }
+                if (target >= 0) incoming[target] += unit.damage
+            }
+            var aliveLeft = false
+            var aliveRight = false
+            for (i in hp.indices) {
+                if (hp[i] <= 0) continue
+                hp[i] -= incoming[i]
+                if (hp[i] > 0) {
+                    if (i < split) aliveLeft = true else aliveRight = true
+                }
+            }
+            if (!aliveLeft && !aliveRight) return End.MUTUAL
+            if (!aliveLeft) return End.LOSS
+            if (!aliveRight) return End.WIN
+        }
+        return End.UNKNOWN
+    }
+
+    fun evaluate(units: List<Placement>): Report? {
+        if (!OfflinePositioningSearch.valid(Scenario(units, friendly.size)) ||
+            units.map { it.instanceId }.toSet() != friendly.keys) return null
+        val sorted = units.sortedBy { it.instanceId }
+        val counts = IntArray(End.values().size)
+        for (enemy in enemies) {
+            counts[fight(sorted, enemy, false).ordinal]++
+            counts[fight(sorted, enemy, true).ordinal]++
+        }
+        return Report(counts[End.WIN.ordinal], counts[End.LOSS.ordinal],
+            counts[End.MUTUAL.ordinal], counts[End.UNKNOWN.ordinal])
+    }
+
+    override fun score(units: List<Placement>): Double? = evaluate(units)?.reward
+}

@@ -205,6 +205,37 @@ def compare_vectors(old_rows, new_rows, changes):
             result.append("unresolved")
     return result
 
+def diagnose(rows, expected, changes):
+    names = Counter(x["name"] for x in rows)
+    # Only report indices into the local catalogue, never raw JS or skill text.
+    absent = [i for i, n in enumerate(sorted(expected), 1) if n not in names]
+    variant = sum(names[n.split("（")[0]] == 2 for n in expected - set(names) if "（" in n)
+    print("ROSTER_CHECK absent_sorted_1based", absent, "variant_candidates", variant,
+          "duplicate_groups", sum(c > 1 for c in names.values()))
+    for i, c in enumerate(changes, 1):
+        matches = [r for r in rows if r["name"] == c["target"]]
+        if len(matches) != 1:
+            print("VECTOR_SCOPE", i, "ambiguous")
+            continue
+        value = matches[0].get("skillValueDesc")
+        if not isinstance(value, str):
+            print("VECTOR_SCOPE", i, "non_text")
+            continue
+        vectors = re.findall(r"(?<![\d./-])\d+(?:/\d+)+(?![\d./])", "".join(value.split()))
+        def kind(key):
+            v = c[key]
+            if v in vectors:
+                return "exact"
+            if any(x.startswith(v + "/") for x in vectors):
+                return "prefix_only"
+            return "missing"
+        print("VECTOR_SCOPE", i, kind("before"), kind("after"))
+    # Basic schema sanity only. Do not infer damage or timing units.
+    sane = sum(all(numeric(x.get(k)) for k in STAT_FIELDS) and
+               all(float(x[k]) > 0 for k in STAT_FIELDS[:4]) and
+               float(x["initMP"]) <= float(x["maxMP"]) for x in rows)
+    print("POSITIVE_HP_AD_RANGE_AS_AND_MP_ORDER", sane, "of", len(rows))
+
 def pinned_pair():
     root = Path("app/src/main/assets")
     def data(name):
@@ -225,6 +256,7 @@ def pinned_pair():
         try:
             versions[ver] = audit_hero({"mode": "19", "version": ver, "herourl": path},
                                        expected, changes)
+            diagnose(versions[ver], expected, changes)
         except (OSError, RuntimeError, ValueError) as exc:
             print("MISSING_VERSION", ver, type(exc).__name__, flush=True)
     if len(versions) != 2:
