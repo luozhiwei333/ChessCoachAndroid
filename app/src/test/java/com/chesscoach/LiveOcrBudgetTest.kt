@@ -38,7 +38,8 @@ class LiveOcrBudgetTest {
         assertEquals("ocr_abort_before_detection_inference",LiveOcrBudget.abortDiagnostic("before_detection_inference"))
         for (checkpoint in listOf("before_local_vision", "before_board_vision", "before_board_detection",
                 "before_board_tracking", "before_board_scan", "before_board_diagnostics",
-                "before_detection_native","before_detection_output","before_recognition_native","before_recognition_output")) {
+                "before_detection_native","before_detection_output","before_recognition_native","before_recognition_output",
+                "before_upscale","before_mlkit_input","before_mlkit_native","before_mlkit_output","after_mlkit_output")) {
             assertEquals("ocr_abort_$checkpoint", LiveOcrBudget.abortDiagnostic(checkpoint))
         }
         assertEquals("ocr_abort_before_detection_postprocess",LiveOcrBudget.abortDiagnostic("before_detection_postprocess"))

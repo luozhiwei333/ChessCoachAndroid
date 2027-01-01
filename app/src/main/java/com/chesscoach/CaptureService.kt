@@ -1343,6 +1343,7 @@ class CaptureService : Service() {
 
                         // Retry at 2x only when the native-resolution pass misses the stage badge.
                         if (mayRetryScreen() && parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
+                            checkFullFrameWork("before_upscale")
                             enlargedBitmap = createUpscaledBitmapIfMemorySafe(sourceBitmap)
                             if (enlargedBitmap != null && mayRetryScreen()) {
                             val retryBitmap = enlargedBitmap ?: sourceBitmap
@@ -1376,10 +1377,11 @@ class CaptureService : Service() {
                         // ML Kit is a secondary engine when PP-OCRv6 still cannot find the stage.
                         if (mayRetryScreen() && parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
                             if (enlargedBitmap == null) {
+                                checkFullFrameWork("before_upscale")
                                 enlargedBitmap = createUpscaledBitmapIfMemorySafe(sourceBitmap)
                             }
                             val fallbackBitmap = enlargedBitmap ?: sourceBitmap
-                            val fallbackLines = recognizeWithMlKit(fallbackBitmap)
+                            val fallbackLines = recognizeWithMlKit(fallbackBitmap, ::checkFullFrameWork)
                             val fallbackState = parseGameState(
                                 fallbackLines,
                                 fallbackBitmap.width,
@@ -1405,20 +1407,22 @@ class CaptureService : Service() {
                         }
                         log("PP-OCRv6 推理失败，回退 ML Kit：${paddleError.message}")
                         if (enlargedBitmap == null) {
+                            checkFullFrameWork("before_upscale")
                             enlargedBitmap = createUpscaledBitmapIfMemorySafe(sourceBitmap)
                         }
                         val fallbackBitmap = enlargedBitmap ?: sourceBitmap
-                        selectedLines = recognizeWithMlKit(fallbackBitmap)
+                        selectedLines = recognizeWithMlKit(fallbackBitmap, ::checkFullFrameWork)
                         selectedWidth = fallbackBitmap.width
                         selectedHeight = fallbackBitmap.height
                         selectedEngine = "MLKit-fallback"
                     }
                 } else {
                     if (enlargedBitmap == null) {
+                        checkFullFrameWork("before_upscale")
                         enlargedBitmap = createUpscaledBitmapIfMemorySafe(sourceBitmap)
                     }
                     val fallbackBitmap = enlargedBitmap ?: sourceBitmap
-                    selectedLines = recognizeWithMlKit(fallbackBitmap)
+                    selectedLines = recognizeWithMlKit(fallbackBitmap, ::checkFullFrameWork)
                     selectedWidth = fallbackBitmap.width
                     selectedHeight = fallbackBitmap.height
                 }
@@ -1817,9 +1821,15 @@ class CaptureService : Service() {
         }
     }
 
-    private suspend fun recognizeWithMlKit(bitmap: Bitmap): List<OcrLine> {
+    private suspend fun recognizeWithMlKit(bitmap: Bitmap, check: (String) -> Unit): List<OcrLine> {
+        check("before_mlkit_input")
         recognizerCreated = true
-        val visionText = recognizer.process(InputImage.fromBitmap(bitmap, 0)).await()
+        val input = InputImage.fromBitmap(bitmap, 0)
+        check("before_mlkit_native")
+        val visionText = recognizer.process(input).await()
+        // ML Kit's task is not interrupted; an expired frame does not map or log
+        // its result, and no fall-back path can publish it as fresh.
+        check("before_mlkit_output")
         val lines = visionText.textBlocks.flatMap { it.lines }.map { line ->
             val box = line.boundingBox
             OcrLine(
@@ -1833,6 +1843,7 @@ class CaptureService : Service() {
                 confidence = 0.70f
             )
         }
+        check("after_mlkit_output")
         log("MLKIT_META blocks=${visionText.textBlocks.size} lines=${lines.size}")
         return lines
     }

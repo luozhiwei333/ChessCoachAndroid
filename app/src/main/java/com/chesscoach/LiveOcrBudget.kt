@@ -30,6 +30,7 @@ internal object LiveOcrBudget {
             "before_bitmap","before_detection","before_detection_inference",
             "before_detection_native","before_detection_output","before_detection_postprocess","after_detection","before_crop_batch",
             "before_crop","before_recognition","before_recognition_inference","before_recognition_native","before_recognition_output","before_recognition_decode",
+            "before_upscale","before_mlkit_input","before_mlkit_native","before_mlkit_output","after_mlkit_output",
             "after_recognition","after_all_batches","before_parse")
         return "ocr_abort_" + checkpoint.takeIf { it in allowed }.orEmpty().ifEmpty { "unknown" }
     }
