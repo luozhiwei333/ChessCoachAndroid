@@ -44,4 +44,20 @@ class ShopReadOnlyProbeTest {
         assertEquals("shop_probe_nxxxx_no_name",
             reader.summarize(catalog,listOf("贾克斯2" to 1f,"2" to 1f)).code)
     }
+
+    @Test fun oldRightPanelBlockedAndCenteredStripClearsShopAndBothHudCorners() {
+        assertFalse(reader.clearOfShopAndHud(2560,1152,1640,180,870,750))
+        assertTrue(reader.clearOfShopAndHud(2560,1152,845,800,870,330))
+        assertTrue(reader.clearOfShopAndHud(1280,576,420,380,440,180))
+        assertFalse(reader.clearOfShopAndHud(1280,576,40,380,440,180))
+        assertFalse(reader.clearOfShopAndHud(1280,576,820,380,440,180))
+        assertFalse(reader.clearOfShopAndHud(1280,576,420,240,440,180))
+    }
+
+    @Test fun rejectsOffscreenPortraitAndUnmeasuredStrip() {
+        assertFalse(reader.clearOfShopAndHud(576,1280,140,800,300,180))
+        assertFalse(reader.clearOfShopAndHud(1280,576,420,380,0,0))
+        assertFalse(reader.clearOfShopAndHud(1280,576,420,500,440,180))
+        assertFalse(reader.clearOfShopAndHud(1280,576,420,380,Int.MAX_VALUE,180))
+    }
 }

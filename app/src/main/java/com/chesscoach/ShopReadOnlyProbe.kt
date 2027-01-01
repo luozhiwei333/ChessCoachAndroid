@@ -7,6 +7,12 @@ internal object ShopReadOnlyProbe {
     data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int)
     data class Feedback(val message: String, val code: String)
 
+    // Upper half contains the shop. Leave both lower corners free for XP and gold.
+    fun clearOfShopAndHud(w: Int, h: Int, x: Int, y: Int, width: Int, height: Int): Boolean =
+        w > h && h > 0 && width > 0 && height > 0 &&
+            x >= .17 * w && x.toLong() + width <= .84 * w &&
+            y >= .52 * h && y.toLong() + height <= h
+
     // Independent diagnostic for the recording layout in tools/shop/score_shop_holdout.py.
     // Calibration confirms row/slot vicinity. These ratios never replace calibrated targets.
     fun crops(profile: ShopRegionCalibration, build: String, w: Int, h: Int): List<Box> {

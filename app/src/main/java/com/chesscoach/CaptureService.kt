@@ -69,6 +69,7 @@ class CaptureService : Service() {
 
     private class ProbeRequest(val gate: ShopTrial, val generation: Long, val session: String, val at: Long) {
         val claimed = AtomicBoolean(false)
+        @Volatile var clearAfter = Long.MAX_VALUE
     }
     @Volatile private var probeRequest: ProbeRequest? = null
 
@@ -129,6 +130,53 @@ class CaptureService : Service() {
         }
     }
 
+    // Keep saved drag coordinates on the full panel. The read-only strip has
+    // independent window parameters, so showing it cannot overwrite them.
+    private var shopDocked = false
+
+    private fun setShopDocked(enabled: Boolean): Boolean {
+        val panel = overlay ?: return false
+        val params = overlayParams ?: return false
+        val wm = windowManager ?: return false
+        if (!panel.isAttachedToWindow || overlayCollapsed) return false
+        if (enabled == shopDocked) return true
+        val dock = panel.findViewWithTag<View>("shop_read_controls") ?: return false
+        fun select(compact: Boolean) {
+            for (i in 0 until panel.childCount) {
+                val child = panel.getChildAt(i)
+                child.visibility = if (child === overlayText || (child === dock) == compact)
+                    View.VISIBLE else View.GONE
+            }
+        }
+        val target = if (enabled) WindowManager.LayoutParams().apply {
+            copyFrom(params)
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            x = 0
+            y = dp(6)
+        } else params
+        return try {
+            select(enabled)
+            wm.updateViewLayout(panel, target)
+            shopDocked = enabled
+            true
+        } catch (_: Exception) {
+            select(shopDocked)
+            false
+        }
+    }
+
+    private fun dockIsClear(): Boolean {
+        val panel = overlay ?: return false
+        if (!shopDocked || !panel.isAttachedToWindow || !panel.isShown || panel.isLayoutRequested) return false
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        (windowManager ?: return false).defaultDisplay.getRealMetrics(metrics)
+        val pos = IntArray(2)
+        panel.getLocationOnScreen(pos)
+        return ShopReadOnlyProbe.clearOfShopAndHud(metrics.widthPixels, metrics.heightPixels,
+            pos[0], pos[1], panel.width, panel.height)
+    }
+
     private fun checkShopOnly() {
         recordAgentDiagnostic(AgentDiagnosticEvent.Category.CAPTURE, AgentDiagnosticEvent.Outcome.STARTED, "shop_check_pressed")
         val gate = trial
@@ -137,18 +185,37 @@ class CaptureService : Service() {
         if (!recognitionEnabled || boardCalibrationActive || shopCalibrationActive ||
             session == null || !gate.canCollectQuote() || pendingTrial != null ||
             trialDispatchInFlight != null || !ChessCoachAccessibilityService.isTargetGameForeground() ||
-            !ChessCoachAccessibilityService.isConnected() || gate.latestSample?.let {
-                gate.valid(it, SystemClock.elapsedRealtime()) && LatestAgentFrameStore.isCurrent(it.frame, session)
-            } == true) {
+            !ChessCoachAccessibilityService.isConnected()) {
             trialNotice(message, "shop_check_feedback", checkOnly = true)
             return
         }
         // A burst is a single request. Never push the capture deadline back with each press.
         if (probeRequest != null) return
         invalidateTrialContext()
+        if (!setShopDocked(true)) {
+            trialNotice("面板未能移开，已取消检查", "shop_dock_failed", true)
+            return
+        }
         val request = ProbeRequest(gate, gate.generation(), session, SystemClock.elapsedRealtime())
         probeRequest = request
-        trialNotice("正在读取新画面，请保持商店打开", "shop_probe_requested", true)
+        trialNotice("面板已收起，请保持商店打开", "shop_probe_requested", true)
+        // Check the actual on-screen rectangle, not just the requested gravity.
+        // Leave time for the compositor to replace the previous secure layer.
+        fun awaitDock() {
+            if (!probeActive(request)) return
+            val now = SystemClock.elapsedRealtime()
+            if (dockIsClear()) {
+                request.clearAfter = now + 120L
+                recordAgentDiagnostic(AgentDiagnosticEvent.Category.CAPTURE,
+                    AgentDiagnosticEvent.Outcome.SUCCEEDED, "shop_dock_clear")
+            } else if (now - request.at < 900L) {
+                mainHandler.postDelayed({ awaitDock() }, 80L)
+            } else {
+                probeRequest = null
+                trialNotice("面板仍可能遮挡，已取消检查", "shop_dock_blocked", true)
+            }
+        }
+        mainHandler.postDelayed({ awaitDock() }, 150L)
         mainHandler.postDelayed({
             if (probeRequest === request) {
                 probeRequest = null
@@ -194,6 +261,7 @@ class CaptureService : Service() {
             val foreground = ChessCoachAccessibilityService.isTargetGameForeground()
             val now = SystemClock.elapsedRealtime()
             when {
+                !dockIsClear() -> trialNotice("面板位置变化，结果已丢弃", "shop_dock_changed", true)
                 !foreground -> trialNotice("游戏已离开前台", "shop_probe_background", true)
                 !ShopReadOnlyProbe.fresh(req.at,captured,now) ->
                     trialNotice("局部读取超时，结果已丢弃", "shop_probe_stale", true)
@@ -678,7 +746,10 @@ class CaptureService : Service() {
                         val now = SystemClock.elapsedRealtime()
                         val frameTrialGate = trial
                         val frameTrialGeneration = frameTrialGate.generation()
-                        val shouldRunOcr = probeRequest?.let { probeActive(it) && !it.claimed.get() && now > it.at } == true || isOcrDue(lastOcrTime, now, ocrBusy.get()) {
+                        val probe = probeRequest
+                        val shouldRunOcr = if (probe != null && probeActive(probe)) {
+                            !probe.claimed.get() && now > probe.clearAfter
+                        } else isOcrDue(lastOcrTime, now, ocrBusy.get()) {
                             frameChangeMonitor.shouldAnalyze(image) ||
                                 frameTrialGate.needsFreshFrame(now) ||
                                 (pendingTrial?.let { now - it.completedAt in 0L..5000L } == true)
@@ -864,7 +935,7 @@ class CaptureService : Service() {
                 val req = probeRequest
                 if (req != null && req.gate === frameTrialGate && req.generation == frameTrialGeneration &&
                     req.session == frameCaptureSessionId && probeActive(req) &&
-                    initialForegroundStatus == "target_game_foreground" && capturedAtElapsedMs > req.at &&
+                    initialForegroundStatus == "target_game_foreground" && capturedAtElapsedMs > req.clearAfter &&
                     req.claimed.compareAndSet(false,true)) {
                     val result = try {
                         readShopOnly(req, sourceBitmap, capturedAtElapsedMs, boardGameBuild)
@@ -2132,6 +2203,26 @@ class CaptureService : Service() {
                         overlayButton("棋子落点校准") { openUnitGroundPointCalibrationOverlay() },
                         LinearLayout.LayoutParams(-1, dp(36))
                     )
+                    panel.addView(LinearLayout(this).apply {
+                        tag = "shop_read_controls"
+                        visibility = View.GONE
+                        orientation = LinearLayout.HORIZONTAL
+                        fun control(label: String, action: () -> Unit) {
+                            addView(overlayButton(label, action = action),
+                                LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(3) })
+                        }
+                        control("仅检查") { checkShopOnly() }
+                        control("暂停") { recognition.performClick() }
+                        control("展开") {
+                            invalidateTrialContext()
+                            setShopDocked(false)
+                            showTrialStatus()
+                        }
+                        control("最小化") {
+                            if (setShopDocked(false)) collapse.performClick()
+                        }
+                    })
+                    shopDocked = false
                     overlay = panel
 
                     val params = WindowManager.LayoutParams(
@@ -2152,6 +2243,7 @@ class CaptureService : Service() {
                 }
 
                 val panel = overlay ?: return@post
+                if (!recognitionEnabled && shopDocked) setShopDocked(false)
                 panel.background = createOverlayBackground(alphaPercent)
                 showTrialStatus()
                 val controls = if (panel.childCount >= 3) panel.getChildAt(2) as? LinearLayout else null
@@ -2576,6 +2668,7 @@ class CaptureService : Service() {
         if (!enabled) {
             trial = ShopTrial()
             probeRequest = null
+            mainHandler.post { if (!recognitionEnabled && shopDocked) setShopDocked(false) }
             pendingTrial = null
         }
         if (!enabled || !recognitionEnabled) lastOcrTime = 0L
