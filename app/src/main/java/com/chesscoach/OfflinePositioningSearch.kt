@@ -37,11 +37,30 @@ internal object OfflinePositioningSearch {
     fun neighbors(p: BoardPosition): List<BoardPosition> =
         cells.filter { distance(p,it)==1 }
 
-    private fun valid(input: Scenario): Boolean =
+    internal fun valid(input: Scenario): Boolean =
         input.capacity in 1..28 && input.units.size in 1..input.capacity &&
             input.units.all { it.instanceId.isNotBlank() && validCell(it.cell) } &&
             input.units.map { it.instanceId }.distinct().size==input.units.size &&
             input.units.map { it.cell }.distinct().size==input.units.size
+
+    // Generate identical legal neighborhoods for the greedy and beam baselines.
+    internal fun alternatives(units: List<Placement>): Sequence<List<Placement>> = sequence {
+        val occupied=units.map { it.cell }.toSet()
+        val empty=cells.filterNot { it in occupied }
+        for (i in units.indices) {
+            if (units[i].locked) continue
+            for (cell in empty) yield(units.toMutableList().apply { set(i,get(i).copy(cell=cell)) })
+            for (j in i+1 until units.size) {
+                if (units[j].locked) continue
+                yield(units.toMutableList().apply {
+                    set(i,units[i].copy(cell=units[j].cell))
+                    set(j,units[j].copy(cell=units[i].cell))
+                })
+            }
+        }
+    }
+
+    internal fun allCells(): List<BoardPosition> = cells.toList()
 
     /**
      * Bounded greedy local search over single moves and swaps. The objective is
@@ -71,23 +90,7 @@ internal object OfflinePositioningSearch {
                 if (value>bestScore) { best=immutableCandidate; bestScore=value }
                 return true
             }
-            val occupied=current.map { it.cell }.toSet()
-            val empty=cells.filterNot { it in occupied }
-            searchMoves@ for (i in current.indices) {
-                if (current[i].locked) continue
-                for (cell in empty) {
-                    val candidate=current.toMutableList().apply { set(i,get(i).copy(cell=cell)) }
-                    if (!consider(candidate)) break@searchMoves
-                }
-                for (j in i+1 until current.size) {
-                    if (current[j].locked) continue
-                    val candidate=current.toMutableList().apply {
-                        set(i,current[i].copy(cell=current[j].cell))
-                        set(j,current[j].copy(cell=current[i].cell))
-                    }
-                    if (!consider(candidate)) break@searchMoves
-                }
-            }
+            for (candidate in alternatives(current)) if (!consider(candidate)) break
             if (bestScore>currentScore) { current=best; currentScore=bestScore; improvedSteps++ }
             else return Result(baseline,currentScore,current.toList(),evaluations,improvedSteps,limit,unknown)
             if (limit) return Result(baseline,currentScore,current.toList(),evaluations,improvedSteps,true,unknown)
