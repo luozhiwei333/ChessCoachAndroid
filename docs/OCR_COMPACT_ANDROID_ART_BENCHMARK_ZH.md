@@ -20,3 +20,21 @@
 
 ## 当前证据
 仅完成候选代码与测试设计，未编译 Kotlin、未下载 SDK/emulator 或镜像、未执行 Android ART benchmark。本地静态校验在 reconnect 后实际通过：YAML可解析、12 step中全部 shell 执行 `bash -n`、2个嵌入Python脚本 compile、独立报告解析器接受1个合法合成报告并拒绝12个变体、manifest仅 application+instrumentation；exit0。该静态测试不代表实际 Android/JNI 执行。先前固定录屏 CTC 研究表明 dense 字节量大但图核心时间收益不明显，已有 x86 ART parity 总时长不构成任何速度比较。本方案不提前宣布性能提升；后续如噪声或未成功，按无结论记录，不重复盲目消耗CI。
+
+## 实际 Android x86 ART 配对结果（2027-01-02，中国时间）
+e364d0ce54f40c94cd85733c059c0482ac01cd58 / run53164494604 / job164632315715 SUCCESS。独立APK SHA256 `8da94735954b1e561bc06871fd7eaa70e8f787f0041a20af3323c4378492c5a5`；Android真实SDK35 x86_64、0权限、5资产SHA、ORT1.21.1。70行严格聚合验证、432 measured +216 warmup+6 initial、144/144 measured dense owned-array基线、363胜出时间步、各形状一轮dense27,166,920 bytes→compact4,404 bytes（逻辑输出），winner/CTC/gate mismatch=0。原始匿名聚合70行完整保存于同目录 `OCR_COMPACT_ANDROID_ART_BENCHMARK_RESULT.txt`。
+
+先验筛选结果（配对中位比按‰列出，前者block1后者block2；host=提取+CTC，total含native与资源关闭）：
+
+|B/W|显式host比|sum host比|显式total比|sum total比|
+|---|---:|---:|---:|---:|
+|1/48|383/365|405/343|1163/866|1082/686|
+|1/128|203/166|178/155|1279/689|959/643|
+|1/677|47/32|47/33|968/804|921/755|
+|2/95|142/126|151/130|784/861|808/795|
+|3/191|49/49|49/51|971/785|880/776|
+|4/320|19/21|19/20|923/721|775/717|
+
+两候选均在5/6组达到重复host筛选；1/48中位节省仅约0.17–0.20ms，未达先验0.2ms，所以未判通过。显式候选总时间重复信号0/6；sum候选只有3/191、4/320两组在两block均达到host及total完整筛选（2/6）。常见singleton没有重复total信号，2/95两候选只有各一个block达total门。配对节省举例 sum 1/128 host 0.666/0.661ms，total 1.132/10.951ms；3/191 host 3.110/3.035ms、total 7.302/14.774ms；4/320 host 8.294/7.560ms、total26.360/31.546ms。不同block尤其native时间变化显著，与共享runner/JIT/缓存、三模型常驻有关；不能把所有形状结果外推到真实帧。举例4/320两个block的dense native中位104.624/104.512ms，sum 91.370/79.510ms；dense host8.465/7.727ms、sum 0.152/0.156ms；总时间差明显大于host差，不能说所有差来自减输出。逻辑字节数缩减不等于真实速度倍数。
+
+结论：**sum模式在该x86 emulator的中大型批次值得以后真实ARM手机复验，暂不部署。** 显式finite作为保守对照保留；不保证常见小批总速度，也不能证明旧全屏超时解决或1350ms推理、1500ms发布达标。新诊断仍未触及用户手机、真实游戏或生产动作。
