@@ -35,3 +35,11 @@ Six selected appearances (佛耶戈, 霞, 加里奥, 芮尔, 约里克, 永恩),
 | 640 | 25/30 | 5/6 | 0 | 0 | 24 | 0/12 |
 
 At 1600/1280 three 永恩 queries fail threshold after effects change; 640 conservatively rejects all because one reference is missing. Same-location short interval queries share visual background and are not independent; Bard/Galio earlier cross-location replay showed substantially poorer transfer. Do not lower thresholds or ship templates based on these results. Improve cross-location coverage and validate on independently labeled frames, plus authorized real-device data. This test has no runtime changes.
+
+## Cross-slot challenge
+
+Run `python3 tools/board/replay_cross_slot.py native.zip more.zip` with artifacts 18359981046 and 18205172072. Both hashes are checked. Six previous references plus Bard. Four weak identities in six cross-slot tracks (24 crops), 31 visually distinct controls and seven motion/board crops. No exported pixels or templates.
+
+The original grayscale rule uses .94 score and .06 margin. The experimental method removes the bar, uses local color differences and luminance gradients, and searches small shifts over a fixed body area. Scores have a different scale. The .50 score and .15 margin were selected during development, not independently calibrated. Both methods abstain for an incomplete gallery.
+
+At 1280 and 1600 the old rule abstained on all 24 cross-slot crops. The experiment accepted 20 correctly by weak labels, abstained on all four Xayah crops and did not accept any of the 31 controls. Only 2/7 motion/board crops accepted correctly, five unknown. At 640 only five of seven references were found. All predictions were withheld. These are correlated samples from one recording. They do not establish Android accuracy, ownership or reliable identity outside these tracks. Keep the live matcher unchanged pending independent footage.
