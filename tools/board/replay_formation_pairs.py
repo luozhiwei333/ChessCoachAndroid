@@ -10,6 +10,8 @@ import numpy as np
 from PIL import Image
 from replay_unit_bars import probe, segmented_score
 
+from formation_cells import pairs, report
+
 ARCHIVE = "5a29528bc53c9529a1067923405daa57c8a6ee880b1236c348cf3eef7fe3d285"
 OPENINGS = (333, 699, 766, 932, 1146, 1387, 1574, 1645, 1732, 1864, 1911)
 ANCHORS = ("before_long_timer", "long_timer", "early_motion")
@@ -142,14 +144,6 @@ def dense_ticks(gray, mask):
     return out
 
 
-def pairs(a, b):
-    # No greedy reuse, no inferred identities. Reject any ambiguous neighbour.
-    edges = [(i, j) for i, (x, y) in enumerate(a) for j, (u, v) in enumerate(b)
-             if abs(x - u) <= 14 and abs(y - v) <= 6]
-    return [(i, j) for i, j in edges if sum(k == i for k, _ in edges) == 1
-            and sum(k == j for _, k in edges) == 1]
-
-
 def read(path, sweep=False):
     if sha256(path.read_bytes()).hexdigest() != ARCHIVE:
         raise ValueError("Expected artifact 18391756846")
@@ -203,6 +197,8 @@ if __name__ == "__main__":
     sweep = "--sweep" in sys.argv[2:]
     frames = read(Path(sys.argv[1]), sweep)
     run(frames)
+    if "--cells" in sys.argv[2:]:
+        report(frames, OPENINGS)
     if sweep:
         for anchor in ("pre", *ANCHORS, "tail_before", "tail_after"):
             counts = [len(data[1]) for (_, a), data in frames.items() if a == anchor]
