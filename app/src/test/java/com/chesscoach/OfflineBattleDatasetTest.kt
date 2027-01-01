@@ -44,4 +44,51 @@ class OfflineBattleDatasetTest {
         assertTrue("recording_leakage" in d.splitIssues(listOf(base),listOf(sample("m2")),facts))
         assertTrue("empty_split" in d.splitIssues(listOf(base),emptyList(),facts))
     }
+
+    private val metrics = OfflineBattleCalibration
+    private val win = OfflineBattleCalibration.Forecast(1.0, 0.0, 0.0)
+    private val validation = sample("m2", "b".repeat(64))
+
+    @Test fun scoreByMatchAndUseOnlyTrainingPrior() {
+        val loss = validation.copy(outcome=OfflineBattleDataset.Outcome.LOSS)
+        val loss2 = loss.copy(stage="2-2", start=loss.start.copy(videoOffsetMs=6000),
+            end=loss.end.copy(videoOffsetMs=8000))
+        val other = sample("m3", "c".repeat(64))
+        val report = metrics.evaluate(listOf(sample()), listOf(loss, loss2, other), facts) {
+            OfflineBattleCalibration.Forecast(0.5, 0.5, 0.0)
+        }!!
+        assertEquals(2, report.matches)
+        assertEquals(3, report.covered)
+        assertEquals(0.5, report.brier!!, 1e-9)
+        assertEquals(1.0, report.trainingPriorBrier!!, 1e-9)
+        assertEquals(0.0, report.winCalibrationError!!, 1e-9)
+    }
+
+    @Test fun drawsAreIndependentAndProbabilityOneGoesInLastBin() {
+        val draw = validation.copy(outcome=OfflineBattleDataset.Outcome.DRAW)
+        val report = metrics.evaluate(listOf(sample()), listOf(draw), facts) { win }!!
+        assertEquals(2.0, report.brier!!, 1e-9)
+        assertEquals(1.0, report.winCalibrationError!!, 1e-9)
+    }
+
+    @Test fun missingOrInvalidForecastCannotImproveScores() {
+        val train = listOf(sample())
+        val test = listOf(validation)
+        val missing = metrics.evaluate(train, test, facts) { null }!!
+        assertEquals(0, missing.covered)
+        assertNull(missing.brier)
+        assertNull(missing.trainingPriorBrier)
+        assertNull(missing.winCalibrationError)
+        assertNull(metrics.evaluate(train, test, facts) { win.copy(win=Double.NaN) })
+        assertNull(metrics.evaluate(train, test, facts) { win.copy(draw=0.1) })
+    }
+
+    @Test fun leakageAndDuplicatesRejectedBeforePrediction() {
+        val train = listOf(sample())
+        for (test in listOf(train, listOf(validation, validation),
+            listOf(validation, validation.copy(stage="2-2")),
+            listOf(validation.copy(quality=OfflineBattleDataset.LabelQuality.WEAK_CANDIDATE)))) {
+            assertNull(metrics.evaluate(train, test, facts) { error("should not reach predictor") })
+        }
+    }
 }

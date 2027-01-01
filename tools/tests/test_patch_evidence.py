@@ -35,3 +35,27 @@ class PatchEvidenceTest(unittest.TestCase):
         self.assertIn("absent_sorted_1based [2]", buf.getvalue())
         self.assertNotIn("15/25", buf.getvalue())
         self.check([self.row("10/20")], [self.row("15/25/35")], "unresolved")
+
+    def test_stat_check_needs_unique_one_star_and_named_field(self):
+        from tools.data.audit_jcc_public_battle_data import stat_check
+        refs = [("19.2", "A", "armor", 65)]
+        row = {"name": "A", "armor": "65", "$star": 1}
+        self.assertEqual(["match"], stat_check([row], refs))
+        for records, issue in [
+            ([row, row], "missing_or_ambiguous"), ([], "missing_or_ambiguous"),
+            ([{**row, "$star": 2}], "unverified_star"),
+            ([{**row, "armor": 60, "initHP": 65}], "different"),
+            ([{**row, "armor": True}], "non_numeric"),
+            ([{**row, "armor": "nan"}], "non_numeric"),
+        ]:
+            self.assertEqual([issue], stat_check(records, refs))
+
+    def test_reject_changed_snapshot_before_parsing(self):
+        from io import BytesIO
+        from unittest.mock import patch
+        from tools.data.audit_jcc_public_battle_data import get, INDEX
+        data = BytesIO(b"{}")
+        data.geturl = lambda: INDEX
+        with patch("tools.data.audit_jcc_public_battle_data.urlopen", return_value=data):
+            with self.assertRaisesRegex(RuntimeError, "Source drift"):
+                get(INDEX, "0"*64)

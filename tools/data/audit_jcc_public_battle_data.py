@@ -28,7 +28,7 @@ def allowed(url):
         (t.netloc=="jcc.qq.com" and t.path=="/data-js/basicConfig.js") or
         (t.netloc=="game.gtimg.cn" and t.path.startswith("/images/lol/act/jkzlk/js/")))
 
-def get(url):
+def get(url, expected_digest=None):
     if not allowed(url):raise RuntimeError("Unexpected URL scope")
     req=Request(url,headers={"Referer":"https://jcc.qq.com/","User-Agent":"JCC research metadata audit"})
     for attempt in range(2):
@@ -45,6 +45,8 @@ def get(url):
             time.sleep(3)
     if len(data)>MAX_BYTES:raise RuntimeError("Public metadata response too large")
     print("SOURCE",url,"bytes",len(data),"sha256",sha256(data).hexdigest())
+    if expected_digest and sha256(data).hexdigest() != expected_digest:
+        raise RuntimeError("Source drift: review snapshot before comparing fields")
     return data.decode("utf-8-sig")
 
 def norm_season(x):return str(x).strip().upper().lstrip("S")
@@ -62,7 +64,7 @@ def audit_hero(record,expected_names,patch_changes=None):
     path=record.get("herourl")
     if not isinstance(path,str) or not path:raise RuntimeError("No public hero data path")
     url=urljoin(BASE,path.lstrip("/"))
-    hero=json.loads(get(url))
+    hero=json.loads(get(url, record.get("sha256")))
     if str(hero.get("setId"))!=mode or not isinstance(hero.get("data"),dict):
         raise RuntimeError("Hero mode mismatch or unexpected structure")
     groups={}
@@ -236,7 +238,61 @@ def diagnose(rows, expected, changes):
                float(x["initMP"]) <= float(x["maxMP"]) for x in rows)
     print("POSITIVE_HP_AD_RANGE_AS_AND_MP_ORDER", sane, "of", len(rows))
 
-def pinned_pair():
+# Dated facts from official CN hero adjustment sections. Offline comparison
+# only. Do not assume these historical values are the current client state.
+# https://weibo.com/ttarticle/p/show?id=2309405374286075658742
+# https://weibo.com/ttarticle/p/show?id=2309405376824011522574
+ANNOUNCED = (
+    ("19.1a", "李青", "initHP", 1300),
+    ("19.1a", "莫德凯撒", "initHP", 1250),
+    ("19.1a", "厄斐琉斯", "initMP", 50),
+    ("19.1a", "厄斐琉斯", "maxMP", 180),
+    ("19.1a", "娑娜", "maxMP", 240),
+    ("19.2", "韦鲁斯", "initMP", 30),
+    ("19.2", "韦鲁斯", "maxMP", 65),
+    ("19.2", "蒙多医生", "armor", 65),
+    ("19.2", "蒙多医生", "magicResist", 65),
+    ("19.2", "厄斐琉斯", "initAttackDamage", 65),
+)
+
+def stat_check(rows, references=ANNOUNCED):
+    checks = []
+    for patch, name, field, value in references:
+        matches = [r for r in rows if r.get("name") == name]
+        status = "missing_or_ambiguous"
+        if len(matches) == 1:
+            row = matches[0]
+            if str(row.get("$star")) != "1":
+                status = "unverified_star"
+            elif numeric(row.get(field)):
+                status = "match" if float(row[field]) == value else "different"
+            else:
+                status = "non_numeric"
+        checks.append(status)
+    return checks
+
+def report_stats(rows, expected):
+    checks = stat_check(rows)
+    print("DATED_FIELDS", dict(Counter(checks)), "nonmatching_1based",
+          [i+1 for i, result in enumerate(checks) if result != "match"])
+    for i, row in enumerate(rows):
+        if not all(numeric(row.get(k)) for k in STAT_FIELDS):
+            print("INCOMPLETE_ROW", i+1)
+            continue
+        issues = [k for k in STAT_FIELDS[:4] if float(row[k]) <= 0]
+        if float(row["initMP"]) > float(row["maxMP"]):
+            issues.append("mp_order")
+        if issues:
+            local = sorted(expected)
+            print("STAT_EXCEPTION_LOCAL_INDEX", local.index(row["name"])+1
+                  if row["name"] in local else "unknown", issues)
+    # Distinguish evidence of two variants from a valid ID mapping.
+    variants = [r for r in rows if r["name"] == "阿卡丽"]
+    skills = {x.get("skillName") for x in variants if x.get("skillName")}
+    print("AKALI_VARIANTS", len(variants), "distinct_skills", len(skills),
+          "no_automatic_mapping")
+
+def pinned_pair(single=False):
     root = Path("app/src/main/assets")
     def data(name):
         obj = json.loads((root/name).read_text(encoding="utf8"))
@@ -251,14 +307,22 @@ def pinned_pair():
         raise ValueError("Review changed reference set")
     print("RESEARCH_ONLY mode19/S20; no import, no inferred season mapping")
     versions = {}
-    for ver in ("19.19.4", "19.19.3"):
+    candidates = ("19.19.4",) if single else ("19.19.4", "19.19.3")
+    for ver in candidates:
         path = f"19/{ver}-S20/chess.js"
+        record = {"mode": "19", "version": ver, "herourl": path}
+        if single:
+            record["sha256"] = "a607afc6f35917492e39f48be48a77ae3a1457e9a86142fd0f1f155d13250058"
         try:
-            versions[ver] = audit_hero({"mode": "19", "version": ver, "herourl": path},
-                                       expected, changes)
+            versions[ver] = audit_hero(record, expected, changes)
             diagnose(versions[ver], expected, changes)
         except (OSError, RuntimeError, ValueError) as exc:
             print("MISSING_VERSION", ver, type(exc).__name__, flush=True)
+    if single:
+        if not versions:
+            raise RuntimeError("Snapshot unavailable or changed")
+        report_stats(versions["19.19.4"], expected)
+        return
     if len(versions) != 2:
         raise RuntimeError("Comparison incomplete")
     results = compare_vectors(versions["19.19.3"], versions["19.19.4"], changes)
@@ -267,7 +331,9 @@ def pinned_pair():
     print("NO_ATTRIBUTE_OR_GAME_VERSION_INFERENCE")
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--pinned-pair"]:
+    if sys.argv[1:] == ["--snapshot-stats"]:
+        pinned_pair(single=True)
+    elif sys.argv[1:] == ["--pinned-pair"]:
         pinned_pair()
     else:
         main(date.fromisoformat(sys.argv[1]), "--default-crosscheck" in sys.argv[2:])
