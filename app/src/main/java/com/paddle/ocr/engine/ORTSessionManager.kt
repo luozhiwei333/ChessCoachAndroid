@@ -142,7 +142,9 @@ class ORTSessionManager(
                     .orElseThrow { Exception("No output tensor found") }
                 val outputTensor = ortValue as? OnnxTensor
                     ?: throw Exception("Output is not an ONNX tensor")
-                Pair(copyFloatBuffer(outputTensor.floatBuffer), outputTensor.info.shape)
+                // ONNX Runtime 1.21.1 returns a Java-owned FloatBuffer copy, not a view of native memory.
+                // Reuse its full backing array when possible to avoid a second large recognition-output copy.
+                Pair(OwnedFloatBuffer.toArray(outputTensor.floatBuffer), outputTensor.info.shape)
             } catch (t: Throwable) {
                 throw OCRError.InferenceFailed(modelName, t)
             }
@@ -151,11 +153,4 @@ class ORTSessionManager(
         }
     }
 
-    private fun copyFloatBuffer(buffer: FloatBuffer): FloatArray {
-        val duplicate = buffer.duplicate()
-        duplicate.rewind()
-        val output = FloatArray(duplicate.remaining())
-        duplicate.get(output)
-        return output
-    }
 }

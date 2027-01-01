@@ -2530,3 +2530,9 @@ For each future work session, append:
 - 核对上一提交 bf66d7c82e704f405cb2459548f0d7b44008d323 / CI 53147833921 / job 164580013794 SUCCESS：539 JVM（0失败/错误/跳过）、60 Python、固定签名通过；artifact 18405078162，52894513 bytes，未过期，Actions ZIP SHA256 a04276de066c723844f3cb1e35d3d0d0eacc9daefbd40a3361126ea3ce39be70.
 - 复用固定 18391756846 的 132 帧归档，SHA256 5a29528bc53c9529a1067923405daa57c8a6ee880b1236c348cf3eef7fe3d285，核验全部帧摘要。新增三个离线 Python 文件，6 项单测通过；完整回放两次成功。六组固定人工参考双帧直接 38/57、额外 0；1318 前后 1 秒均清晰，在人工面板遮挡范围内建立 6 个历史格位假设，6/6 匹配前一帧人工参考；1504 持续遮挡，0；其他无面板，0。历史+直接参考覆盖 44/57，不能表述为中央帧准确率。
 - 四个无遮挡窗口×双边×三个固定人工矩形的 24 组候选丢失压力测试：22 个原直接格被遮，19 个可形成历史证据，19 个匹配参考、0 额外；不是像素遮挡测试。中央遮挡时刻仍 UNKNOWN，不用于实际阵型、训练或操作。详见 docs/FORMATION_BATTLE_WINDOW_TRIAGE_ZH.md，源码/脚本及单测入库，CI 待验。指定真机不变。
+
+## 2027-01-01 — 全屏 OCR 识字阶段：消除重复的大输出数组拷贝
+- 核对上一提交 d2f1d5a8bbda47aab188412e511c02cf9087f1b6 / CI 53148135946 / job 164580959227 SUCCESS：539 JVM（0失败/错误/跳过）、66 Python、固定签名通过；artifact 18403969845，52894513 bytes，未过期，Actions ZIP SHA256 9a6b114e03a58d8e6b102fe756eed1a4953b5ff0fe62f4f8cada24b396fe156f.
+- 固定 Android ORT 1.21.1。官方同版本 OnnxTensor.java 的 getFloatBuffer() 明确分配独立 Java heap copy，FLOAT 路径返回已 rewind 的完整缓冲区。原 ORTSessionManager 在此基础上又 duplicate/rewind 并创建同长度 float 数组。新增 OwnedFloatBuffer，在 hasArray 且 offset=0 且 limit=array.length 时返回拥有的完整数组，否则逐位复制原范围；保持输入 tensor/Result 关闭边界、输出 shape、所有位、CTC 及阈值完全不变，不引入缓存。版本升级需重新核验所有权契约。
+- JUnit 4/4 独立实际通过（NaN payload、负零、阈值位、切片、短 limit、只读、direct 等），SHA 固定原 rec 模型实际桌面 ORT 1.21.1 三宽含 batch2 验证972,920浮点位一致，减少3,891,680字节二次拷贝；关闭Result及再次推理后 retained 数组仍一致。复现 harness 和证据在 tools/shop/ReplayOwnedOcrOutput.java、docs/OCR_OWNED_OUTPUT_AUDIT_ZH.md。
+- 1280 原录像真实检测框 11帧/593框/546等宽批（研究基线分组）、8,299时间步、18,710类，原输出累计621,097,160字节、平均约56.5MB/帧；本改动理论避免相同大小的额外堆复制，不等于峰值内存或手机速度实测。没有改图模型、1350/1500ms 限制、门槛或操作。完整 Android CI 待验；指定 0.4.30(34) 79e401c2 / 18389913366 不变。后续 compact CTC 头独立离线对照。
