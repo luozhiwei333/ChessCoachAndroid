@@ -67,7 +67,8 @@ class CaptureService : Service() {
     // Main-thread owner prevents a previous callback/timeout from disabling a new trial.
     private var trialDispatchInFlight: ShopTrial? = null
 
-    private class ProbeRequest(val gate: ShopTrial, val generation: Long, val session: String, val at: Long) {
+    private class ProbeRequest(val gate: ShopTrial, val generation: Long, val session: String, val at: Long,
+                               val series: ShopProbeSeries) {
         val claimed = AtomicBoolean(false)
         @Volatile var clearAfter = Long.MAX_VALUE
         // Only the main thread retains the first reading, scoped to this six-second request.
@@ -179,8 +180,9 @@ class CaptureService : Service() {
             pos[0], pos[1], panel.width, panel.height)
     }
 
-    private fun checkShopOnly() {
-        recordAgentDiagnostic(AgentDiagnosticEvent.Category.CAPTURE, AgentDiagnosticEvent.Outcome.STARTED, "shop_check_pressed")
+    private fun checkShopOnly(continuous: Boolean = false) {
+        recordAgentDiagnostic(AgentDiagnosticEvent.Category.CAPTURE, AgentDiagnosticEvent.Outcome.STARTED,
+            if (continuous) "shop_series_pressed" else "shop_check_pressed")
         val gate = trial
         val session = captureSessionId
         val message = shopStatus(gate) // also cancels a prior confirmation
@@ -194,11 +196,13 @@ class CaptureService : Service() {
         // A burst is a single request. Never push the capture deadline back with each press.
         if (probeRequest != null) return
         invalidateTrialContext()
+        LatestAgentFrameStore.clear()
         if (!setShopDocked(true)) {
             trialNotice("面板未能移开，已取消检查", "shop_dock_failed", true)
             return
         }
-        val request = ProbeRequest(gate, gate.generation(), session, SystemClock.elapsedRealtime())
+        val startTime = SystemClock.elapsedRealtime()
+        val request = ProbeRequest(gate, gate.generation(), session, startTime, ShopProbeSeries.start(startTime,continuous))
         probeRequest = request
         trialNotice("面板已收起，请保持商店打开", "shop_probe_requested", true)
         // Check the actual on-screen rectangle, not just the requested gravity.
@@ -218,13 +222,17 @@ class CaptureService : Service() {
             }
         }
         mainHandler.postDelayed({ awaitDock() }, 150L)
+        expireProbe(request)
+    }
+
+    private fun expireProbe(req: ProbeRequest) {
         mainHandler.postDelayed({
-            if (probeRequest === request) {
+            if (probeRequest === req) {
                 probeRequest = null
-                if (trial === gate && gate.generation() == request.generation)
+                if (trial === req.gate && trial.generation() == req.generation)
                     trialNotice("未及时收到可用画面", "shop_probe_timeout", true)
             }
-        }, 6000L)
+        }, req.series.remainingForPair(req.at,SystemClock.elapsedRealtime()))
     }
 
     private fun probeActive(req: ProbeRequest): Boolean =
@@ -248,11 +256,15 @@ class CaptureService : Service() {
             return ShopReadOnlyProbe.Feedback("识别引擎或目录未就绪", "shop_probe_not_ready")
         val readings = mutableListOf<Pair<String,Float>?>()
         for (box in boxes) {
-            if (!probeActive(req) || !reader.mayStart(req.at,captured,SystemClock.elapsedRealtime())) break
+            if (!probeActive(req) || !ChessCoachAccessibilityService.isConnected() ||
+                req.series.remainingForPair(req.at,SystemClock.elapsedRealtime()) <= 0L ||
+                !reader.mayStart(req.at,captured,SystemClock.elapsedRealtime())) break
             readings.add(engine.recognizeLineBounds(image,box.left,box.top,box.right,box.bottom))
         }
         if (readings.size < 2) return reader.summarize(catalog, readings)
-        fun budget() = probeActive(req) && reader.mayStart(req.at,captured,SystemClock.elapsedRealtime())
+        fun budget() = probeActive(req) && ChessCoachAccessibilityService.isConnected() &&
+            req.series.remainingForPair(req.at,SystemClock.elapsedRealtime()) > 0L &&
+            reader.mayStart(req.at,captured,SystemClock.elapsedRealtime())
         val retries = mutableListOf<Pair<String,Float>?>()
         for (box in reader.priceRetries(boxes[1], image.width, image.height, readings[1])) {
             if (!budget()) break
@@ -338,7 +350,7 @@ class CaptureService : Service() {
             if (!dockIsClear()) return@post finish("面板位置变化，结果已丢弃", "shop_dock_changed")
             if (!foreground || !ChessCoachAccessibilityService.isConnected())
                 return@post finish("游戏已离开前台或无障碍断开", "shop_probe_background")
-            if (!ShopReadOnlyProbe.fresh(req.at,captured,now))
+            if (req.series.remainingForPair(req.at,now) <= 0L || !ShopReadOnlyProbe.fresh(req.at,captured,now))
                 return@post finish("局部读取超时，结果已丢弃", "shop_probe_stale")
             fun diagnostic(code: String, age: Long? = null) {
                 recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
@@ -384,7 +396,19 @@ class CaptureService : Service() {
                 ShopProbePair.Outcome.TIMING -> "两帧时间不符合要求，未确认"
                 else -> "校准或采集信息变化，未确认"
             }
-            finish(message, "shop_pair_${pair.outcome.name.lowercase(Locale.ROOT)}_${pair.confirmed}")
+            val code = "shop_pair_${pair.outcome.name.lowercase(Locale.ROOT)}_${pair.confirmed}"
+            val next = req.series.next(pair.outcome, SystemClock.elapsedRealtime())
+            if (next != null) {
+                diagnostic(code)
+                trialNotice("连检 ${req.series.pairNumber}/${req.series.maxPairs} · 已核对，等待下一组", "shop_series_next", true)
+                val at = SystemClock.elapsedRealtime()
+                val followup = ProbeRequest(req.gate,req.generation,req.session,at,next)
+                followup.clearAfter = at + 150L
+                probeRequest = followup
+                expireProbe(followup)
+                return@post
+            }
+            finish(if (req.series.maxPairs > 1) "连检 ${req.series.pairNumber}/${req.series.maxPairs} · $message" else message, code)
         }
     }
 
@@ -863,8 +887,8 @@ class CaptureService : Service() {
                         val frameTrialGate = trial
                         val frameTrialGeneration = frameTrialGate.generation()
                         val probe = probeRequest
-                        val shouldRunOcr = if (probe != null && probeActive(probe)) {
-                            !probe.claimed.get() && now > probe.clearAfter
+                        val shouldRunOcr = if (probe != null) {
+                            probeActive(probe) && !probe.claimed.get() && now > probe.clearAfter
                         } else isOcrDue(lastOcrTime, now, ocrBusy.get()) {
                             frameChangeMonitor.shouldAnalyze(image) ||
                                 frameTrialGate.needsFreshFrame(now) ||
@@ -1075,6 +1099,9 @@ class CaptureService : Service() {
                     finishProbe(req, capturedAtElapsedMs, result)
                     return@launch
                 }
+                // Never start a full-frame inference while a local pair is queued or
+                // awaiting its main-thread callback. It would consume the next frame's budget.
+                if (req != null || probeRequest != null) return@launch
                 if (projection != null &&
                     CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId) &&
                     initialForegroundStatus == "target_game_foreground" && boardGameBuild.isNotBlank()
@@ -2311,6 +2338,8 @@ class CaptureService : Service() {
                         orientation = LinearLayout.HORIZONTAL
                         addView(overlayButton("仅检查") { checkShopOnly() },
                             LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(5) })
+                        addView(overlayButton("连检3组") { checkShopOnly(true) },
+                            LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(5) })
                         addView(overlayButton("试购第一格 · 二次确认") { tryShopOnce() },
                             LinearLayout.LayoutParams(0, dp(38), 2f))
                     })
@@ -2340,6 +2369,7 @@ class CaptureService : Service() {
                                 LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(3) })
                         }
                         control("仅检查") { checkShopOnly() }
+                        control("连检") { checkShopOnly(true) }
                         control("暂停") { recognition.performClick() }
                         control("展开") {
                             invalidateTrialContext()
