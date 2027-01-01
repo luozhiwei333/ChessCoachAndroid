@@ -5,7 +5,11 @@ import kotlin.math.abs
 /** Local display only. No Offer, Sample, AgentFrame or tap coordinates leave this object. */
 internal object ShopReadOnlyProbe {
     data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int)
-    data class Feedback(val message: String, val code: String, val detail: String? = null)
+    data class Feedback(
+        val message: String, val code: String, val detail: String? = null,
+        val row: List<ShopNameCoverage.Key> = emptyList(), val firstPrice: Int? = null,
+        val sample: ShopProbePair.Sample? = null
+    )
 
     // Only after an unreadable digit. Never ask the catalogue which digit to choose.
     fun priceRetries(box: Box, w: Int, h: Int, original: Pair<String, Float>?): List<Box> {
@@ -76,6 +80,7 @@ internal object ShopReadOnlyProbe {
         if (price != first.cost) return result("首格标价不一致", "conflict")
         val entry = catalog.entries.singleOrNull { it.id == first.championId }
             ?: return result("首格身份有冲突", "ambiguous")
-        return result("首格候选 ${entry.name} $price 金币，仅供核对", "match")
+        val matched = result("首格候选 ${entry.name} $price 金币，仅供核对", "match")
+        return if (count == 5) matched.copy(row = names.filterNotNull(), firstPrice = price) else matched
     }
 }

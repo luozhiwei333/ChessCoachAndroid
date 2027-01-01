@@ -70,6 +70,8 @@ class CaptureService : Service() {
     private class ProbeRequest(val gate: ShopTrial, val generation: Long, val session: String, val at: Long) {
         val claimed = AtomicBoolean(false)
         @Volatile var clearAfter = Long.MAX_VALUE
+        // Only the main thread retains the first reading, scoped to this six-second request.
+        var first: ShopProbePair.Sample? = null
     }
     @Volatile private var probeRequest: ProbeRequest? = null
 
@@ -263,57 +265,113 @@ class CaptureService : Service() {
             else -> retries.joinToString("") { if (ShopTrialPriceReader.fromCrop(it) != null) "y" else "n" }
         }
         // Same bitmap, read-only. An optional HUD failure must not discard the shop result.
-        val goldCode = try {
+        val (goldCode, balance) = try {
             if (budget() && SystemClock.elapsedRealtime() - captured < 900L)
-                probeGold(image,engine,frameId,::budget) else "skipped"
+                probeGold(image,engine,frameId,::budget) else "skipped" to null
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
-        } catch (_: Exception) { "error" }
-        return base.copy(detail = "probe_price_${priceCode}_gold_${goldCode}")
+        } catch (_: Exception) { "error" to null }
+        val feedback = base.copy(detail = "probe_price_${priceCode}_gold_${goldCode}")
+        if (balance == null || base.row.size != 5 || base.firstPrice == null) return feedback
+
+        // Read every other price from this bitmap; keep missing values null.
+        // Try the phone's observed right shift first, then retry only missing slots.
+        val digits = MutableList<Int?>(5) { null }
+        digits[0] = base.firstPrice
+        for (shifted in listOf(true,false)) {
+            for (i in 1..4) {
+                if (digits[i] != null) continue
+                if (!budget() || SystemClock.elapsedRealtime()-captured >= 1050L) break
+                val box = ShopProbePair.extraPriceBox(i,image.width,image.height,shifted)
+                digits[i] = ShopTrialPriceReader.fromCrop(engine.recognizeLineBounds(
+                    image,box.left,box.top,box.right,box.bottom))
+            }
+        }
+        return feedback.copy(sample = ShopProbePair.Sample(req.session,calibration.calibrationId,
+            build,image.width,image.height,frameId,captured,base.row,digits.toList(),balance))
     }
 
     private suspend fun probeGold(image: Bitmap, engine: PaddleOcrEngine, frameId: String,
-                                  budget: () -> Boolean): String {
+                                  budget: () -> Boolean): Pair<String, Int?> {
         val w = image.width
         val h = image.height
         val argb = IntArray(w*h)
         image.getPixels(argb,0,w,0,0,w,h)
-        val pixels = MobileHudEvidence.scan(frameId,w,h,argb) ?: return "unsupported"
-        val amount = pixels.gold ?: return "pixels_missing"
+        val pixels = MobileHudEvidence.scan(frameId,w,h,argb) ?: return "unsupported" to null
+        val amount = pixels.gold ?: return "pixels_missing" to null
         val lines = mutableListOf<OcrLine>()
         for (field in listOf(MobileHudCrop.Field.PURCHASE,MobileHudCrop.Field.GOLD)) {
-            if (!budget()) return "skipped"
+            if (!budget()) return "skipped" to null
             val box = MobileHudCrop.forField(field,w,h,
-                if (field == MobileHudCrop.Field.GOLD) amount else 1) ?: return "unsupported"
+                if (field == MobileHudCrop.Field.GOLD) amount else 1) ?: return "unsupported" to null
             val pair = engine.recognizeLine(image,box) ?: continue
             lines.add(OcrLine(pair.first,box.left,box.top,box.right,box.bottom,pair.second))
         }
-        return ShopReadOnlyProbe.goldStatus(pixels,lines)
+        val status = ShopReadOnlyProbe.goldStatus(pixels,lines)
+        return status to amount.takeIf { status == "agree" }
     }
 
     private fun finishProbe(req: ProbeRequest, captured: Long, result: ShopReadOnlyProbe.Feedback) {
         mainHandler.post {
             if (probeRequest !== req) return@post
-            val active = probeActive(req)
-            probeRequest = null
-            if (!active) return@post
+            if (!probeActive(req)) {
+                probeRequest = null
+                return@post
+            }
+            fun finish(message: String, code: String) {
+                if (probeRequest !== req) return
+                probeRequest = null
+                trialNotice(message, code, true)
+            }
             val foreground = ChessCoachAccessibilityService.isTargetGameForeground()
             val now = SystemClock.elapsedRealtime()
-            when {
-                !dockIsClear() -> trialNotice("面板位置变化，结果已丢弃", "shop_dock_changed", true)
-                !foreground -> trialNotice("游戏已离开前台", "shop_probe_background", true)
-                !ShopReadOnlyProbe.fresh(req.at,captured,now) ->
-                    trialNotice("局部读取超时，结果已丢弃", "shop_probe_stale", true)
-                else -> {
-                    trialNotice(result.message, result.code, true)
-                    result.detail?.let { code ->
-                        recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
-                            AgentDiagnosticEvent.Outcome.UNKNOWN, code)
-                    }
-                }
+            if (!dockIsClear()) return@post finish("面板位置变化，结果已丢弃", "shop_dock_changed")
+            if (!foreground) return@post finish("游戏已离开前台", "shop_probe_background")
+            if (!ShopReadOnlyProbe.fresh(req.at,captured,now))
+                return@post finish("局部读取超时，结果已丢弃", "shop_probe_stale")
+            fun diagnostic(code: String, age: Long? = null) {
+                recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
+                    AgentDiagnosticEvent.Outcome.UNKNOWN, code, age)
             }
-            recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.UNKNOWN,
-                "shop_probe_duration", (now-captured).coerceAtLeast(0L))
+            diagnostic("shop_probe_duration", now-captured)
+            result.detail?.let { diagnostic(it) }
+            val sample = result.sample
+            val first = req.first
+            if (sample == null) {
+                if (first != null) diagnostic("shop_pair_incomplete")
+                val prefix = if (first == null) "" else "复核未完成 · "
+                val message = if (result.row.size == 5) "五格名称已读，余额未确认" else result.message
+                return@post finish(prefix + message, result.code)
+            }
+            diagnostic(result.code)
+            val mask = sample.digits.mapIndexed { i, digit ->
+                when { digit == null -> "n"; digit == sample.row[i].cost -> "e"; else -> "c" }
+            }.joinToString("")
+            diagnostic("shop_prices_$mask")
+            if (!sample.valid()) return@post finish("标价或识别信息冲突，未确认", "shop_pair_invalid")
+            if (first == null) {
+                req.first = sample
+                trialNotice("已读五格，正在核对第二帧", "shop_pair_first", true)
+                // Release exactly one more capture only after this frame has completed.
+                // Do not extend the request deadline or reuse a cached image.
+                req.clearAfter = SystemClock.elapsedRealtime()
+                req.claimed.set(false)
+                return@post
+            }
+            val pair = ShopProbePair.compare(first,sample,SystemClock.elapsedRealtime())
+            val message = when (pair.outcome) {
+                ShopProbePair.Outcome.COMPLETE, ShopProbePair.Outcome.PARTIAL -> {
+                    val firstName = championCatalog?.entries?.singleOrNull {
+                        it.id == sample.row.first().championId
+                    }?.name ?: return@post finish("名称无法核实", "shop_pair_invalid")
+                    "两帧同名 5/5 · 标价 ${pair.confirmed}/5\n首格 $firstName ${sample.digits[0]} 金币 · 余额 ${sample.balance}"
+                }
+                ShopProbePair.Outcome.ROW -> "两帧棋子不同，未确认"
+                ShopProbePair.Outcome.BALANCE -> "两帧金币不同，未确认"
+                ShopProbePair.Outcome.TIMING -> "两帧时间不符合要求，未确认"
+                else -> "校准或采集信息变化，未确认"
+            }
+            finish(message, "shop_pair_${pair.outcome.name.lowercase(Locale.ROOT)}_${pair.confirmed}")
         }
     }
 
@@ -933,6 +991,18 @@ class CaptureService : Service() {
                 // consent; AgentFramePublicationGate still independently rejects cloud
                 // publication unless foreground can be verified as the target game.
                 val initialForegroundStatus = ChessCoachAccessibilityService.foregroundStatusCode()
+                if (initialForegroundStatus != "target_game_foreground") {
+                    val interrupted = probeRequest
+                    if (interrupted != null && interrupted.gate === frameTrialGate &&
+                        interrupted.generation == frameTrialGeneration && interrupted.session == frameCaptureSessionId) {
+                        mainHandler.post {
+                            if (probeRequest === interrupted) {
+                                probeRequest = null
+                                trialNotice("未确认游戏前台，复核中止", "shop_pair_background", true)
+                            }
+                        }
+                    }
+                }
                 if (!RecognitionForegroundPolicy.shouldRunLocalOcr(initialForegroundStatus)) {
                     frameTrialGate.publish(null, frameTrialGeneration)
                     LatestAgentFrameStore.clear()
@@ -975,7 +1045,7 @@ class CaptureService : Service() {
                         ChessCoachAccessibilityService.TARGET_GAME_PACKAGE, 0
                     ).versionName.orEmpty()
                 } catch (_: Exception) { "" }
-                // Take one newly acquired bitmap instead of running the detector and all board work.
+                // At most two new bitmaps per check. A foreground loss ends this request.
                 // No result from this branch reaches the publication gate or trial candidates.
                 val req = probeRequest
                 if (req != null && req.gate === frameTrialGate && req.generation == frameTrialGeneration &&

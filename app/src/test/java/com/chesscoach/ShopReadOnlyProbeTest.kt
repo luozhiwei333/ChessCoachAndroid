@@ -89,4 +89,20 @@ class ShopReadOnlyProbeTest {
         assertEquals("pixels_missing",reader.goldStatus(pixels.copy(gold=null),listOf(marker,digits)))
         assertEquals("ocr_missing",reader.goldStatus(pixels,listOf(marker)))
     }
+
+    @Test fun devicePatternOnlyCarriesExplicitFirstDigitWithAllFiveIdentities() {
+        val labels = List(5) { "贾克斯" to .98f }
+        val readings = labels.toMutableList().apply { add(1, "" to 0f) }
+        val retry = listOf("2" to .96f, null)
+        val complete = reader.summarize(catalog,readings,retry)
+        assertEquals("shop_probe_eeeee_match",complete.code)
+        assertEquals(5,complete.row.size)
+        assertEquals(2,complete.firstPrice)
+        val missing = reader.summarize(catalog,readings.dropLast(1),retry)
+        assertTrue(missing.row.isEmpty())
+        assertNull(missing.firstPrice)
+        val conflict = reader.summarize(catalog,readings,listOf("2" to .96f,"3" to .97f))
+        assertTrue(conflict.row.isEmpty())
+        assertNull(conflict.firstPrice)
+    }
 }
