@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Headless x86 emulator diagnostic only. No activities, services, providers,
+         receivers, queries, permissions, or exported game integration. -->
+    <application android:allowBackup="false" android:label="OCR ART CI diagnostic" />
+    <instrumentation
+        android:name="com.chesscoach.ocrdiagnostic.ProbeInstrumentation"
+        android:targetPackage="com.chesscoach.ocrdiagnostic.art"
+        android:functionalTest="true" />
+</manifest>

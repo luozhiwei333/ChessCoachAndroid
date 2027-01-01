@@ -1,0 +1,276 @@
+name: Execute isolated x86_64 Android ART OCR diagnostic (no deployment)
+
+on:
+  workflow_dispatch:
+  # Only this workflow's reviewed initial/change commit triggers execution.
+  # No repeated emulator download for unrelated branch pushes.
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/compact-ctc-android-art.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compact-ctc-android-art-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  art-x86_64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Require native KVM and sufficient free runner storage before downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          if ! test -c /dev/kvm; then
+            echo "ANDROID_ART_BLOCKED no KVM device; no slow/paid fallback"
+            exit 1
+          fi
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+            echo "ANDROID_ART_BLOCKED inaccessible KVM device"
+            exit 1
+          fi
+          test "$(df -Pk "$RUNNER_TEMP" | awk 'NR==2 {print $4}')" -ge 7340032
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare isolated temporary app and pinned offline assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/compact-android-art"
+          cp -a tools/android-compact-probe "$D"
+          # Replace only copied isolated project identity, ABI and manifest.
+          # ARM app sources/settings are untouched in the repository.
+          python3 - "$D/build.gradle.kts" <<'PY'
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          text = path.read_text()
+          for old, new in (
+              ('applicationId = "com.chesscoach.ocrdiagnostic"', 'applicationId = "com.chesscoach.ocrdiagnostic.art"'),
+              ('listOf("arm64-v8a")', 'listOf("x86_64")'),
+          ):
+              assert text.count(old) == 1
+              text = text.replace(old, new)
+          path.write_text(text)
+          PY
+          cp "$D/emulator/AndroidManifest.xml" "$D/src/main/AndroidManifest.xml"
+          cp "$D/emulator/ProbeInstrumentation.kt" "$D/src/main/java/com/chesscoach/ocrdiagnostic/"
+          rm "$D/src/main/java/com/chesscoach/ocrdiagnostic/ProbeActivity.kt"
+          SRC="$D/src/main/java/com/paddle/ocr/postprocess"
+          mkdir -p "$SRC" "$D/libs" "$D/src/main/assets/models"
+          cp app/src/main/java/com/paddle/ocr/postprocess/CTCDecoder.kt "$SRC"
+          cp app/src/test/java/com/paddle/ocr/postprocess/OfflineCompactCtcProtocol.kt "$SRC"
+          cp app/src/test/java/com/paddle/ocr/postprocess/OfflineCompactOrtReader.kt "$SRC"
+          cp tools/shop/ReplayRealCompactOrtReader.kt tools/shop/ReplayCompactOrtReader.kt "$SRC"
+          # The standalone probe does not refer to or build the primary Gradle project,
+          # never installs assets into the main app, and requires no secrets.
+          AAR="$D/libs/onnxruntime-android-1.21.1.aar"
+          curl -fsSL --retry 2 --retry-delay 60 --connect-timeout 30 \
+            https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.21.1/onnxruntime-android-1.21.1.aar \
+            -o "$AAR"
+          echo "30e594a4b9246fe3ca25768570e90f71e6d33ceb7b7dd72f92dcd7c267611d3f  $AAR" | sha256sum -c -
+          M="$D/src/main/assets/models"
+          REC_BASE="https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/b8f84f0b80c529de40b4fbb3544b84fa7233a513"
+          curl -fsSL --retry 3 --connect-timeout 30 "$REC_BASE/inference.onnx" -o "$M/inference.onnx"
+          curl -fsSL --retry 3 --connect-timeout 30 "$REC_BASE/inference.yml" -o "$M/inference.yml"
+          echo "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634  $M/inference.onnx" | sha256sum -c -
+          echo "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1  $M/inference.yml" | sha256sum -c -
+          python3 -m pip install --quiet --only-binary=:all: numpy==1.26.4 onnx==1.17.0 protobuf==4.25.5 onnxruntime==1.21.1 opencv-python-headless==4.10.0.84 PyYAML==6.0.2 Pillow==11.0.0
+          python3 tools/shop/prepare_real_compact_ort_models.py "$M"
+          python3 tools/shop/generate_compact_ort_fixtures.py "$D/src/main/assets/fixtures"
+          echo "35175e79de77849c096b1c8cfaffde04aab83c3d0d30548fbba8265899368410  $M/explicit.onnx" | sha256sum -c -
+          echo "19861a765c696e5600d77880d7a1ec339d2f7a53127f2c6c4169a7c00876f7a8  $M/sum.onnx" | sha256sum -c -
+          echo "f82a9e7f0e9d294123dcbf8bba5829c2c05642bb8d82fdc14b6d276cf5a4c80e  $M/alphabet.b64" | sha256sum -c -
+          (
+            cd "$D/src/main/assets"
+            export LC_ALL=C
+            find models fixtures -type f -print0 | sort -z | xargs -0 sha256sum > files.sha256
+            test "$(wc -l < files.sha256)" = 32
+          )
+      - name: Compile separate x86_64 headless diagnostic
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/compact-android-art"
+          test -d "$ANDROID_HOME/platforms/android-35"
+          gradle --no-daemon -p "$D" assembleDebug
+      - name: Validate compiled APK identity, permission-free manifest and asset/native hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/compact-android-art"
+          APK="$(find "$D/build/outputs/apk/debug" -maxdepth 1 -name '*.apk' -type f)"
+          test -f "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify "$APK"
+          "$AAPT" dump badging "$APK" > "$D/badging.txt"
+          grep -F "package: name='com.chesscoach.ocrdiagnostic.art' versionCode='1' versionName='1.0-diagnostic'" "$D/badging.txt"
+          "$AAPT" dump permissions "$APK" > "$D/permissions.txt"
+          if grep -Eq '(^|[[:space:]])uses-permission' "$D/permissions.txt"; then
+            echo "Unexpected permission in diagnostic APK"; exit 1
+          fi
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$D/manifest.txt"
+          if grep -Eq 'E: (service|receiver|provider|queries|uses-permission|activity|activity-alias)\b' "$D/manifest.txt"; then
+            echo "Unexpected manifest component in diagnostic APK"; exit 1
+          fi
+          test "$(grep -c 'E: instrumentation (' "$D/manifest.txt")" = 1
+          grep -F "com.chesscoach.ocrdiagnostic.ProbeInstrumentation" "$D/manifest.txt"
+          grep -F "com.chesscoach.ocrdiagnostic.art" "$D/manifest.txt"
+          python3 - "$APK" <<'PY'
+          import hashlib
+          import struct
+          import sys
+          import zipfile
+
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              expected_native = {
+                  "lib/x86_64/libonnxruntime.so": "66032672c3f62a42c6345e5cf3931c88e3cf9443ba104fee5370e8e3f6640ca8",
+                  "lib/x86_64/libonnxruntime4j_jni.so": "cc9fc0591222fc5c90a07ef055d7bacde08e62c49a5ec9e629be2c6b535cf94b",
+              }
+              assert {n for n in apk.namelist() if n.startswith("lib/") and n.endswith(".so")} == set(expected_native)
+              for name, expected in expected_native.items():
+                  data = apk.read(name)
+                  assert data[:6] == bytes((127, 69, 76, 70, 2, 1))
+                  assert struct.unpack_from("<H", data, 18)[0] == 62
+                  assert hashlib.sha256(data).hexdigest() == expected
+              entries = dict((n, h) for h, n in (line.split("  ", 1) for line in apk.read("assets/files.sha256").decode("ascii").splitlines()))
+              fixed = {
+                  "models/inference.onnx": "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
+                  "models/inference.yml": "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1",
+                  "models/explicit.onnx": "35175e79de77849c096b1c8cfaffde04aab83c3d0d30548fbba8265899368410",
+                  "models/sum.onnx": "19861a765c696e5600d77880d7a1ec339d2f7a53127f2c6c4169a7c00876f7a8",
+                  "models/alphabet.b64": "f82a9e7f0e9d294123dcbf8bba5829c2c05642bb8d82fdc14b6d276cf5a4c80e",
+              }
+              assert {n: h for n, h in entries.items() if n.startswith("models/")} == fixed
+              assert len(entries) == 32 and sum(n.startswith("fixtures/") for n in entries) == 27
+              assert {n for n in apk.namelist() if n.startswith("assets/") and not n.endswith("/")} == {"assets/" + n for n in entries} | {"assets/files.sha256"}
+              for name, sha in entries.items():
+                  assert hashlib.sha256(apk.read("assets/" + name)).hexdigest() == sha
+              print("ANDROID_ART_APK_VERIFIED package=com.chesscoach.ocrdiagnostic.art permissions=0 assets=32 x86_64_native_elfs=2 execution=NOT_RUN")
+          PY
+          sha256sum "$APK"
+      - name: Install official API35 default x86_64 image and verify emulator acceleration
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/compact-android-art"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          IMAGE="system-images;android-35;default;x86_64"
+          # Runtime download only after KVM gate. The SDK manager validates official packages.
+          # The runner's pre-accepted Android SDK licenses must suffice; no interactive steps.
+          timeout --kill-after=15s 10m "$SDKMANAGER" --install emulator "$IMAGE"
+          PROPS="$ANDROID_HOME/system-images/android-35/default/x86_64/source.properties"
+          grep -Eq '^Pkg.Revision=2([.]0)*$' "$PROPS"
+          grep -E '^(Pkg.Revision|AndroidVersion.ApiLevel|SystemImage.Abi|SystemImage.TagId)=' "$PROPS"
+          "$ANDROID_HOME/emulator/emulator" -version
+          "$ANDROID_HOME/emulator/emulator" -accel-check | tee "$D/accel.txt"
+          grep -Ei 'KVM.*installed and usable' "$D/accel.txt"
+      - name: Boot official emulator and execute only the OCR instrumentation
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/compact-android-art"
+          export ANDROID_AVD_HOME="$D/avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          AVDMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/avdmanager' -type f | sort -V | tail -n 1)"
+          test -x "$AVDMANAGER"
+          IMAGE="system-images;android-35;default;x86_64"
+          printf 'no\n' | "$AVDMANAGER" create avd --force --name compact-art \
+            --package "$IMAGE" --path "$ANDROID_AVD_HOME/compact-art.avd"
+          EMU="$ANDROID_HOME/emulator/emulator"
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          SERIAL=emulator-5554
+          "$ADB" start-server
+          "$EMU" -avd compact-art -port 5554 -no-window -no-audio -no-boot-anim \
+            -no-snapshot -accel on -gpu swiftshader -memory 4096 -cores 2 > "$D/emulator.log" 2>&1 &
+          EMU_PID=$!
+          cleanup() {
+            timeout 15s "$ADB" -s "$SERIAL" emu kill >/dev/null 2>&1 || true
+            kill "$EMU_PID" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          # Bounded boot. No software fallback.
+          deadline=$((SECONDS + 240))
+          booted=0
+          while (( SECONDS < deadline )); do
+            if ! kill -0 "$EMU_PID" 2>/dev/null; then
+              echo "ANDROID_ART_BLOCKED emulator exited before boot"; exit 1
+            fi
+            boot="$(timeout 8s "$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if test "$boot" = 1 && timeout 8s "$ADB" -s "$SERIAL" shell pm path android >/dev/null 2>&1; then
+              booted=1; break
+            fi
+            sleep 3
+          done
+          test "$booted" = 1 || { echo "ANDROID_ART_BLOCKED emulator boot timeout"; exit 1; }
+          prop() { timeout 10s "$ADB" -s "$SERIAL" shell getprop "$1" | tr -d '\r'; }
+          test "$(prop ro.product.cpu.abi)" = x86_64
+          test "$(prop ro.build.version.sdk)" = 35
+          if test "$(prop ro.kernel.qemu)" != 1 && test "$(prop ro.boot.qemu)" != 1; then
+            echo "ANDROID_ART_BLOCKED not a verified emulator"; exit 1
+          fi
+          APK="$(find "$D/build/outputs/apk/debug" -maxdepth 1 -name '*.apk' -type f)"
+          test -f "$APK"
+          timeout --kill-after=10s 90s "$ADB" -s "$SERIAL" install "$APK"
+          # Installation, native loader, inference, malformed results, ownership and
+          # instrumentation must really succeed. No user phone/test service involved.
+          timeout --kill-after=10s 4m "$ADB" -s "$SERIAL" shell am instrument -w -r \
+            com.chesscoach.ocrdiagnostic.art/com.chesscoach.ocrdiagnostic.ProbeInstrumentation \
+            > "$D/instrumentation.txt"
+          python3 - "$D/instrumentation.txt" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          raw = Path(sys.argv[1]).read_text().splitlines()
+          codes = [line for line in raw if line.startswith("INSTRUMENTATION_CODE:")]
+          assert codes == ["INSTRUMENTATION_CODE: -1"], "Instrumentation code must signify Android success"
+          kv = {}
+          for line in raw:
+              if line.startswith("INSTRUMENTATION_RESULT: probe_"):
+                  key, value = line.removeprefix("INSTRUMENTATION_RESULT: ").split("=", 1)
+                  assert key not in kv
+                  kv[key] = value
+          assert set(kv) == {"probe_status"} | {f"probe_line_{i}" for i in range(9)}
+          assert kv["probe_status"] == "PASS"
+          lines = [kv[f"probe_line_{i}"] for i in range(9)]
+          assert lines[0] == "OCR_ANDROID_DIAGNOSTIC v1 ORT=1.21.1 sdk=35"
+          assert lines[1] == "abi=x86_64 permissions=0"
+          assert re.fullmatch(r"assets_sha256=PASS count=32 verify_ms=\d+", lines[2])
+          assert lines[3] == ("COMPACT_ORT_BRIDGE native_fixture_rejects=26 model_name_rejects=3 "
+                              "nonfinite_dense_rejects=6 request_rejects=6 two_batch_bit_parity=true "
+                              "closed_results_rejected=2 decoded_after_result_session_close=true")
+          assert re.fullmatch(r"synthetic_phase_ms=\d+", lines[4])
+          assert lines[5] == ("REAL_COMPACT_JNI cases=4 lines=10 steps=250 modes=2 "
+                              "dense_bytes=18710000 compact_bytes_per_mode=3032 winner_bit_mismatches=0 "
+                              "ctc_text_confidence_gate_mismatches=0 closed_result_rejections=8 after_session_close=true")
+          assert re.fullmatch(r"real_model_phase_ms=\d+", lines[6])
+          assert lines[7] == "RESULT=PASS"
+          assert re.fullmatch(r"elapsed_ms=\d+ [(]whole diagnostic, not game OCR latency[)]", lines[8])
+          # Print only exact validated counters; no raw Android logs.
+          print("\n".join(lines))
+          print("ANDROID_ART_X86_64_SYNTHETIC_AND_REAL_PARITY PASS")
+          PY
+      - name: Remove isolated build and models (no artifact publication)
+        if: always()
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/compact-android-art"
