@@ -287,8 +287,18 @@ class CaptureService : Service() {
                     image,box.left,box.top,box.right,box.bottom))
             }
         }
-        return feedback.copy(sample = ShopProbePair.Sample(req.session,calibration.calibrationId,
-            build,image.width,image.height,frameId,captured,base.row,digits.toList(),balance))
+        // Only after a complete real shop row and independent HUD/price reads.
+        // The open-store badge is separate from the closed-store layout. Never
+        // use a previous round or the catalogue to fill an unreadable badge.
+        val roundBox = reader.roundBox(calibration,build,image.width,image.height)
+        val roundReading = if (roundBox != null && budget()) {
+            engine.recognizeLineBounds(image,roundBox.left,roundBox.top,roundBox.right,roundBox.bottom)
+        } else null
+        val round = reader.readRound(roundReading)
+        val roundCode = if (round != null) "read" else if (roundBox == null || !budget()) "skipped" else "unknown"
+        return feedback.copy(detail = feedback.detail + "_round_" + roundCode,
+            sample = ShopProbePair.Sample(req.session,calibration.calibrationId,
+                build,image.width,image.height,frameId,captured,base.row,digits.toList(),balance,round))
     }
 
     private suspend fun probeGold(image: Bitmap, engine: PaddleOcrEngine, frameId: String,
@@ -326,7 +336,8 @@ class CaptureService : Service() {
             val foreground = ChessCoachAccessibilityService.isTargetGameForeground()
             val now = SystemClock.elapsedRealtime()
             if (!dockIsClear()) return@post finish("面板位置变化，结果已丢弃", "shop_dock_changed")
-            if (!foreground) return@post finish("游戏已离开前台", "shop_probe_background")
+            if (!foreground || !ChessCoachAccessibilityService.isConnected())
+                return@post finish("游戏已离开前台或无障碍断开", "shop_probe_background")
             if (!ShopReadOnlyProbe.fresh(req.at,captured,now))
                 return@post finish("局部读取超时，结果已丢弃", "shop_probe_stale")
             fun diagnostic(code: String, age: Long? = null) {
@@ -364,8 +375,10 @@ class CaptureService : Service() {
                     val firstName = championCatalog?.entries?.singleOrNull {
                         it.id == sample.row.first().championId
                     }?.name ?: return@post finish("名称无法核实", "shop_pair_invalid")
-                    "两帧同名 5/5 · 标价 ${pair.confirmed}/5\n首格 $firstName ${sample.digits[0]} 金币 · 余额 ${sample.balance}"
+                    "回合 ${sample.round} · 两帧同名 5/5 · 标价 ${pair.confirmed}/5\n首格 $firstName ${sample.digits[0]} 金币 · 余额 ${sample.balance}"
                 }
+                ShopProbePair.Outcome.ROUND_UNKNOWN -> "回合未读清，两帧未确认"
+                ShopProbePair.Outcome.ROUND_CHANGED -> "两帧回合不同，未确认"
                 ShopProbePair.Outcome.ROW -> "两帧棋子不同，未确认"
                 ShopProbePair.Outcome.BALANCE -> "两帧金币不同，未确认"
                 ShopProbePair.Outcome.TIMING -> "两帧时间不符合要求，未确认"

@@ -53,6 +53,26 @@ internal object ShopReadOnlyProbe {
             (1..4).map { box(284+257*it,474+257*it) }
     }
 
+    // Open-shop round badge observed in the pinned recording. Closed shop or
+    // unverified layout is never an eligible read: callers must also check
+    // visual quality and five independently recognized names.
+    private val roundPattern = Regex("[1-9]-[1-7]")
+    private val roundOcrPattern = Regex("[1-9]\\s*[-－.]\\s*[1-7]")
+
+    fun isCanonicalRound(value: String): Boolean = roundPattern.matches(value)
+
+    fun roundBox(profile: ShopRegionCalibration, build: String, w: Int, h: Int): Box? {
+        if (crops(profile,build,w,h).isEmpty()) return null
+        return Box(574*w/1600, 3*h/720, (619*w+1599)/1600, (27*h+719)/720)
+    }
+
+    fun readRound(reading: Pair<String,Float>?): String? {
+        if (reading == null || reading.second !in .90f..1f) return null
+        val text = reading.first.trim()
+        if (!roundOcrPattern.matches(text)) return null
+        return text.filterNot(Char::isWhitespace).replace('－','-').replace('.','-')
+    }
+
     fun mayStart(requested: Long, captured: Long, now: Long): Boolean =
         requested >= 0 && captured > requested && now >= captured &&
             now-requested < 6000L && now-captured <= 1150L

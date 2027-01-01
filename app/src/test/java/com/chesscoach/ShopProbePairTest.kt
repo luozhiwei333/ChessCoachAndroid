@@ -5,7 +5,7 @@ import org.junit.Test
 
 class ShopProbePairTest {
     private val a = ShopProbePair.Sample("s","p","v",1280,576,"a",1000,
-        List(5) { ShopNameCoverage.Key("id$it",it+1) },listOf(1,2,3,4,5),19)
+        List(5) { ShopNameCoverage.Key("id$it",it+1) },listOf(1,2,3,4,5),19,"3-2")
     private val b = a.copy(frame="b",captured=1700)
     private fun outcome(sample: ShopProbePair.Sample) = ShopProbePair.compare(a,sample,2300).outcome
 
@@ -46,6 +46,15 @@ class ShopProbePairTest {
         assertEquals(ShopProbePair.Outcome.TIMING,ShopProbePair.compare(a,b,3201).outcome)
         assertEquals(ShopProbePair.Outcome.TIMING,ShopProbePair.compare(a,b.copy(captured=2501),3000).outcome)
         assertEquals(ShopProbePair.Outcome.TIMING,ShopProbePair.compare(a,b,1600).outcome)
+    }
+
+    @Test fun requiresIndependentRoundOnBothFramesAndRejectsChangedRound() {
+        assertEquals(ShopProbePair.Outcome.ROUND_UNKNOWN,outcome(b.copy(round=null)))
+        assertEquals(ShopProbePair.Outcome.ROUND_UNKNOWN,
+            ShopProbePair.compare(a.copy(round=null),b,2300).outcome)
+        assertEquals(ShopProbePair.Outcome.ROUND_CHANGED,outcome(b.copy(round="3-3")))
+        assertEquals(ShopProbePair.Outcome.INVALID,outcome(b.copy(round="3-8")))
+        assertEquals(ShopProbePair.Outcome.INVALID,outcome(b.copy(round="3－2")))
     }
 
     @Test fun independentPriceBoxesStayInsideFrameAndBeyondNames() {

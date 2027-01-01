@@ -90,6 +90,25 @@ class ShopReadOnlyProbeTest {
         assertEquals("ocr_missing",reader.goldStatus(pixels,listOf(marker)))
     }
 
+    @Test fun roundBadgeUsesOnlyVerifiedOpenShopRecordingLayout() {
+        assertEquals(ShopReadOnlyProbe.Box(459,2,496,22),reader.roundBox(profile,"build",1280,576))
+        assertEquals(ShopReadOnlyProbe.Box(574,3,619,27),reader.roundBox(profile,"build",1600,720))
+        assertNull(reader.roundBox(profile,"other",1280,576))
+        assertNull(reader.roundBox(profile,"build",640,288))
+        assertNull(reader.roundBox(profile.copy(verifiedOnDevice=false),"build",1280,576))
+        assertNull(reader.roundBox(profile.copy(slotCenterY=.65f),"build",1280,576))
+    }
+
+    @Test fun roundRequiresExactHighConfidenceBadgeInsteadOfInferringFromOtherDigits() {
+        assertEquals("3-2",reader.readRound("3－2" to .95f))
+        assertEquals("3-2",reader.readRound("3 . 2" to .90f))
+        for (value in listOf("3-8","0-2","32","3-2 14","阶段3-2","3:2","3-2-1"))
+            assertNull(reader.readRound(value to 1f))
+        assertNull(reader.readRound("3-2" to .89f))
+        assertNull(reader.readRound("3-2" to Float.NaN))
+        assertNull(reader.readRound(null))
+    }
+
     @Test fun devicePatternOnlyCarriesExplicitFirstDigitWithAllFiveIdentities() {
         val labels = List(5) { "贾克斯" to .98f }
         val readings = labels.toMutableList().apply { add(1, "" to 0f) }

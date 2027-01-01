@@ -2370,3 +2370,7 @@ For each future work session, append:
 - 常规全屏 14 次 capture_frame_expired，1571–2205 ms，均值 1955 ms，0 次 frame_published。6 条分段诊断中检测平均 488 ms、文字识别平均 1325 ms。还见 shop_analysis_five_card_row_missing、shop_names_nnnnn、hud_gold_missing 和 board_geometry_missing_or_untrusted。优先缩减识别区域和等待时间，不能延长 1500 ms 上限。无试购触发、手势或购买确认记录。
 - 录像复用入口为 53036727124 / artifact 18359981046，9 窗口 144 张 1600×720，复核 ZIP SHA256 097fbbea4f3e8b73872258caacfded5fba4c038f1507e49f51bb12e420931edc。目视候选开店回合框 (574,3)–(619,27)，按实际宽高归一化，关店布局可能右移。仅属研究候选，未跑回合 OCR 或提交图片。
 - CC 接手先查 git log -5 --oneline、git status --short、HEAD 的 CI/签名/产物。第一步在 CaptureService.readShopOnly、finishProbe、ShopProbePair 和对应测试中验证只读回合识别，未知保持未知，两帧回合冲突拒绝，覆盖关店、跨回合、旧帧、超时。第二步评估限时连续局部检查与全屏 OCR 互斥，保留单次模式，暂停、切后台、无障碍断开或上下文变化立即取消。对比发布率、帧龄与点击到完成时间。两项均未开发，不能将局部样本交给试购。后续仍需独立验证完整对局状态、购买前后证据、持有棋子跨位置身份以及棋盘几何。按 AGENTS.md 保存并回填本次文档 CI。
+
+## 2027-01-01 — CC 接手：只读商店双帧增加独立回合核对
+- 核对 HEAD 07eeaf3068b9af1631e3e89bb70df61648082742 / CI 53109738995 / job 164460775460 success；491 JVM、Python 32+9、0.4.29 (33)、固定签名与 APK 18389508499，52,851,288 bytes ZIP，SHA256 31fffab6ec5db90e57f0e14e4d3cb898299c50c06c63c7873f365e4c37eff45b，未过期。仅文档，不替换指定真机 e12f405f / 18387825543。
+- 只读局部路径只在已验证相同比例、游戏版本与校准且五格名称、首价及独立余额可用时，在同一原图和既有预算内读开店回合框 (574,3)-(619,27)，单行精确格式、至少 .90 置信度、拒绝多余字符；未知不回填。双帧各自读出的回合必须相同，否则分别记录 unknown/change，不宣称完整一致。回合诊断不发布 AgentFrame 或试购样本，保持1500ms和6秒请求限制，无障碍断开也拒绝回调。三项新增回归，CI待验。此框仅来自已目视录像候选，未测设备回合准确率，下一步真实录像单行回放并处理局部/全屏OCR调度。
