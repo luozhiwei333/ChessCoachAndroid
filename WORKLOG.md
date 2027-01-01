@@ -2750,3 +2750,10 @@ For each future work session, append:
 - 独立全OCR x86 Android ART 53165658446/job164635967872真实SUCCESS，3冻结原生JPEG 814496B SHA核、APK SHA0b886ba6398fed2fcc9925ac1a08fd5304907ba8eaa563ade336a4275d5b1d54、0权限/6资产/4原native库、实际KVM12/API35、Android code -1与严格11行匿名报告。过期prebitmap0native调用；3独立帧+重复f0实际完整dense OCREngine通：f0/f0_repeat54行、有序文字/quad原位/置信位/门/shape完全等价，f1 57行，f2 48行。实际批50/50/54/47、max2，.85 42/42/43/33、.90 40/40/42/33，不等于准确率。
 - 实际隔离x86计时2052/1568/1723/1571ms（无手机屏幕采集），识字ORT native1308/961/988/966ms，output127/47/86/80ms，det native276/299/458/314ms；主要耗时为识字模型native，最大批仅2，重复同帧时延波动显著。之前sum紧凑大批2/6总收益不能外推至本次小批场景、单纯减少传输难以证明足够；1350/1500线上安全不改，离线完整执行不发布。不是手机性能或闭环验证。
 - 用户无需测试。先记录客观证据，再探索识字native线程/配置精确性与耗时，不盲目替换模型、扩批、放宽置信。指定真机0.4.30(34)保持。
+
+### 2027-01-02（中国时间）针对识字native瓶颈的两条独立线程方案
+- 核对上一提交 38155f60631c09aa0e58e80785b686fab6988aab / CI 53166349875 / job 164638157005 SUCCESS：573 JVM（0失败/错误/跳过）、118 Python、固定签名通过；artifact 18412453071，52909070 bytes，未过期，Actions ZIP SHA256 47ce52ec03cf44694c359d3f11ca87e038b6b9d45445f8a5ef845dd2aee2c790.
+- 上一38155f60 Android573 JVM/118 Python、固定签名和artifact18412453071核验。实际x86 full dense证明识字native主要耗时（961–1308ms，output47–127ms,maxbatch2），之前紧凑传输较大收益不代表小批整体速度。
+- 独立Android ART x86线程实验：用原固定3帧、29原生产源和当前4线程作基准，隔离临时4,2,2,4顺序引擎块（每次释放前会话），4次f0预热+12实测（各profile6，平衡同帧顺序），13次共同基准+5次candidate自重复严格text/box/confidence bits/.85/.90/shape一致，再对比匿名native/ORT/总中位；每块4个过期guard检验，任何差异拒绝速度判断。只在其自身workflow路径触发，无用户手机/线上发布/原图上传，授权派生ZIP仍只取3帧、Gradle read-only+禁build cache。实际x86 emulator仅2核，不能推荐修改手机线程。静态Kotlin/脚本/parser通过（1真1失配9拒绝），实际CI待验。
+- 另独立Linux ARM64标准free/native（非Android）脚本，已核官方固定1.21.1/NumPy/PyYAML wheel SHA及4CPU必要条件；运行时核真实ELF架构、affinity/cgroup配额，失败则无研究、不改软件/付费。原始rec图4代表性合成形状（1/48、1/128、1/677、2/95），每profile1/2/4独立会话释放及worker线程回归，六平衡顺序block、216预热/432正式+4基准，同图严格winner概率位/CTC/gate逐次核验，4线程自差异整个拒绝、候选偏差明确reject。先验重复block比例/节省/p90/漂移筛选只标followup或inconclusive，不作手机提速声明。实际本地静态/self-test以及缓存x86 B1/W48生命周期smoke一致，非ARM实测。专用tools/bench目录避免触发无关shop回归；独立CI待验。
+- 已记录原录像派生归档18359981046有效期限（2027-01-07T20:54:42Z），做长期交接时务必核有效期，避免要求用户重传。用户暂无手机测试，真机指定包、1350/1500ms、可信度及只读动作隔离不变。

@@ -1,0 +1,67 @@
+name: Screen native Linux ARM64 recognizer thread profiles (offline only)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/rec-thread-profile-arm64.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rec-thread-profile-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      NUMEXPR_NUM_THREADS: '1'
+    steps:
+      - name: Check runner architecture and minimum CPU count
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          test "$(nproc)" -ge 4
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch fixed recognition model and verified native ARM64 wheels only
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/rec-thread-profile-arm64"
+          mkdir -p "$D"
+          REC_BASE="https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/b8f84f0b80c529de40b4fbb3544b84fa7233a513"
+          curl -fsSL --retry 3 --connect-timeout 30 "$REC_BASE/inference.onnx" -o "$D/inference.onnx"
+          curl -fsSL --retry 3 --connect-timeout 30 "$REC_BASE/inference.yml" -o "$D/inference.yml"
+          echo "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634  $D/inference.onnx" | sha256sum -c -
+          echo "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1  $D/inference.yml" | sha256sum -c -
+          python3 -m pip download --quiet --only-binary=:all: --no-deps --dest "$D" onnxruntime==1.21.1 numpy==1.26.4 PyYAML==6.0.2
+          (
+            cd "$D"
+            echo "4b6a29a1767b92d543091349f5397a1c7619eaca746cd1bc47f8b4ec5a9f1a6c  onnxruntime-1.21.1-cp311-cp311-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl" | sha256sum -c -
+            echo "7ab55401287bfec946ced39700c053796e7cc0e3acbef09993a9ad2adba6ca6e  numpy-1.26.4-cp311-cp311-manylinux_2_17_aarch64.manylinux2014_aarch64.whl" | sha256sum -c -
+            echo "5d225db5a45f21e78dd9358e58a98702a0302f2659a3c6cd320564b75b86f47c  PyYAML-6.0.2-cp311-cp311-manylinux_2_17_aarch64.manylinux2014_aarch64.whl" | sha256sum -c -
+          )
+          python3 -m pip install --quiet --only-binary=:all: "$D"/*.whl coloredlogs==15.0.1 humanfriendly==10.0 flatbuffers==25.2.10 packaging==24.2 protobuf==4.25.5 sympy==1.13.3 mpmath==1.3.0
+      - name: Run native ARM64 recognition thread study (bounded, no video)
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/rec-thread-profile-arm64"
+          timeout --kill-after=10s 5m python3 tools/bench/score_rec_thread_profile_arm64.py "$D/inference.onnx" "$D/inference.yml"
+      - name: Remove temporary assets (no artifact publication)
+        if: always()
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/rec-thread-profile-arm64"
