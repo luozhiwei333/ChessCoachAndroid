@@ -35,9 +35,12 @@ object ShopChampionDiagnostics {
         minConfidence: Float = 0.70f
     ): List<Candidate> {
         if (imageWidth <= 0 || imageHeight <= 0 || minConfidence !in 0f..1f) return emptyList()
-        val aliases = catalog.nameToEntry().entries
-            .sortedByDescending { normalize(it.key).length }
-            .filter { normalize(it.key).isNotEmpty() }
+        // Normalize each alias once per frame, never once per alias per OCR line.
+        // Preserve collisions between champions instead of overwriting by key.
+        val aliases = catalog.entries.flatMap { entry ->
+            (entry.aliases + entry.name).map { normalize(it) }.distinct()
+                .filter { it.isNotEmpty() }.map { it to entry }
+        }
         return lines.mapNotNull { line ->
             if (!line.confidence.isFinite() || line.confidence !in minConfidence..1f ||
                 line.left < 0 || line.top < 0 || line.right > imageWidth || line.bottom > imageHeight ||
@@ -162,18 +165,17 @@ object ShopChampionDiagnostics {
      */
     private fun findChampionMatch(
         text: String,
-        aliases: List<Map.Entry<String, ChampionCatalogEntry>>
+        aliases: List<Pair<String, ChampionCatalogEntry>>
     ): ChampionTextMatch? {
         // Only a complete normalized label can supply exact trial identity.
-        val wholeMatches = aliases.filter { (alias, _) -> normalize(alias) == text }
-            .map { it.value }.distinctBy { it.id }
+        val wholeMatches = aliases.filter { (alias, _) -> alias == text }
+            .map { it.second }.distinctBy { it.id }
         if (wholeMatches.size > 1) return null
         wholeMatches.singleOrNull()?.let { return ChampionTextMatch(it, "exact", 1f) }
 
-        val containedMatches = aliases.filter { (alias, _) ->
-            val key = normalize(alias)
+        val containedMatches = aliases.filter { (key, _) ->
             key.length >= 2 && text.contains(key)
-        }.map { it.value }.distinctBy { it.id }
+        }.map { it.second }.distinctBy { it.id }
         if (containedMatches.size > 1) return null
         // Do not promote concatenated OCR to verified shop evidence (0.85 floor).
         containedMatches.singleOrNull()?.let {
@@ -181,8 +183,7 @@ object ShopChampionDiagnostics {
         }
 
         val bestByChampion = mutableMapOf<String, Pair<ChampionCatalogEntry, Int>>()
-        for ((alias, entry) in aliases) {
-            val key = normalize(alias)
+        for ((key, entry) in aliases) {
             if (key.length < 3 || text.isEmpty()) continue
             var bestDistance = 2
             val lengths = (key.length - 1..key.length + 1).filter { it > 0 }
@@ -233,6 +234,7 @@ object ShopChampionDiagnostics {
         return if (edits <= 1) edits else 2
     }
 
-    private fun normalize(value: String): String =
-        value.lowercase().replace(Regex("[\\s\\p{Punct}，。！？、；：‘’“”【】（）《》·]+"), "")
+    private val separators = Regex("[\\s\\p{Punct}，。！？、；：‘’“”【】（）《》·]+")
+
+    internal fun normalize(value: String): String = value.lowercase().replace(separators, "")
 }

@@ -60,12 +60,10 @@ internal object ShopTargetedNameRetry {
         if (reading == null || reading.second !in .90f..1f) return null
         // Normalize punctuation/whitespace consistently with the whole-label OCR matcher.
         // No fuzzy/substring candidates are accepted.
-        fun normalize(value: String) = value.lowercase()
-            .replace(Regex("[\\s\\p{Punct}，。！？、；：‘’“”【】（）《》·]+"), "")
-        val text = normalize(reading.first)
+        val text = ShopChampionDiagnostics.normalize(reading.first)
         if (text.isBlank()) return null
         val matching = catalog.entries.filter { entry ->
-            (entry.aliases+entry.name).any { normalize(it) == text }
+            (entry.aliases+entry.name).any { ShopChampionDiagnostics.normalize(it) == text }
         }.distinctBy { it.id }.singleOrNull() ?: return null
         if (matching.id.isBlank() || matching.cost !in 1..7) return null
         return ShopNameCoverage.Key(matching.id,matching.cost)

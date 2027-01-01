@@ -1104,11 +1104,13 @@ class CaptureService : Service() {
                 if (!frameActive()) return@launch
                 // One identity follows this exact captured bitmap through both cloud-frame
                 // encoding and OCR diagnostics; later shop validation must reuse this ID.
+                val shopStartMs = SystemClock.elapsedRealtime()
                 val shopAnalysis = analyzeShopFrame(
                     selectedLines, selectedWidth, selectedHeight,
                     sourceBitmap.width, sourceBitmap.height, captureFrameId, sourceBitmap,
                     capturedAtElapsedMs, frameCaptureSessionId
                 )
+                val shopElapsedMs = (SystemClock.elapsedRealtime() - shopStartMs).coerceIn(0L, 9999L)
                 // Experimental diagnostic-only wide name retry. Two exact name anchors
                 // establish the row's left-aligned label strip. Never manufacture OCR
                 // bounding boxes or feed retry text into a trusted shop/agent frame.
@@ -1372,6 +1374,15 @@ class CaptureService : Service() {
                     recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
                         AgentDiagnosticEvent.Outcome.UNKNOWN, LiveOcrBudget.diagnostic(
                             firstPassStart - capturedAtElapsedMs, detectorMs, recognitionMs, frameAgeMs), frameAgeMs)
+                    val hudCode = when {
+                        !agentHud.stage.isReliable() -> "stage_missing"
+                        !agentHud.isLikelyGameScreen -> "marker_missing"
+                        !agentHud.gold.isReliable() -> "gold_missing"
+                        else -> "present"
+                    }
+                    recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
+                        AgentDiagnosticEvent.Outcome.UNKNOWN,
+                        "hud_${hudCode}_shopms_${shopElapsedMs}_hits_${shopAnalysis.candidates.size.coerceAtMost(99)}")
                 }
                 handleOcrResult(
                     sourceBitmap = sourceBitmap,

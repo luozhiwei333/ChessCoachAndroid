@@ -232,4 +232,24 @@ class ShopChampionDiagnosticsTest {
         assertTrue(find("蔚烬").isEmpty())
         assertTrue(find("蔚",.89f).isEmpty())
     }
+
+    @Test fun rawAndNormalizedCollisionsNeverSelectLastChampion() {
+        for (other in listOf("双名", "双·名")) {
+            val collision = catalog().copy(entries = listOf(
+                ChampionCatalogEntry("a", "甲", 1, listOf("双名")),
+                ChampionCatalogEntry("b", "乙", 2, listOf(other))))
+            val lines = listOf(OcrLine("双 名", 10, 10, 80, 40, .99f))
+            assertTrue(ShopChampionDiagnostics.findCandidates(lines, 100, 50, collision).isEmpty())
+            assertEquals(null, ShopTargetedNameRetry.exactCandidate(collision, "双名" to .99f))
+        }
+    }
+
+    @Test fun repeatedSpellingOfSameChampionKeepsExactIdentity() {
+        val names = catalog().copy(entries = listOf(
+            ChampionCatalogEntry("x", "测试·名", 1, listOf("测试名", "测试 名"))))
+        val lines = List(40) { OcrLine("测试名", 10, 10, 80, 40, .99f) }
+        val hits = ShopChampionDiagnostics.findCandidates(lines, 100, 50, names)
+        assertEquals(40, hits.size)
+        assertTrue(hits.all { it.championId == "x" && it.matchMethod == "exact" })
+    }
 }
