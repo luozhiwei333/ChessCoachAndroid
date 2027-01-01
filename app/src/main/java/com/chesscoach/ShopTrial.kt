@@ -44,6 +44,7 @@ internal class ShopTrial {
     @Volatile private var generation = 0L
     @Volatile var latestSample: Sample? = null
         private set
+    private var blocker = "等待新画面"
     private var armed: Sample? = null
     private var armedAt = 0L
     private var sent = false
@@ -58,14 +59,28 @@ internal class ShopTrial {
     /** Invalidate old OCR and the first confirmation, but never unlock a sent gesture. */
     @Synchronized fun invalidate() {
         generation++
+        blocker = "画面已切换，请等待新画面"
         latestSample = null
         armed = null
     }
 
-    @Synchronized fun publish(sample: Sample?, expectedGeneration: Long) {
+    @Synchronized fun publish(sample: Sample?, expectedGeneration: Long, reason: String = "等待新画面") {
         if (generation != expectedGeneration) return
+        blocker = reason
         latestSample = sample?.takeIf { it.generation == generation }
         if (latestSample == null || latestSample?.offer != armed?.offer) armed = null
+    }
+
+    /** Read-only with respect to execution. Checking always cancels a prior review. */
+    @Synchronized fun inspect(now: Long, current: (Sample) -> Boolean): String {
+        armed = null
+        if (sent) return "本轮已锁定，不会再次点击"
+        val sample = latestSample ?: return blocker
+        if (!current(sample) || now - sample.captured !in 0L..1500L) return "画面已更新或过期，请等待新画面"
+        val item = sample.offer
+        if (item.gold < item.cost) return "金币不足"
+        if (!valid(sample, now)) return "阶段、价格或校准未通过检查"
+        return "第一格 ${item.name} · ${item.cost} 金币 · 仅检查，未点击"
     }
 
     fun valid(sample: Sample, now: Long): Boolean = with(sample.offer) {

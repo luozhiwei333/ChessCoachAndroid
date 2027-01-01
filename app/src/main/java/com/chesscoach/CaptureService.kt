@@ -72,6 +72,23 @@ class CaptureService : Service() {
         pendingTrial = null
     }
 
+    private fun checkShopOnly() {
+        val gate = trial
+        val status = gate.inspect(SystemClock.elapsedRealtime()) {
+            gate === trial && captureSessionId == it.offer.session &&
+                LatestAgentFrameStore.isCurrent(it.frame, it.offer.session)
+        }
+        val message = when {
+            !recognitionEnabled -> "请先开启识别"
+            !ChessCoachAccessibilityService.isConnected() -> "无障碍服务未连接"
+            !ChessCoachAccessibilityService.isTargetGameForeground() -> "未确认游戏处于前台"
+            boardCalibrationActive || shopCalibrationActive -> "请先完成校准"
+            else -> status
+        }
+        log("SHOP_TRIAL_CHECK $message")
+        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+    }
+
     private fun tryShopOnce() {
         val gate = trial
         val sample = gate.latestSample
@@ -1192,6 +1209,7 @@ class CaptureService : Service() {
                 )
                 val frameAgeMs = (SystemClock.elapsedRealtime() - capturedAtElapsedMs).coerceAtLeast(0L)
                 val publicationResult = gateRejection
+                var trialBlocker = "等待可用的对局画面"
                 var trialCandidate: ShopTrial.Sample? = null
                 if (publicationResult == null && agentFrame != null && trial === frameTrialGate &&
                     frameTrialGate.generation() == frameTrialGeneration && agentHud.isLikelyGameScreen) {
@@ -1215,6 +1233,16 @@ class CaptureService : Service() {
                             calibration.slotCentersX.first(), calibration.slotCenterY,
                             calibration.screenAspectRatio, stage, quote, displayedTrialPrice), captureFrameId, capturedAtElapsedMs,
                             frameTrialGeneration, trialBench)
+                    }
+                    trialBlocker = when {
+                        calibration == null -> "请先校准上方商店"
+                        balance == null -> "未可靠读到金币"
+                        stage == null -> "未可靠读到回合"
+                        quote == null -> "五格名称未读全或有冲突"
+                        stable == null || stable.changedSlotIndices.isNotEmpty() -> "等待商店画面稳定"
+                        verifiedQuote != quote -> "商店位置或清晰度未通过检查"
+                        displayedTrialPrice == null -> "第一格标价未读清或与目录不符"
+                        else -> "未取得完整商店报价"
                     }
                     val pending = pendingTrial
                     if (pending != null) {
@@ -1264,7 +1292,7 @@ class CaptureService : Service() {
                         }
                     }
                 }
-                frameTrialGate.publish(trialCandidate, frameTrialGeneration)
+                frameTrialGate.publish(trialCandidate, frameTrialGeneration, trialBlocker)
                 if (publicationResult == null && agentFrame != null) {
                     recordAgentDiagnostic(
                         AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.SUCCEEDED,
@@ -1906,7 +1934,13 @@ class CaptureService : Service() {
                     controls.addView(calibration, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(5) })
                     controls.addView(collapse, LinearLayout.LayoutParams(0, dp(38), 1f))
                     panel.addView(controls)
-                    panel.addView(overlayButton("试购第一格 · 二次确认") { tryShopOnce() }, LinearLayout.LayoutParams(-1, dp(38)))
+                    panel.addView(LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        addView(overlayButton("仅检查") { checkShopOnly() },
+                            LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(5) })
+                        addView(overlayButton("试购第一格 · 二次确认") { tryShopOnce() },
+                            LinearLayout.LayoutParams(0, dp(38), 2f))
+                    })
                     val boardCalibrationRow = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL

@@ -129,4 +129,29 @@ class ShopTrialTest {
         assertEquals(null, read("c", 2300))
         assertEquals(ShopNameCoverage.FirstLabelChange.UNCHANGED, read("d", 2600))
     }
+
+    @Test fun checkOnlyNeverArmsAndCancelsAnEarlierReview() {
+        val gate = ShopTrial()
+        gate.publish(first, 0)
+        assertEquals(true, gate.inspect(1000) { true }.contains("贾克斯"))
+        assertEquals(false, gate.needsFreshFrame(1000))
+        assertEquals(ShopTrial.Decision.REVIEW, gate.press(first, 1000))
+        gate.inspect(1100) { true }
+        assertEquals(ShopTrial.Decision.REVIEW, gate.press(next, 2000))
+        assertEquals(ShopTrial.Decision.SEND, gate.press(next.copy(frame="c", captured=2900), 3000))
+        gate.inspect(3100) { true }
+        assertEquals(ShopTrial.Decision.LOCKED, gate.press(next, 3200))
+    }
+
+    @Test fun checkOnlyRejectsOldFramesAndPreservesBlocker() {
+        val gate = ShopTrial()
+        gate.publish(null, 0, "等待价格")
+        assertEquals("等待价格", gate.inspect(1000) { true })
+        gate.publish(first, 0)
+        assertEquals(false, gate.inspect(1000) { false }.contains("贾克斯"))
+        assertEquals(false, gate.inspect(2401) { true }.contains("贾克斯"))
+        gate.invalidate()
+        gate.publish(first, 0)
+        assertEquals(false, gate.inspect(1100) { true }.contains("贾克斯"))
+    }
 }
