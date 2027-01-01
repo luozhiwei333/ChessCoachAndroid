@@ -60,4 +60,33 @@ class ShopReadOnlyProbeTest {
         assertFalse(reader.clearOfShopAndHud(1280,576,420,500,440,180))
         assertFalse(reader.clearOfShopAndHud(1280,576,420,380,Int.MAX_VALUE,180))
     }
+
+    @Test fun retryIsBoundedAndCannotOverrideReliableMismatch() {
+        val box = reader.crops(profile,"build",1280,576)[1]
+        assertEquals(listOf(398,388),reader.priceRetries(box,1280,576,null).map { it.left })
+        assertTrue(reader.priceRetries(box,1280,576,"4" to .90f).isEmpty())
+        val readings = listOf("贾克斯" to .99f,"4" to .90f)
+        assertEquals("shop_probe_exxxx_conflict",
+            reader.summarize(catalog,readings,listOf("2" to .99f)).code)
+    }
+
+    @Test fun missingPriceCanRecoverButConflictsAndWeakReadingsStayUnknown() {
+        val readings = listOf("贾克斯" to .99f,null)
+        fun state(vararg attempts: Pair<String, Float>?) =
+            reader.summarize(catalog, readings, attempts.toList()).code
+        assertEquals("shop_probe_exxxx_match",state("2" to .95f,null))
+        assertEquals("shop_probe_exxxx_conflict",state("2" to .95f,"3" to .93f))
+        assertEquals("shop_probe_exxxx_no_price",state("2" to .89f,"22" to .99f))
+    }
+
+    @Test fun independentBalanceRequiresPurchaseAnchorAndPixelAgreement() {
+        val pixels = MobileHudEvidence("f",1600,720,15,null,null,null,null)
+        val marker = OcrLine("购买经验",82,637,177,667,.97f)
+        val digits = OcrLine("15",1484,620,1532,656,.98f)
+        assertEquals("agree",reader.goldStatus(pixels,listOf(marker,digits)))
+        assertEquals("anchor_missing",reader.goldStatus(pixels,listOf(digits)))
+        assertEquals("disagree",reader.goldStatus(pixels.copy(gold=16),listOf(marker,digits)))
+        assertEquals("pixels_missing",reader.goldStatus(pixels.copy(gold=null),listOf(marker,digits)))
+        assertEquals("ocr_missing",reader.goldStatus(pixels,listOf(marker)))
+    }
 }

@@ -5,7 +5,26 @@ import kotlin.math.abs
 /** Local display only. No Offer, Sample, AgentFrame or tap coordinates leave this object. */
 internal object ShopReadOnlyProbe {
     data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int)
-    data class Feedback(val message: String, val code: String)
+    data class Feedback(val message: String, val code: String, val detail: String? = null)
+
+    // Only after an unreadable digit. Never ask the catalogue which digit to choose.
+    fun priceRetries(box: Box, w: Int, h: Int, original: Pair<String, Float>?): List<Box> {
+        if (ShopTrialPriceReader.fromCrop(original) != null || w !in 1000..4096 || h !in 1..w ||
+            box.left !in 0 until box.right || box.right > w ||
+            box.top !in 0 until box.bottom || box.bottom > h) return emptyList()
+        val dx = (w * 6 + 800) / 1600
+        return listOf(dx, -dx).map { box.copy(left = box.left + it, right = box.right + it) }
+            .filter { it.left >= 0 && it.right <= w }
+    }
+
+    fun goldStatus(pixels: MobileHudEvidence, lines: List<OcrLine>): String {
+        val w = pixels.width
+        val h = pixels.height
+        if (pixels.gold == null) return "pixels_missing"
+        if (!MobileHudConsensus.hasLine(MobileHudCrop.Field.PURCHASE, lines, w, h)) return "anchor_missing"
+        if (!MobileHudConsensus.hasLine(MobileHudCrop.Field.GOLD, lines, w, h)) return "ocr_missing"
+        return if (MobileHudConsensus.confirm(lines,w,h,pixels)?.gold != null) "agree" else "disagree"
+    }
 
     // Upper half contains the shop. Leave both lower corners free for XP and gold.
     fun clearOfShopAndHud(w: Int, h: Int, x: Int, y: Int, width: Int, height: Int): Boolean =
@@ -38,7 +57,8 @@ internal object ShopReadOnlyProbe {
         requested >= 0 && captured > requested && now >= captured &&
             now-requested < 6000L && now-captured <= 1500L
 
-    fun summarize(catalog: ChampionCatalog, readings: List<Pair<String,Float>?>): Feedback {
+    fun summarize(catalog: ChampionCatalog, readings: List<Pair<String,Float>?>,
+                  retries: List<Pair<String,Float>?> = emptyList()): Feedback {
         if (readings.size !in 2..6) return Feedback("未及时读到首格", "shop_probe_incomplete")
         val names = readings.filterIndexed { i, _ -> i != 1 }.map {
             ShopTargetedNameRetry.exactCandidate(catalog, it)
@@ -48,7 +68,10 @@ internal object ShopReadOnlyProbe {
         fun result(message: String, state: String) =
             Feedback("局部读字 $count/5 · $message", "shop_probe_${bitmap}_$state")
         val first = names.first() ?: return result("首格名称未确认", "no_name")
-        val price = ShopTrialPriceReader.fromCrop(readings[1])
+        val original = ShopTrialPriceReader.fromCrop(readings[1])
+        val alternatives = retries.mapNotNull { ShopTrialPriceReader.fromCrop(it) }.distinct()
+        if (original == null && alternatives.size > 1) return result("首格标价读数冲突", "conflict")
+        val price = original ?: alternatives.singleOrNull()
             ?: return result("首格价格未读清", "no_price")
         if (price != first.cost) return result("首格标价不一致", "conflict")
         val entry = catalog.entries.singleOrNull { it.id == first.championId }

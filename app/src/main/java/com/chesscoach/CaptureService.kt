@@ -231,7 +231,7 @@ class CaptureService : Service() {
             !shopCalibrationActive && !boardCalibrationActive && captureSessionId == req.session
 
     private suspend fun readShopOnly(req: ProbeRequest, image: Bitmap, captured: Long,
-                                     build: String): ShopReadOnlyProbe.Feedback {
+                                     build: String, frameId: String): ShopReadOnlyProbe.Feedback {
         val reader = ShopReadOnlyProbe
         val calibration = ShopRegionCalibrationSecureStore.load(this)
             ?: return ShopReadOnlyProbe.Feedback("请先校准商店", "shop_probe_no_calibration")
@@ -249,7 +249,46 @@ class CaptureService : Service() {
             if (!probeActive(req) || !reader.mayStart(req.at,captured,SystemClock.elapsedRealtime())) break
             readings.add(engine.recognizeLineBounds(image,box.left,box.top,box.right,box.bottom))
         }
-        return reader.summarize(catalog,readings)
+        if (readings.size < 2) return reader.summarize(catalog, readings)
+        fun budget() = probeActive(req) && reader.mayStart(req.at,captured,SystemClock.elapsedRealtime())
+        val retries = mutableListOf<Pair<String,Float>?>()
+        for (box in reader.priceRetries(boxes[1], image.width, image.height, readings[1])) {
+            if (!budget()) break
+            retries.add(engine.recognizeLineBounds(image,box.left,box.top,box.right,box.bottom))
+        }
+        val base = reader.summarize(catalog,readings,retries)
+        val priceCode = when {
+            ShopTrialPriceReader.fromCrop(readings[1]) != null -> "direct"
+            retries.isEmpty() -> "skipped"
+            else -> retries.joinToString("") { if (ShopTrialPriceReader.fromCrop(it) != null) "y" else "n" }
+        }
+        // Same bitmap, read-only. An optional HUD failure must not discard the shop result.
+        val goldCode = try {
+            if (budget() && SystemClock.elapsedRealtime() - captured < 900L)
+                probeGold(image,engine,frameId,::budget) else "skipped"
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) { "error" }
+        return base.copy(detail = "probe_price_${priceCode}_gold_${goldCode}")
+    }
+
+    private suspend fun probeGold(image: Bitmap, engine: PaddleOcrEngine, frameId: String,
+                                  budget: () -> Boolean): String {
+        val w = image.width
+        val h = image.height
+        val argb = IntArray(w*h)
+        image.getPixels(argb,0,w,0,0,w,h)
+        val pixels = MobileHudEvidence.scan(frameId,w,h,argb) ?: return "unsupported"
+        val amount = pixels.gold ?: return "pixels_missing"
+        val lines = mutableListOf<OcrLine>()
+        for (field in listOf(MobileHudCrop.Field.PURCHASE,MobileHudCrop.Field.GOLD)) {
+            if (!budget()) return "skipped"
+            val box = MobileHudCrop.forField(field,w,h,
+                if (field == MobileHudCrop.Field.GOLD) amount else 1) ?: return "unsupported"
+            val pair = engine.recognizeLine(image,box) ?: continue
+            lines.add(OcrLine(pair.first,box.left,box.top,box.right,box.bottom,pair.second))
+        }
+        return ShopReadOnlyProbe.goldStatus(pixels,lines)
     }
 
     private fun finishProbe(req: ProbeRequest, captured: Long, result: ShopReadOnlyProbe.Feedback) {
@@ -265,7 +304,13 @@ class CaptureService : Service() {
                 !foreground -> trialNotice("游戏已离开前台", "shop_probe_background", true)
                 !ShopReadOnlyProbe.fresh(req.at,captured,now) ->
                     trialNotice("局部读取超时，结果已丢弃", "shop_probe_stale", true)
-                else -> trialNotice(result.message, result.code, true)
+                else -> {
+                    trialNotice(result.message, result.code, true)
+                    result.detail?.let { code ->
+                        recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
+                            AgentDiagnosticEvent.Outcome.UNKNOWN, code)
+                    }
+                }
             }
             recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.UNKNOWN,
                 "shop_probe_duration", (now-captured).coerceAtLeast(0L))
@@ -938,7 +983,7 @@ class CaptureService : Service() {
                     initialForegroundStatus == "target_game_foreground" && capturedAtElapsedMs > req.clearAfter &&
                     req.claimed.compareAndSet(false,true)) {
                     val result = try {
-                        readShopOnly(req, sourceBitmap, capturedAtElapsedMs, boardGameBuild)
+                        readShopOnly(req, sourceBitmap, capturedAtElapsedMs, boardGameBuild, captureFrameId)
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
