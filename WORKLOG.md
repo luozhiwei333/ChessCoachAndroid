@@ -2515,3 +2515,8 @@ For each future work session, append:
 - CaptureRgba 在普通 RGBA8888 画面按整帧或行批量读取并调换红蓝，保留非标准步长和缩放路径，截断直接丢弃。Image.close 前完整复制，两个互斥分支只用各自当帧数组，非全不透明时仍由 Bitmap 回读修正预乘差异。1280×576 每次需要 HUD 像素时减少一次 2,949,120 字节数组分配。无跨帧缓存，不改变识别阈值、发布、试购或只读隔离。
 - 复现用 JDK 17+，在仓库根目录执行 `javac -d /tmp/ocr-java app/src/main/java/com/chesscoach/CaptureRgba.java tools/board/ReplayCaptureRgba.java`，再执行 `java -Xmx256m -cp /tmp/ocr-java com.chesscoach.ReplayCaptureRgba /path/to/18359981046.zip`。脚本核 SHA。工作区用 JDK21 编译器 -source 17 -target 17。早期掩码归约触发本机 HotSpot C2 错误，最终版拆出透明度检查，默认 JVM 连跑三轮均成功。每轮 144 张原录像缩至 1280×576，紧密及行尾填充两布局共 288 次、212336640 像素差异为零。纯转换旧/新中位微秒分别 1472/1386、1071/1010、1048/1024，不含 Android 位图、全屏模型和发布。无真机提速结论。
 - 新增 4 项单测，完整 Android CI 提交时待核。CC 先查最新 SHA 的构建日志及签名、APK，再补记。旧全屏日志 14 帧超时，检测约 488 ms、识字约 1325 ms；下项优先按 OCR 中止阶段定位耗时，不返回半帧、不混用局部结果，不提高 1350/1500 ms 限制。用户暂无时间，暂不安排真机试购。站位研究见 docs/POSITIONING_AI_ARCHITECTURE_ZH.md，独立录像和国服真实属性仍待核实。
+
+## 2027-01-01 — CC 第三轮接手，核验最新构建
+- 远端 HEAD eee66e81587bd9d031682f383b15482d361caad3 / CI 53147009276 / job 164577422459 SUCCESS。JVM 537 测试，0 failures/errors/skipped；Python 51+9 全通过；固定证书和 com.chesscoach 0.4.30 (34) 验证成功。artifact 18404302500（更正交接初报编号），52,892,298 bytes，未过期，Actions ZIP SHA256 03a116ac4276a50a6083b1e2450649cabfc13aa2e58cc877aae41d4d89b3919a。
+- 指定真机包仍为 79e401c2 / 53112173563 / 18389913366，用户暂无时间测试，不替换包，不将 CI 或同一录像回归视为真机验证。全屏原报告 14 帧均过期，检测约 488 ms、识字约 1325 ms；优先优化识字阶段，保留 1350 ms 推理预算和 1500 ms 发布门槛、不输出半帧、不降低置信度。
+- 同局离线静止跨格 24/24，移动 4/7（1280）及 2/7（1600），各宽 202 次缺席测试无误接收；遮挡六组 38/57，继续移动身份和遮挡研究。国服 S19 真实属性/星级/同名形态需核验，模拟与真实训练数据严格隔离。实际购买和整局自动化均未验证。开始独立并行实验；本检查点仅文档，CI 待核。
