@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/full-frame-ocr-replay.yml'
       - 'tools/shop/score_full_frame_roi.py'
+      - 'tools/shop/score_full_frame_tradeoff.py'
 
 permissions:
   contents: read
@@ -46,3 +47,4 @@ jobs:
           bash scripts/download_ppocrv6_models.sh
           python3 -m pip install --quiet numpy==1.26.4 opencv-python-headless==4.10.0.84 "onnxruntime>=1.21,<1.22" PyYAML==6.0.2 "Pillow>=10,<12"
           python3 tools/shop/score_full_frame_roi.py "$RUNNER_TEMP/jcc-purchase.zip"
+          python3 tools/shop/score_full_frame_tradeoff.py "$RUNNER_TEMP/jcc-purchase.zip"

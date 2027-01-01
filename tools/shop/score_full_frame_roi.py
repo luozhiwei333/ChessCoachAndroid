@@ -63,9 +63,9 @@ def unclip(points):
    result.append(pt+distance*np.array([math.cos(x),math.sin(x)]))
  return np.asarray(result,np.float32)
 
-def detect(sess,bgr):
+def detect(sess,bgr,limit=1088):
  h,w=bgr.shape[:2]
- scale=min(1,1088/max(h,w))
+ scale=min(1,limit/max(h,w))
  nh=max(32,round(int(h*scale)/32)*32)
  nw=max(32,round(int(w*scale)/32)*32)
  # Android config detImgMode BGR; normalize channels in that order.
@@ -116,10 +116,10 @@ def crop(bgr,box):
  if h/w>=1.5:out=cv2.rotate(out,cv2.ROTATE_90_COUNTERCLOCKWISE)
  return out
 
-def recognize(rec,alpha,bgr,boxes):
+def recognize(rec,alpha,bgr,boxes,lookahead=8):
  boxes=read_order(boxes);result=[];sizes=Counter()
- for start in range(0,len(boxes),8):
-  chunk=boxes[start:start+8]
+ for start in range(0,len(boxes),lookahead):
+  chunk=boxes[start:start+lookahead]
   ts=[tensor(crop(bgr,b)) for b in chunk]
   groups={}
   for i,t in enumerate(ts):groups.setdefault(t.shape[-1],[]).append(i)
