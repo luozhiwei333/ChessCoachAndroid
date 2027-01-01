@@ -39,6 +39,15 @@ class LiveOcrBudgetTest {
         assertEquals("ocr_abort_unknown",LiveOcrBudget.abortDiagnostic("not a checkpoint"))
     }
 
+    @Test fun partialTimingDistinguishesUnstartedDetectionAndBoundsJournalCode() {
+        val empty = com.paddle.ocr.engine.OcrCompletedTiming()
+        assertEquals("ocr_partial_dx_p0_i0_o0_b0", LiveOcrBudget.partialPhaseDiagnostic(empty))
+        val bounded = com.paddle.ocr.engine.OcrCompletedTiming(12345L, -1L, 20000L, 99L, 2000)
+        val code = LiveOcrBudget.partialPhaseDiagnostic(bounded)
+        assertEquals("ocr_partial_d9999_p0_i9999_o99_b999", code)
+        assertTrue(code.matches(Regex("[a-z][a-z0-9_]{0,63}")))
+    }
+
     @Test fun tracksSlotStatesInOrderWithoutLabels() {
         val slots = ShopNameCoverage.State.values().mapIndexed { i, state ->
             ShopNameCoverage.Slot(i, state, null)

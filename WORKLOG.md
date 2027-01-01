@@ -2560,3 +2560,9 @@ For each future work session, append:
 - 独立官网审计 53149728720 / job164585965976：11离线测试通过，config/index/SDK/UI固定SHA成功，hero CDN TLS handshake timeout，首次任务失败；一次有界rerun已启动，未将部分CI当完整官网验证。此前云端公网7源本地实跑成功保留。无绕过TLS/访问控制。
 - 新增 test-only 两文件 SyntheticUncertainFormation 与 Test：从同一冻结敌方名单手工格位域完整枚举唯一合法占位，无解/超过假设数或节点上限则整体弃权，不能选择有利子集。完整3个敌方假设×两种同距顺序任一未结算则候选未知，最差单个胜负优先，均值仅用于并列。旧二单位例最差单对手均值0仍3负3胜，新分数最差−1。
 - 三友方1锁定2可移动，3个敌位的纯合成测试，独立702=27×26合法布局全部得到分数，原4胜2负rank−0.958333，greedy103次、beam262次均为1.125（6次全胜），精确oracle702次同值；单一敌位胜满的另一布局对全域2胜4平，不能称鲁棒最优。实际Kotlin2.0.21+JUnit4.13.2跑14/14（新增6）。完全合成，非真实分布、概率、S19属性或训练/动作证据；详细文档及复现已保存，Android CI待验。指定真机包、1350/1500和门槛均不变。
+
+## 2027-01-01 — 全屏识别截止时保留阶段耗时，八项周期核查
+- 核对上一提交 e932efb40f646f8196ebf42767f825cf827cab89 / CI 53150177519 / job 164587368036 SUCCESS：549 JVM（0失败/错误/跳过）、81 Python、固定签名通过；artifact 18406212382，52894645 bytes，未过期，Actions ZIP SHA256 f80b1a2f56a406d7771a9cf9efb52d77af6ed7b3075f904b7e8757829abdeeda.
+- 本轮 eee66e81..e932efb4 为8次快进、0落后、27文件，8个Android完整CI逐一核对均success；537→549 JVM，60→81 Python。实际运行时仅采集诊断与ORT拥有数组优化，模型资产、S19本地目录、动作/安全门无变化；离线实验和合成模型均隔离。既有独立Shop和compact回放CI通过；官网53149728720重试job164587203447，6源config/index/SDK/UI/hero/race摘要一致但job.js TLS超时再次失败，保留本地七源实际成功和CI失败区别，不继续重复请求。云端临时工作目录重启丢失，已保存代码和全部测试证据在GitHub无遗漏，不依赖临时文件；后续独立实验仍准备中。
+- 旧报告全屏14帧皆过期，只有识字总时间与中止checkpoint。OcrWorkGuard 现在在检测返回及每个识字batch返回后、原after_detection/after_recognition截止检查前，累积已完成检测、recognition preprocess/inference/postprocess与批次计数；一旦中止，仅带不可变数字快照，绝不带部分识别文本或结果。原check点位、原1350/1500、重试和清理边界均不变。CaptureService在已有中止记录后输出有界匿名 `ocr_partial_d*_p*_i*_o*_b*`（d=x未完成检测），并在既有完成日志 PADDLE_META 附三区分时长，不新增每batch文件写入。before_parse外部 abort 无引擎计时，明确不伪造。
+- 新增3项JVM回归，验证超时最后一次已返回batch计时、不继续推理、空/外部未知时长与reason code边界。完整CI待验。此为诊断而非提速，暂不安排真机、不更换79e401c2指定包。

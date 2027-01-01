@@ -1317,7 +1317,8 @@ class CaptureService : Service() {
                             AgentDiagnosticEvent.Outcome.UNKNOWN,
                             LiveOcrBudget.batchDiagnostic(result.lineCount,result.recInputShapes.size,maxBatch),
                             SystemClock.elapsedRealtime()-capturedAtElapsedMs)
-                        log("PADDLE_META lines=${result.lineCount} total=${result.totalTimeMs}ms det=${result.detectionTimeMs}ms rec=${result.recognitionTimeMs}ms batches=${result.recInputShapes.size} max_batch=$maxBatch")
+                        log("PADDLE_META lines=${result.lineCount} total=${result.totalTimeMs}ms det=${result.detectionTimeMs}ms rec=${result.recognitionTimeMs}ms batches=${result.recInputShapes.size} max_batch=$maxBatch " +
+                            "rec_pre=${result.recPreprocessMs} rec_inf=${result.recInferenceMs} rec_post=${result.recPostprocessMs}")
 
                         // Retry at 2x only when the native-resolution pass misses the stage badge.
                         if (mayRetryScreen() && parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
@@ -1758,7 +1759,12 @@ class CaptureService : Service() {
                     AgentDiagnosticEvent.Outcome.REJECTED,aborted.reasonCode,age)
                 recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
                     AgentDiagnosticEvent.Outcome.UNKNOWN,LiveOcrBudget.abortDiagnostic(aborted.checkpoint),age)
-                log("OCR_WORK_ABORTED checkpoint=${aborted.checkpoint} ageMs=$age reason=${aborted.reasonCode}")
+                val phase = aborted.timing?.let { LiveOcrBudget.partialPhaseDiagnostic(it) }
+                if (phase != null) {
+                    recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
+                        AgentDiagnosticEvent.Outcome.UNKNOWN, phase, age)
+                }
+                log("OCR_WORK_ABORTED checkpoint=${aborted.checkpoint} ageMs=$age reason=${aborted.reasonCode} phase=${phase ?: "not_available"}")
             } catch (e: Exception) {
                 log("识别启动/推理异常：${e.message}")
                 showOverlay("教练运行中\\n画面识别暂不可用")

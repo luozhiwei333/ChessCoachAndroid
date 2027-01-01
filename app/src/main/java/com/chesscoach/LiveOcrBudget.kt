@@ -30,6 +30,14 @@ internal object LiveOcrBudget {
         return "ocr_abort_" + checkpoint.takeIf { it in allowed }.orEmpty().ifEmpty { "unknown" }
     }
 
+    // On abort, only stages that have already returned contribute to the timing.
+    fun partialPhaseDiagnostic(timing: com.paddle.ocr.engine.OcrCompletedTiming): String {
+        fun ms(v: Long) = v.coerceIn(0L, 9999L)
+        val det = timing.detectionMs?.let { ms(it).toString() } ?: "x"
+        return "ocr_partial_d${det}_p${ms(timing.recPreMs)}_i${ms(timing.recInferenceMs)}" +
+            "_o${ms(timing.recPostMs)}_b${timing.recBatches.coerceIn(0,999)}"
+    }
+
     // Bounded, anonymous timings. No OCR text, prices, screen coordinates or identifiers.
     fun diagnostic(pre: Long, det: Long, rec: Long, age: Long): String {
         fun ms(v: Long) = v.coerceIn(0L, 9999L)

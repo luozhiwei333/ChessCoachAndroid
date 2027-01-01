@@ -94,6 +94,7 @@ class OCREngine(
         val totalStart = System.currentTimeMillis()
         guard.check("before_detection")
         val detResult = detectionEngine.detect(srcMat)
+        guard.recordDetection(detResult.timeMs)
         guard.check("after_detection")
         val boxes = detResult.boxes
 
@@ -167,6 +168,7 @@ class OCREngine(
                     for (group in groups) {
                         guard.check("before_recognition")
                         val batchResult = recognitionEngine.recognize(group.map { batchCrops[it] })
+                        guard.recordRecognition(batchResult.preprocessMs, batchResult.inferenceMs, batchResult.postprocessMs)
                         guard.check("after_recognition")
                         check(batchResult.texts.size == group.size) { "OCR batch output count mismatch" }
                         totalRecPreMs += batchResult.preprocessMs
