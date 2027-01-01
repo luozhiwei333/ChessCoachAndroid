@@ -33,4 +33,7 @@ bash scripts/download_ppocrv6_models.sh
 python3 -m pip install numpy==1.26.4 opencv-python-headless==4.10.0.84 onnxruntime==1.21.1 onnx==1.17.0 PyYAML==6.0.2 'Pillow>=10,<12'
 python3 tools/shop/replay_recognition_scheduling.py /path/to/18359981046.zip --threads 2
 ```
-仅输出计数、时间和误差，不保存原图、OCR字符串、模型或动作证据。独立 workflow `.github/workflows/recognition-scheduling-replay.yml` 待CI核验；测试成功可产生负面证据而非候选，并不代表部署。 
+仅输出计数、时间和误差，不保存原图、OCR字符串、模型或动作证据。独立 workflow `.github/workflows/recognition-scheduling-replay.yml` 待CI核验；测试成功可产生负面证据而非候选，并不代表部署。
+
+## 独立 CI 复验
+68d733a6 / 53152032119 / job 164593199903 SUCCESS。22帧1216框，同帧精确重复0，窗口批数546→455、575→478；确切最大概率位差201+177=378，最终置信位差60+59=119，全部22帧含差异，索引/文本/门/字段均0变。独立结果与本地一致，原生累计2.133→2.055s、2.198→2.135s（2线程x86，同一归档，非手机）。仍拒绝全帧分组与近似去重。

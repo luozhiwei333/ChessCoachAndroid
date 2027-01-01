@@ -7,6 +7,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import time
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 BASE = "https://game.gtimg.cn/images/lol/act/jkzlk/js/"
@@ -36,10 +38,26 @@ def fetch(which):
     # Only the pinned exact production source; no login, no redirects elsewhere.
     req = Request(url, headers={"Referer": "https://jcc.qq.com/",
             "User-Agent": "JCC research metadata audit"})
-    with urlopen(req, timeout=25) as response:
-        if response.geturl() != url:
-            raise RuntimeError("Unexpected redirect")
-        binary = response.read(2 * 1024 * 1024 + 1)
+    # Retry only once for a transient interruption of this exact source.
+    # In particular do not retry certificate, authentication or source-drift errors.
+    for attempt in range(2):
+        try:
+            with urlopen(req, timeout=25) as response:
+                if response.geturl() != url:
+                    raise RuntimeError("Unexpected redirect")
+                binary = response.read(2 * 1024 * 1024 + 1)
+            break
+        except HTTPError as error:
+            if attempt or error.code not in (502, 503, 504):
+                raise
+        except URLError as error:
+            if attempt or not isinstance(error.reason, (TimeoutError, ConnectionResetError, ConnectionAbortedError)):
+                raise
+        except (TimeoutError, ConnectionResetError, ConnectionAbortedError):
+            if attempt:
+                raise
+        print("TRANSIENT_RETRY", which, flush=True)
+        time.sleep(1)
     actual = sha256(binary).hexdigest()
     print("SOURCE", which, url, len(binary), actual, flush=True)
     if actual != digest:

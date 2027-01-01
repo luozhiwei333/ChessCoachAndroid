@@ -1,11 +1,14 @@
 import sys
 from pathlib import Path
 import unittest
+from hashlib import sha256
+from urllib.error import HTTPError, URLError
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"data"))
 from audit_jcc_official_schema import (active_tabs, named_tab, schema_evidence,
     group_stars, signature, roster_matches, historic_stats, trait_names, anchor_check,
-    display_schema_evidence, display_ui_evidence)
+    display_schema_evidence, display_ui_evidence, fetch, SOURCES)
 
 
 def hero(name, species="1", job="-1", price="5"):
@@ -18,6 +21,50 @@ def four(name="Example", ident="123", species="1"):
 
 
 class OfficialSchemaTest(unittest.TestCase):
+    def test_transient_read_retries_only_same_pinned_source_once(self):
+        url = "https://example.invalid/pinned.js"
+        data = b"checked snapshot"
+        response = MagicMock()
+        response.__enter__.return_value.geturl.return_value = url
+        response.__enter__.return_value.read.return_value = data
+        for error in (URLError(TimeoutError("handshake timed out")),
+                      HTTPError(url, 503, "temporary", {}, None)):
+            with (self.subTest(error=error),
+                  patch.dict(SOURCES, {"example": (url, sha256(data).hexdigest())}),
+                  patch("audit_jcc_official_schema.urlopen", side_effect=[error, response]) as open_url,
+                  patch("audit_jcc_official_schema.time.sleep") as sleep,
+                  patch("builtins.print")):
+                self.assertEqual(fetch("example"), data.decode())
+                self.assertEqual(open_url.call_count, 2)
+                self.assertEqual([call.args[0].full_url for call in open_url.call_args_list], [url, url])
+                sleep.assert_called_once_with(1)
+
+    def test_network_retry_does_not_bypass_failure_or_source_drift(self):
+        url = "https://example.invalid/pinned.js"
+        data = b"checked snapshot"
+        with patch.dict(SOURCES, {"example": (url, sha256(data).hexdigest())}):
+            timeout = URLError(TimeoutError("handshake timed out"))
+            for error, attempts in ((timeout,2), (HTTPError(url,403,"denied",{},None),1),
+                                    (URLError("certificate verify failed"),1)):
+                with (self.subTest(error=error),
+                      patch("audit_jcc_official_schema.urlopen", side_effect=error) as open_url,
+                      patch("audit_jcc_official_schema.time.sleep"),
+                      patch("builtins.print")):
+                    with self.assertRaises(URLError):
+                        fetch("example")
+                    self.assertEqual(open_url.call_count, attempts)
+            for actual_url, actual_data in ((url,b"changed"), ("https://other.invalid/",data)):
+                response = MagicMock()
+                response.__enter__.return_value.geturl.return_value = actual_url
+                response.__enter__.return_value.read.return_value = actual_data
+                with (patch("audit_jcc_official_schema.urlopen", return_value=response) as open_url,
+                      patch("audit_jcc_official_schema.time.sleep") as sleep,
+                      patch("builtins.print")):
+                    with self.assertRaises(RuntimeError):
+                        fetch("example")
+                    self.assertEqual(open_url.call_count, 1)
+                    sleep.assert_not_called()
+
     def test_active_named_tabs_ignore_comments_and_nested_fields(self):
         cfg = """season_tabs: [
  // {mode: "16", season: "S19", name: "Target", set_name: "Target", sdk:'sdk'},
