@@ -83,6 +83,10 @@ def audit_hero(record,expected_names,patch_changes=None):
             if not item.get("name"):continue
             bases.append(item)
             allstar+=rows
+    if record.get("sha256"):
+        print("STAR_EXPLICIT_PRESENT", sum("$star" in x for _, x in allstar),
+              "derived_or_explicit_histogram", dict(Counter(k for k, _ in allstar)))
+        print("ROW_EVIDENCE", row_evidence(groups, ANNOUNCED))
     names={str(x["name"]) for x in bases}
     stat_coverage={k:sum(numeric(x.get(k)) for x in bases) for k in STAT_FIELDS}
     star_coverage={k:sum(numeric(x.get(k)) for _,x in allstar) for k in STAT_FIELDS}
@@ -254,6 +258,30 @@ ANNOUNCED = (
     ("19.2", "蒙多医生", "magicResist", 65),
     ("19.2", "厄斐琉斯", "initAttackDamage", 65),
 )
+
+def row_evidence(groups, references):
+    """Separate structural row evidence from verified star labels.
+    A numeric key prefix is not proof that the row is a particular star.
+    """
+    result = []
+    for _, name, field, expected in references:
+        matching = [rows for rows in groups.values() if rows and
+                    rows[0][1].get("name") == name and
+                    str(rows[0][1].get("heroType")) == "0" and
+                    str(rows[0][1].get("showHeroTag")) == "1"]
+        if len(matching) != 1:
+            result.append("ambiguous")
+            continue
+        rows = sorted(matching[0], key=lambda pair: pair[0])
+        keys = [k for k, _ in rows]
+        if (keys not in ([0, 1, 2, 3], [1, 2, 3, 4]) or
+                any(r.get("name") != name or not numeric(r.get(field)) for _, r in rows)):
+            result.append("incomplete")
+            continue
+        hits = [float(r[field]) == expected for _, r in rows]
+        result.append("all_rows" if all(hits) else "lowest_only" if hits == [True, False, False, False]
+                      else "some_rows" if any(hits) else "none")
+    return result
 
 def stat_check(rows, references=ANNOUNCED):
     checks = []

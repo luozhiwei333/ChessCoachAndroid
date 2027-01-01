@@ -59,3 +59,15 @@ class PatchEvidenceTest(unittest.TestCase):
         with patch("tools.data.audit_jcc_public_battle_data.urlopen", return_value=data):
             with self.assertRaisesRegex(RuntimeError, "Source drift"):
                 get(INDEX, "0"*64)
+
+    def test_structural_rows_never_promote_an_inferred_star(self):
+        from tools.data.audit_jcc_public_battle_data import row_evidence, stat_check
+        refs = [("19.2", "A", "armor", 65)]
+        base = dict(name="A", armor=65, heroType=0, showHeroTag=1)
+        rows = [(n, base) for n in range(1, 5)]
+        self.assertEqual(["all_rows"], row_evidence({"x": rows}, refs))
+        self.assertEqual(["unverified_star"], stat_check([base], refs))
+        mixed = [(n, dict(base, armor=64+n)) for n in range(1, 5)]
+        self.assertEqual(["lowest_only"], row_evidence({"x": mixed}, refs))
+        self.assertEqual(["incomplete"], row_evidence({"x": rows[1:]}, refs))
+        self.assertEqual(["ambiguous"], row_evidence({"x": rows, "y": mixed}, refs))

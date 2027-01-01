@@ -53,7 +53,11 @@ def candidates(im, orange):
         im = np.repeat(gray[:, :, None], 3, axis=2)
         im[mask, 0] = 75
         im[mask, 2] = 75
-        return orange_strips(im, mask, gray)
+        out = orange_strips(im, mask, gray)
+        for x, y in dense_ticks(gray, mask):
+            if not any(abs(x-u) < 30 and abs(y-v) < 6 for u, v in out):
+                out.append((x, y))
+        return out
     out = []
     for bar in probe(im):
         l, t, z, d = bar[:4]
@@ -93,6 +97,46 @@ def orange_strips(im, mask, gray):
             ranked.append((strength[y-2, x], l+29, t+3))
     out = []
     for _, x, y in sorted(ranked, reverse=True):
+        if not any(abs(x-u) < 30 and abs(y-v) < 6 for u, v in out):
+            out.append((x, y))
+    return out
+
+
+def dense_ticks(gray, mask):
+    """Independent geometric evidence when dark separators dominate the fill.
+    Require repeated, nearly uniform colour peaks alternating with dark ticks,
+    plus horizontal borders. No partial-bar reconstruction.
+    """
+    candidates = []
+    for y in range(45, 501):
+        bright = mask[y-2:y+2, 323:1279].sum(0) >= 3
+        xs = np.flatnonzero(bright) + 323
+        if len(xs) < 6:
+            continue
+        groups = np.split(xs, np.where(np.diff(xs) > 1)[0]+1)
+        runs = [((int(g[0])+int(g[-1]))/2, len(g)) for g in groups if len(g) <= 9]
+        for i in range(len(runs)-5):
+            for n in range(6, min(11, len(runs)-i)+1):
+                window = runs[i:i+n]
+                x0, xn = window[0][0], window[-1][0]
+                if not 45 <= xn-x0 <= 57:
+                    continue
+                step = (xn-x0)/(n-1)
+                if any(abs(x-x0-k*step) > 1.6 for k, (x, _) in enumerate(window)):
+                    continue
+                x = round((x0+xn)/2)
+                if not 360 <= x <= 1240:
+                    continue
+                if not all((band < 115).sum(1).max() >= 48 for band in
+                           (gray[y-6:y-2,x-27:x+27], gray[y+2:y+7,x-27:x+27])):
+                    continue
+                band = gray[y-2:y+2]
+                if not all((band[:, int(u)+1:int(v)] < 135).sum(0).max(initial=0) >= 3
+                           for (u, _), (v, _) in zip(window, window[1:])):
+                    continue
+                candidates.append((n, x, y))
+    out = []
+    for _, x, y in sorted(candidates, reverse=True):
         if not any(abs(x-u) < 30 and abs(y-v) < 6 for u, v in out):
             out.append((x, y))
     return out
