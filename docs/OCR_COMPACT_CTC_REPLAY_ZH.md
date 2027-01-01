@@ -25,3 +25,7 @@ python3 -m pip install numpy==1.26.4 opencv-python-headless==4.10.0.84 onnxrunti
 python3 tools/shop/score_full_frame_compact_ctc.py /path/to/18359981046.zip
 ```
 独立 workflow `.github/workflows/compact-ctc-replay.yml`使用固定归档、模型 SHA 和 CPU，CI需另行核对。可通过`--sweep`扩展原归档1280全部窗口，未执行该扩展。
+
+## 独立 CI 复验（2027-01-01）
+- a0030a7b / 53148809395 / job 164583061162 SUCCESS。5步合成 + 22帧、1216框完整覆盖；1280及1600的所有 16855 时间步（8299+8556），索引、float概率位、CTC文本/置信度、门槛、各字段统计均无变化（以日志计数为准）。大小与本地完全同值：621097160→99588、640331040→102672 bytes。
+- 4线程GitHub CPU ORT累计1280 11.076→10.891s、1600 10.903→11.019s，Python CTC 58.41→10.10ms、74.61→13.58ms。不同宽度原生推理小幅正负波动，未显示模型计算实质提速；尚不能证明Android收益，继续保持实验隔离。
