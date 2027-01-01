@@ -2692,3 +2692,9 @@ For each future work session, append:
 - 官方详情页固定JS（15631 bytes，SHA 68f26daa21c2d0eeff11a933f7d8b48a3474613cab3d4c3e7383c8d3c94224bf）实读证实生命/物攻/攻击距离/攻速/护甲/魔抗/初始法力/法力值/暴击率9项字段直接标签及斜杠结构。它不证明实际攻击距离六角格、攻速每秒、暴击率单位、护甲减伤、施法或目标规则。原固定chess.js两次HTTP503，停止重试，不报告新全量属性/技能词聚合；上一轮94/94非负九字段、历史公告等有效证据单独保留。独立6项合成检查实过，新增2项mock限定503瞬态重试、403/证书失败不重试。只汇总明确显示及词证据，不导入生产属性、实时决策、真实战斗胜率或行为。
 - 独立紧凑CTC Android诊断此前ARM64 compile-only通过但实际ART未跑。现拆分既有离线ProbeRunner并新增仅临时x86_64 Android SDK35默认系统镜像emulator app和Android平台instrumentation路径。实际核验ORT Android1.21.1 AAR固定SHA及x86_64 ELF机器号、两native SHA，官方SDK镜像rev2元数据，不下载原用户录像/不安装到用户手机；GitHub标准免费x64 runner、先实际KVM与空间验证，不可用即明确失败/未运行，禁慢软件和付费fallback。原ARM项目配置/产品未改；只在临时复制目录编译不同包名，无任何权限、无游戏、无外部App、不上传APK，不接生产。严格核32资产及APK签名、验证真实ART JNI 26/3/6/6畸形拒绝、4 cases 10 lines 250 steps两紧凑模式无偏差、关闭后8次拒绝、匿名9行和Android结果码。workflow YAML/bash/Python静态语法及1真10假合成报告解析检验已过；实际Android x86 CI、原ARM重编译及主项目CI待验。即使成功也仅x86 ART正确性，绝非ARM手机真机性能或部署证明。
 - 1350/1500原边界、置信度、只读隔离、指定手机0.4.30(34) 79e401c2/18389913366不变。未证明实际购买、持有、整局和真实站位。
+
+### 2027-01-01（中国时间）独立 ART 首次运行诊断
+- 核对上一提交 1ad50933b4ba23c8597e934682e6e138588d88df / CI 53160909985 / job 164621014590 SUCCESS：573 JVM（0失败/错误/跳过）、118 Python、固定签名通过；artifact 18409892928，52909070 bytes，未过期，Actions ZIP SHA256 64b85e49d44c7623ffd5bdbe32d9c84d0bff6b2b99f22e0d9d816f14db7f4289.
+- 上次9项官方字段/新增8项Python回归CI全过，573 JVM/118 Python，原指定真机不变。
+- 独立ARM编译53160909929/job164621014414成功：签名、0权限、32资产及2个ARM64 ELF，APK SHA d15df5128f3f8519e6873dded282c401d7a56679aca8399d54953cf112330ca9；execution=NOT_RUN，不发布。
+- 独立x86 ART首次53160910005/job164621014850：KVM device和空间预检通过，APK实际编译/签名/0权限/32资产/2x86_64 ELF通过，SHA dffd5b918d5f4f7ab641962d839ce743ba64c7ff0421218ca9127b5c8296a859；实际安装官方SDK35/default/x86_64/rev2镜像。宿主qemu版本命令动态链接libpulse.so.0缺失 exit127，ART未执行、-accel-check未到达；不是JNI或算法失败。官方Ubuntu目录确认唯一缺失库由libpulse0提供，新增有条件标准apt安装客户端库并验证加载缓存；不启动音频、不使用付费或软件回退、不触碰生产、权限或用户手机。修正后CI仍待验。

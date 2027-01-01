@@ -2,6 +2,7 @@
 
 ## 当前交接（2027-01-01，中国时间）
 
+- 上一1ad50933 Android573 JVM/118 Python、签名、artifact18409892928已验；ARM重编译成功，独立x86 APK/官方镜像安装成功但宿主qemu缺libpulse.so.0而未进入ART，增加官方Ubuntu包libpulse0条件安装，单次重新CI待验。
 - 上一3369ba61 Android573 JVM/110 Python、签名、artifact18408634835已验。国服详情九字段标签实核（棋子源503停止，无engine-ready语义）；新增8项Python回归。准备独立x86_64 Android ART KVM合成测试CI，严格实际通过判据与原ARM诊断分隔，不发布APK或要求用户测试。主项目与独立CI待验。
 - 上一提交4b7e59a4 Android573 JVM/110 Python已验；现有全屏MLKit回退等各阶段新增同一过期保护。融合CTC真实1216行及12008边界case位级等价，但两轮JVM收益不稳/分配收益过小，明确不采用，留离线复现。新Android CI待验。
 - 上次4ce24c28 Android 570 JVM/110 Python/固定签名、artifact18410115220已验；44帧原生artifact18409124303完整审核，新增两条巴德弱轨迹但洁净参考均不合格、不扩图库。新增实际ORT输入/native/输出返回时长及次数匿名计时（包含过期记录，3项回归），Android CI待验。

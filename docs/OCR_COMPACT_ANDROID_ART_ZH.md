@@ -20,3 +20,6 @@ Instrumentation 直接调用同一个 `ProbeRunner`，执行两套真实 Java/An
 
 ## 已执行及局限
 本地仅执行官方 AAR SHA/ELF 和系统镜像目录元数据检查；已对候选 YAML 的11个 step、所有 shell `bash -n`、3个内嵌 Python 代码 compile 通过，验证最终报告解析器接受1个合法合成输出及拒绝10个改动/缺失输出（非真实 ART 调用）。本地未下载 SDK、未编译 APK、未启动 Android 模拟器，须等待独立 CI 实际成功。即使通过，也只证明 **x86_64 Android ART+JNI 环境** 中同一固定模型、合成输入和快照生命周期，不等价于 ARM64 Android ABI/真实设备模型、性能、内存、热管理、1500ms/1350ms 安全预算、商店/游戏操作或跨架构输出一致性。仍不得部署或指定紧凑模型，不修改原0.4.30真机测试包。
+
+## 首次实际CI（失败未执行）及唯一针对性修正
+1ad50933 / 53160910005 / job164621014850：KVM device/磁盘前置通过，x86_64 APK实际编译、签名、包名、0权限、32资产及2个ELF校验通过，SHA256 `dffd5b918d5f4f7ab641962d839ce743ba64c7ff0421218ca9127b5c8296a859`；官方系统镜像已安装，四项属性确认SDK35/default/x86_64/rev2。`emulator -version` 启动宿主qemu时缺少 `libpulse.so.0`（exit127），还未到加速检查、启动或Instrumentation，**ART未运行**。同一提交ARM诊断重新编译独立CI 53160909929/job164621014414 成功，SHA256 `d15df5128f3f8519e6873dded282c401d7a56679aca8399d54953cf112330ca9`，仍未执行。官方 [Ubuntu 24.04 libpulse0 文件目录](https://packages.ubuntu.com/noble-updates/amd64/libpulse0/filelist) 证明该宿主库属于 `libpulse0`，仅在缺失时通过标准已签名 apt 安装此客户端库（不启用音频、无新增设备权限），保留 no-audio、KVM严门和无软件/付费回退。等待这一次修正后重新CI结果，不能宣布Android ART成功。

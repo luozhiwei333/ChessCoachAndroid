@@ -36,6 +36,18 @@ jobs:
             exit 1
           fi
           test "$(df -Pk "$RUNNER_TEMP" | awk 'NR==2 {print $4}')" -ge 7340032
+      - name: Install only the verified missing host emulator library if needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          # First run compiled and verified the APK, installed the pinned image,
+          # then qemu failed to load libpulse.so.0 even with guest audio disabled.
+          # Ubuntu noble's signed libpulse0 provides that loader dependency.
+          if ! ldconfig -p | grep -F 'libpulse.so.0'; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          ldconfig -p | grep -F 'libpulse.so.0'
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
