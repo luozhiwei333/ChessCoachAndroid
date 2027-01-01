@@ -59,6 +59,29 @@ internal class SyntheticJointFormation private constructor(
         }
     }
 
+    /**
+     * Non-dominated positions among a supplied small set, including the baseline.
+     * Keep distinct boards with identical outcomes. Never drop an unknown fight.
+     * The caller must enumerate all legal placements to claim a global frontier.
+     */
+    fun frontier(baseline: List<Placement>, alternatives: List<List<Placement>>):
+        List<List<Placement>>? {
+        if (alternatives.size > 63) return null
+        val locked = baseline.filter { it.locked }.toSet()
+        val positions = (listOf(baseline) + alternatives)
+            .map { it.sortedBy { unit -> unit.instanceId } }.distinct()
+        val vectors = positions.map { position ->
+            if (position.filter { it.locked }.toSet() != locked) return null
+            grades(position) ?: return null
+        }
+        return positions.filterIndexed { i, _ ->
+            val current = vectors[i]
+            vectors.none { other ->
+                other != current && current.indices.all { k -> other[k] >= current[k] }
+            }
+        }
+    }
+
     companion object {
         fun build(own: Map<String, Stats>, enemy: Map<String, Stats>,
                   domains: Map<String, Set<BoardPosition>>, ticks: Int,

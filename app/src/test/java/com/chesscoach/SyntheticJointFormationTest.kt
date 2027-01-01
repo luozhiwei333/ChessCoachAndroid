@@ -83,4 +83,39 @@ class SyntheticJointFormationTest {
             (0..6).map { c -> BoardPosition(r,c) }
         }.toSet())))
     }
+
+    @Test fun frontierMatchesEveryPairAcrossAllLegalCells() {
+        val joint = model()!!
+        val all = (0..3).flatMap { r ->
+            (0..6).mapNotNull { c -> if (r == 0 && c == 0) null else lineup(r,c) }
+        }
+        assertEquals(27, all.size)
+        val actual = joint.frontier(all.first(), all.drop(1))!!
+        val expected = all.filter { base ->
+            val policy = joint.against(base)!!
+            all.none { policy.compare(it)!!.dominates }
+        }
+        assertEquals(expected, actual)
+        assertTrue(lineup(0,1) in actual)
+        assertFalse(lineup(2,0) in actual)
+        assertEquals(actual.toSet(), joint.frontier(all.first(),
+            all.reversed().map { it.reversed() })!!.toSet())
+    }
+
+    @Test fun aggregateGainDoesNotEliminateAnIncomparableBoard() {
+        val base = lineup(0,1)
+        val trade = lineup(1,6)
+        val joint = model()!!
+        assertEquals(listOf(base,trade), joint.frontier(base,listOf(trade,base.reversed())))
+        assertEquals(listOf(base), joint.frontier(base,emptyList()))
+    }
+
+    @Test fun frontierRejectsPartialOrIncompatibleComparisons() {
+        val base = lineup(0,1)
+        val joint = model()!!
+        assertNull(joint.frontier(base,listOf(lineup(1,6),lineup(0,0))))
+        assertNull(joint.frontier(base,listOf(base.map { it.copy(locked=false) })))
+        assertNull(joint.frontier(base,List(64) { base }))
+        assertNull(model(ticks=1)!!.frontier(base,emptyList()))
+    }
 }

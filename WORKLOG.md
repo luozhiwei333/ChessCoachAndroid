@@ -2882,3 +2882,9 @@ For each future work session, append:
 - 已核 53179013821 / 164678195260 成功，583 JVM、127+9 Python、固定签名通过，artifact 18417656063 未过期。
 - 只在临时 Android x86_64 API35 定位程序复刻 sigmoid_grid.py 两套输入，四线程，重复和移位 1/7 逐位核对。另取前缀产生负值的输入，移到全零张量开头重放。仅输出整数统计。工作流 YAML 和内嵌 Python 语法本地通过，编译和实跑待核。
 - 若中断，CC 先确认单方接手，git fetch origin 后检查 origin/ppocrv6-android-experiment 和同 SHA 两项 push CI。核 X86_GRID_ONLY、X86_TAIL_LOCATION_ONLY、FULL_REJECTED 与主包测试签名，回填结果。与 53178607812 对照，不能当作 ARM 手机结果。指定 79e401c2 / 18389913366 不变，1350/1500 ms、可信门和只读隔离不变。
+
+## 当前检查点（基线 782151c7）
+
+- 53180070546 / 164681539927 已核成功，583 JVM、136 Python、固定签名通过，artifact 18418161160 未过期。独立 53180070518 / 164681539573 待核。模拟输入本地检查报告解析和重复项拒绝通过。
+- 仅测试目录新增联合场景非支配集合和 3 项 JVM 测试，27 格对照、互有优劣及不完整拒绝。见 docs/JOINT_FORMATION_SYNTHETIC_ZH.md。合成战斗共用同一模型，不代表已核实国服 S19。当前 CI 待验。
+- 若中断，CC 先核远端 HEAD 及上述独立实验 X86_GRID_ONLY 和本提交主构建。生产、指定包、可信门和时限不变。
