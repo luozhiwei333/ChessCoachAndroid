@@ -150,7 +150,7 @@ def pairs(a, b):
             and sum(k == j for _, k in edges) == 1]
 
 
-def read(path):
+def read(path, sweep=False):
     if sha256(path.read_bytes()).hexdigest() != ARCHIVE:
         raise ValueError("Expected artifact 18391756846")
     with ZipFile(path) as z:
@@ -164,10 +164,11 @@ def read(path):
             with Image.open(io.BytesIO(raw)) as image:
                 if image.size != (1600, 720):
                     raise ValueError("Unexpected resolution")
-                if ((key[0] in OPENINGS and key[1] in ANCHORS) or
+                if (sweep or (key[0] in OPENINGS and key[1] in ANCHORS) or
                         (key[0] in CHECKS and key[1] == "long_timer")):
                     im = np.asarray(image.convert("RGB"))
-                    frames[key] = [candidates(im, color) for color in (False, True)]
+                    green = candidates(im, False) if key[0] in OPENINGS and key[1] in ANCHORS else []
+                    frames[key] = [green, candidates(im, True)]
                 else:
                     frames[key] = None
         if len(frames) != 132:
@@ -199,4 +200,12 @@ def run(frames):
 
 
 if __name__ == "__main__":
-    run(read(Path(sys.argv[1])))
+    sweep = "--sweep" in sys.argv[2:]
+    frames = read(Path(sys.argv[1]), sweep)
+    run(frames)
+    if sweep:
+        for anchor in ("pre", *ANCHORS, "tail_before", "tail_after"):
+            counts = [len(data[1]) for (_, a), data in frames.items() if a == anchor]
+            if len(counts) != 22:
+                raise ValueError("Incomplete anchor coverage")
+            print("orange sweep", anchor, len(counts), sum(counts), sum(n > 0 for n in counts))
