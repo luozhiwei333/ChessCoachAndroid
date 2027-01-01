@@ -2743,3 +2743,10 @@ For each future work session, append:
 - 用户已授权的原録屏衍生归档18359981046/run53036727124（40,706,318 bytes SHA固定、未过期），从现有本地缓存核实三个白名单原1600×720 JPEG（t0397/frame05,t0983/frame05,t0397/frame13；总814496B，逐帧尺寸/哈希明确），CI唯一授权actions:read下载该归档，校验元数据、ZIP与三成员，取后删原ZIP，只在临时包放3帧+3模型，不出版APK/raw/text/coordinates。明确Gradle cache只读且禁build cache；临时文件退出清理。不重新下载原1.95GB录像。输入Android软件sRGB JPEG后确定性nearest映射1280×576，非live capture/非Python JPEG逐位相等。
 - 测试专用固定已过期原因prebitmap检查 + 同进程原dense OCREngine runGuarded(null)离线完整执行3独立帧及f0重复（线上1350/1500原门不改、不接发布）；对f0两次全内存文本/quad raw位/置信原位/识别门/shape完整比较；仅可输出严格固定匿名聚合计数、批数、各阶段实际时长，失配亦单独匿名报告并失败，不打印原始结果。不强求Python检测结果一致，不作手机速度或准确率判定。
 - 本地归档三成员实核/拒写仓库raw断言、静态Workflow/manifest/Python、固定29源与fixture在Kotlin2.0.21+真实OpenCV classes和合成Android/ORT签名桩编译通过，合格1/失配1/错误12报告解析行为验证。未实际SDK/JNI运行，主项目和独立CI待验。指定真机0.4.30(34)继续保持。
+
+### 2027-01-02（中国时间）Android 原全屏OCR独立实际成功
+- 核对上一提交 0cda2799003e46bd60376cfbf51c9d3e4dd8157d / CI 53165658352 / job 164635966965 SUCCESS：573 JVM（0失败/错误/跳过）、118 Python、固定签名通过；artifact 18411657584，52909070 bytes，未过期，Actions ZIP SHA256 5e049ce81e8bb58f52e41d06d63384f982c6c690d5d6d452efd5ac57fbc72710.
+- 上一0cda2799主项目573 JVM/118 Python/固定签名/artifact18411657584核对成功。
+- 独立全OCR x86 Android ART 53165658446/job164635967872真实SUCCESS，3冻结原生JPEG 814496B SHA核、APK SHA0b886ba6398fed2fcc9925ac1a08fd5304907ba8eaa563ade336a4275d5b1d54、0权限/6资产/4原native库、实际KVM12/API35、Android code -1与严格11行匿名报告。过期prebitmap0native调用；3独立帧+重复f0实际完整dense OCREngine通：f0/f0_repeat54行、有序文字/quad原位/置信位/门/shape完全等价，f1 57行，f2 48行。实际批50/50/54/47、max2，.85 42/42/43/33、.90 40/40/42/33，不等于准确率。
+- 实际隔离x86计时2052/1568/1723/1571ms（无手机屏幕采集），识字ORT native1308/961/988/966ms，output127/47/86/80ms，det native276/299/458/314ms；主要耗时为识字模型native，最大批仅2，重复同帧时延波动显著。之前sum紧凑大批2/6总收益不能外推至本次小批场景、单纯减少传输难以证明足够；1350/1500线上安全不改，离线完整执行不发布。不是手机性能或闭环验证。
+- 用户无需测试。先记录客观证据，再探索识字native线程/配置精确性与耗时，不盲目替换模型、扩批、放宽置信。指定真机0.4.30(34)保持。

@@ -44,3 +44,22 @@ Python 与 Android 的 JPEG/归一化/检测框/几何可有差异，Android不�
 - Kotlin 2.0.21/JVM17 当前确切29源 closure + test fixture，使用缓存实际 Quickbird classes.jar 和**手写最小 Android/ORT API signature stubs**本地编译通过，仅依赖/语法检查，不是 SDK/Gradle/Android/JNI 运行。
 - report parser 测试接受1精确成功，接受结构化匿名 repeat 差异计数但返回失败，拒12个缺失/重复/错误计数/多余字符串/错误ABI或shape等畸形报告且无 stdout。
 - 未在本地下载 emulator、模型或 archive 新副本；未来独立 CI 才实际编译/运行。当前用户无需任何手机测试。
+
+## 实际 Android x86 ART 全流程成功（2027-01-02 中国时间）
+0cda2799003e46bd60376cfbf51c9d3e4dd8157d / run53165658446 / job164635967872 SUCCESS。实际授权ZIP及3成员SHA/814496bytes复核和临时资产提取成功，独立APK SHA `0b886ba6398fed2fcc9925ac1a08fd5304907ba8eaa563ade336a4275d5b1d54`，签名/0权限/6资产及4固定x86 ELF均核验；实际KVM12/SDK35启机、安装、Instrumentation code -1、完整11行验证。无原始画面/文字/坐标输出，未上传APK。匿名原始有效结果：
+
+```
+FULL_OCR_ANDROID_ART v1 OpenCV=4.5.3 ORT=1.21.1 sdk=35 abi=x86_64 permissions=0
+assets_sha256=PASS count=6 dictionary=18709
+fixture=input_1280x576 det_edge=1088 threads=4 guarded_equal_width=true offline_completion_only=true
+engine_load_ms=573
+expired_guard=PASS checkpoint=before_bitmap native_calls=0
+FRAME id=f0 lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=12 det_inf=276 det_post=20 rec_pre=133 rec_inf=1424 rec_post=91 ort_input=7 ort_native=1308 ort_output=127 ort_calls=50/50/50 elapsed=2052
+FRAME id=f0_repeat lines=54 batches=50 max_batch=2 empty=0 gate85=42 gate90=40 det_shape=480x1088 det_pre=47 det_inf=299 det_post=16 rec_pre=106 rec_inf=990 rec_post=24 ort_input=3 ort_native=961 ort_output=47 ort_calls=50/50/50 elapsed=1568
+REPEAT lines_a=54 lines_b=54 text_mismatch=0 box_bit_mismatch=0 confidence_bit_mismatch=0 gate_mismatch=0 shapes_equal=true
+FRAME id=f1 lines=57 batches=54 max_batch=2 empty=0 gate85=43 gate90=42 det_shape=480x1088 det_pre=34 det_inf=458 det_post=16 rec_pre=79 rec_inf=1054 rec_post=0 ort_input=3 ort_native=988 ort_output=86 ort_calls=54/54/54 elapsed=1723
+FRAME id=f2 lines=48 batches=47 max_batch=2 empty=0 gate85=33 gate90=33 det_shape=480x1088 det_pre=37 det_inf=314 det_post=21 rec_pre=96 rec_inf=1032 rec_post=7 ort_input=3 ort_native=966 ort_output=80 ort_calls=47/47/47 elapsed=1571
+RESULT=PASS
+```
+
+四次原始dense完整离线执行均得到合理检测和输出；f0与f0_repeat54行、有序quad坐标原始位/文本/置信位/门/shape均完全一致；过期预bitmap拒绝，0 native调用。实际Android 3张原帧衍生1280输入检测54/57/48行，批50/54/47，置信门≥.85 42/43/33，≥.90 40/42/33，未证明识别准确率。f0的Android批50而Python回放49，其他两个的匿名计数同，不能宣称跨环境全体位等。四次实际离线完整时长2052/1568/1723/1571ms；检测推理276/299/458/314ms，识字ORT native1308/961/988/966ms，识字ORT output127/47/86/80ms。该隔离x86 emulator中识字native为主要组成，重复帧有明显时延波动（same output，不是稳定性能）；计时从已解码图像起，**不包含真实手机屏幕采集**。全部长于1500ms只说明该无发布测试条件，线上仍会原1350/1500截止，不能推断手机旧14/14是否恢复。最大实际组2，故此前3/4批紧凑实验重复总收益不能直接外推到这三帧。后续优先离线探索native配置/同批精确性，避免单纯追求更大分组（已拒绝位差），真机/ARM仍待用户未来有空确认。
