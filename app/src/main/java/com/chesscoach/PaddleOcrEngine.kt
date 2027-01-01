@@ -32,8 +32,9 @@ class PaddleOcrEngine(context: Context) {
         engine = PaddleOCR.create(
             context = appContext,
             config = PaddleOCRConfig(
-                detLimitSideLen = 736,
-                detLimitType = "min",
+                // Cap the detector only. QuadTextCrop still reads the original pixels.
+                detLimitSideLen = LiveOcrBudget.DETECTOR_LONG_EDGE,
+                detLimitType = "max",
                 detMaxSideLimit = 4000,
                 detThresh = 0.20f,
                 detBoxThresh = 0.45f,

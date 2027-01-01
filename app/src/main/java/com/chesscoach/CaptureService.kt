@@ -77,7 +77,8 @@ class CaptureService : Service() {
 
     private fun showTrialStatus() {
         val line = overlayText ?: return
-        val feedback = trialFeedback.read(trial, trial.generation(), SystemClock.elapsedRealtime())
+        val gate = trial
+        val feedback = trialFeedback.read(gate, gate.generation(), SystemClock.elapsedRealtime())
         line.textSize = if (feedback != null) 12f else
             getSharedPreferences("coach_settings", MODE_PRIVATE).getInt("overlay_size", 13).coerceIn(10, 22).toFloat()
         line.text = feedback ?: if (recognitionEnabled) "识别运行中" else "识别已暂停"
@@ -317,6 +318,7 @@ class CaptureService : Service() {
         val evidence: FrameShopEvidence?,
         val coverage: ShopNameCoverage.Result? = null
     )
+    @Volatile private var lastTrialTimingMs = 0L
     private var lastCaptureMetricsLogAt = 0L
     private var recognizerCreated = false
 
@@ -953,7 +955,14 @@ class CaptureService : Service() {
                     log("BOARD_CV_ERROR ${visionError.message}")
                 }
 
-                ocrStartedAtElapsedMs = SystemClock.elapsedRealtime()
+                val firstPassStart = SystemClock.elapsedRealtime()
+                ocrStartedAtElapsedMs = firstPassStart
+                var detectorMs = 0L
+                var recognitionMs = 0L
+                fun mayRetryScreen() = recognitionEnabled && !boardCalibrationActive && !shopCalibrationActive &&
+                    trial === frameTrialGate && frameTrialGate.generation() == frameTrialGeneration &&
+                    CaptureSessionPolicy.isCurrent(frameCaptureSessionId, captureSessionId) &&
+                    LiveOcrBudget.mayRetry(capturedAtElapsedMs, firstPassStart, SystemClock.elapsedRealtime())
                 capturePipelineMetrics.recordOcrStarted()
                 val paddle = paddleOcrEngine
                 var selectedLines: List<OcrLine> = emptyList()
@@ -964,6 +973,8 @@ class CaptureService : Service() {
                 if (paddle != null && paddle.isReady) {
                     try {
                         val result = paddle.recognize(sourceBitmap)
+                        detectorMs = result.detectionTimeMs.toLong()
+                        recognitionMs = result.recognitionTimeMs.toLong()
                         selectedLines = result.results.map { item ->
                             val points = item.box.points
                             OcrLine(
@@ -979,9 +990,9 @@ class CaptureService : Service() {
                         log("PADDLE_META lines=${result.lineCount} total=${result.totalTimeMs}ms det=${result.detectionTimeMs}ms rec=${result.recognitionTimeMs}ms")
 
                         // Retry at 2x only when the native-resolution pass misses the stage badge.
-                        if (parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
+                        if (mayRetryScreen() && parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
                             enlargedBitmap = createUpscaledBitmapIfMemorySafe(sourceBitmap)
-                            if (enlargedBitmap != null) {
+                            if (enlargedBitmap != null && mayRetryScreen()) {
                             val retryBitmap = enlargedBitmap ?: sourceBitmap
                             val retry = paddle.recognize(retryBitmap)
                             val retryLines = retry.results.map { item ->
@@ -1006,7 +1017,7 @@ class CaptureService : Service() {
                         }
 
                         // ML Kit is a secondary engine when PP-OCRv6 still cannot find the stage.
-                        if (parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
+                        if (mayRetryScreen() && parseGameState(selectedLines, selectedWidth, selectedHeight).stage == null) {
                             if (enlargedBitmap == null) {
                                 enlargedBitmap = createUpscaledBitmapIfMemorySafe(sourceBitmap)
                             }
@@ -1027,6 +1038,12 @@ class CaptureService : Service() {
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (paddleError: Exception) {
+                        if (!mayRetryScreen()) {
+                            frameTrialGate.publish(null, frameTrialGeneration, "识别失败，已跳过超时重读")
+                            recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
+                                AgentDiagnosticEvent.Outcome.REJECTED, "ocr_retry_skipped")
+                            throw paddleError
+                        }
                         log("PP-OCRv6 推理失败，回退 ML Kit：${paddleError.message}")
                         if (enlargedBitmap == null) {
                             enlargedBitmap = createUpscaledBitmapIfMemorySafe(sourceBitmap)
@@ -1245,6 +1262,7 @@ class CaptureService : Service() {
                     }
                 )
                 val frameAgeMs = (SystemClock.elapsedRealtime() - capturedAtElapsedMs).coerceAtLeast(0L)
+                // Sample after the decision. Do not put journal I/O on the publication path.
                 val publicationResult = gateRejection
                 var trialBlocker = when (publicationResult) {
                     "capture_frame_expired" -> "画面已过期（${frameAgeMs}毫秒），未点击"
@@ -1277,6 +1295,8 @@ class CaptureService : Service() {
                     }
                     trialBlocker = when {
                         calibration == null -> "请先校准上方商店"
+                        shopAnalysis.coverage?.slots?.any { it.state == ShopNameCoverage.State.UNRENDERED } == true ->
+                            "商店画面不全，请将悬浮窗移出商店"
                         balance == null -> "未可靠读到金币"
                         stage == null -> "未可靠读到回合"
                         quote == null -> "五格名称未读全或有冲突"
@@ -1347,6 +1367,12 @@ class CaptureService : Service() {
                     )
                 }
 
+                if (firstPassStart - lastTrialTimingMs >= 5000L || lastTrialTimingMs == 0L) {
+                    lastTrialTimingMs = firstPassStart
+                    recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
+                        AgentDiagnosticEvent.Outcome.UNKNOWN, LiveOcrBudget.diagnostic(
+                            firstPassStart - capturedAtElapsedMs, detectorMs, recognitionMs, frameAgeMs), frameAgeMs)
+                }
                 handleOcrResult(
                     sourceBitmap = sourceBitmap,
                     lines = selectedLines,
@@ -1659,6 +1685,8 @@ class CaptureService : Service() {
         val coverageCode = coverage?.slots?.joinToString("_") { it.state.name } ?: "unavailable"
         if (coverageCode != lastShopCoverage) {
             lastShopCoverage = coverageCode
+            if (coverage != null) recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
+                AgentDiagnosticEvent.Outcome.UNKNOWN, LiveOcrBudget.slots(coverage))
             log("SHOP_NAME_COVERAGE slots=$coverageCode; diagnostic_only=true")
         }
         return ShopFrameAnalysis(candidates, allRows, candidateRows, stable, calibration, reason, evidence, coverage)
@@ -1947,10 +1975,9 @@ class CaptureService : Service() {
                         includeFontPadding = false
                         gravity = Gravity.START
                         // Reserve the feedback area before a press so the buttons stay put.
-                        minWidth = dp(260)
-                        minLines = 2
+                        setWidth(dp(270))
+                        setHeight(max(dp(55), (resources.displayMetrics.scaledDensity * 51).toInt()))
                         maxLines = 3
-                        maxWidth = dp(290)
                         setPadding(dp(2), dp(2), dp(2), dp(8))
                     }
                     panel.addView(overlayText)
@@ -2449,6 +2476,8 @@ class CaptureService : Service() {
         if (!enabled || !recognitionEnabled) lastOcrTime = 0L
         agentFramePublicationGate.setEnabled(enabled)
         lastHudAvailability = null
+        lastTrialTimingMs = 0L
+        lastShopCoverage = null
         if (!enabled) {
             shopCalibrationActive = false
             shopRowStabilityTracker.reset()

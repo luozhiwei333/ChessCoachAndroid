@@ -1,0 +1,35 @@
+package com.chesscoach
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LiveOcrBudgetTest {
+    @Test fun rejectsAllTwelveExpiredFramesFromDevice() {
+        for (age in listOf(3120L,2837L,2873L,2765L,3345L,3118L,3431L,2714L,2302L,2431L,3156L,3294L))
+            assertFalse(LiveOcrBudget.mayRetry(1000, 1050, 1000 + age))
+    }
+
+    @Test fun accountsForPreprocessingAndFirstPass() {
+        assertTrue(LiveOcrBudget.mayRetry(0, 150, 650))
+        assertFalse(LiveOcrBudget.mayRetry(0, 150, 651))
+        assertTrue(LiveOcrBudget.mayRetry(0, 700, 750))
+        assertFalse(LiveOcrBudget.mayRetry(0, 700, 751))
+        assertFalse(LiveOcrBudget.mayRetry(1000, 900, 1200))
+        assertFalse(LiveOcrBudget.mayRetry(1000, 1200, 1100))
+    }
+
+    @Test fun timingHasBoundedFields() {
+        assertEquals("ocr_pre_100_det_1150_rec_900_rest_152", LiveOcrBudget.diagnostic(100,1150,900,2302))
+        assertEquals("ocr_pre_0_det_9999_rec_0_rest_0", LiveOcrBudget.diagnostic(-1,10000,0,20))
+    }
+
+    @Test fun tracksSlotStatesInOrderWithoutLabels() {
+        val slots = ShopNameCoverage.State.values().mapIndexed { i, state ->
+            ShopNameCoverage.Slot(i, state, null)
+        }
+        assertEquals("shop_names_enwau", LiveOcrBudget.slots(ShopNameCoverage.Result(slots)))
+        assertEquals("shop_names_unknown", LiveOcrBudget.slots(ShopNameCoverage.Result(slots.reversed())))
+    }
+}
