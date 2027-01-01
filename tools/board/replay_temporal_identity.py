@@ -14,7 +14,7 @@ from colour_votes import decide
 from temporal_identity import adjacent_indices, unique_neighbor, accept_temporal
 
 
-def replay(native, more, width, stress=False):
+def replay(native, more, width, stress=False, *, observe=None):
     @lru_cache(maxsize=64)
     def candidates(folder, n):
         if n <= 0:
@@ -111,6 +111,11 @@ def replay(native, more, width, stress=False):
             retrospective=None
         return d,past,retrospective
 
+    def emit(group, f, n, x, y, truth, i, decisions, variant="normal", control=None):
+        if observe is not None:
+            observe((group, f, n, x, y, variant, control), truth,
+                    tuple(c[0] for c in candidates(f,n)), i, decisions[:2])
+
     if stress:
         for group,tracks in (("cross",CROSS),("motion",MOTION),("extra",EXTRA_POS)):
             ct=Counter()
@@ -127,6 +132,7 @@ def replay(native, more, width, stress=False):
                         other=next(name for name in gallery if name!=truth)
                         for prefix,remove in (("absent",truth),("known",other)):
                             choices=classify_temporal(f,n,i,remove,f"control-{j}")
+                            emit(group,f,n,x,y,truth,i,choices,prefix,j)
                             for mode,choice in zip(("direct","causal","retrospective"),choices):
                                 if choice is not None:
                                     ct[f"{prefix}_{mode}_" + ("hit" if choice==truth else "err")]+=1
@@ -145,6 +151,7 @@ def replay(native, more, width, stress=False):
                     ct['missing']+=1
                     continue
                 decisions=classify_temporal(f,n,i)
+                emit(group,f,n,x,y,truth,i,decisions)
                 if group=='motion':
                     print(width,f,n,truth,decisions,flush=True)
                 for mode,choice in zip(('direct','causal','retrospective'),decisions):
