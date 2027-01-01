@@ -23,6 +23,10 @@ if sys.argv[1] == 'stage':
         (out / (model+'.onnx')).write_bytes((root / model / "inference.onnx").read_bytes())
     assert {p.name: sha256(p.read_bytes()).hexdigest() for p in out.iterdir()} == pins
 else:
+    if sys.argv[1] == 'x86':
+        extra = Path(sys.argv[3])
+        for name in ('pre.onnx', 'tail.onnx'):
+            pins[name] = sha256((extra / name).read_bytes()).hexdigest()
     with ZipFile(sys.argv[2]) as z:
         assert sorted(n for n in z.namelist() if n.startswith('assets/')) == sorted('assets/'+k for k in pins)
         for k, digest in pins.items():

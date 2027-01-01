@@ -73,11 +73,13 @@ jobs:
           set -euo pipefail
           D="$RUNNER_TEMP/spin-art"
           sed -i 's/arm64-v8a/x86_64/g;s/applicationId = "com.chesscoach.armspin"/applicationId = "com.chesscoach.armspin.art"/' "$D/build.gradle.kts"
-          cp tools/arm_spin/ProbeInstrumentation.kt "$D/src/main/java/"
-          echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:allowBackup="false"/><instrumentation android:name="com.chesscoach.armspin.ProbeInstrumentation" android:targetPackage="com.chesscoach.armspin.art"/></manifest>' > "$D/src/main/AndroidManifest.xml"
+          python3 -m pip install --quiet --only-binary=:all: numpy==1.26.4 onnx==1.17.0 protobuf==4.25.5
+          python3 tools/arm_spin/split_detector.py "$D/src/main/assets"
+          cp tools/arm_spin/TailInstrumentation.kt tools/arm_spin/ProbeInstrumentation.kt "$D/src/main/java/"
+          echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:allowBackup="false"/><instrumentation android:name="com.chesscoach.armspin.ProbeInstrumentation" android:targetPackage="com.chesscoach.armspin.art"/><instrumentation android:name="com.chesscoach.armspin.TailInstrumentation" android:targetPackage="com.chesscoach.armspin.art"/></manifest>' > "$D/src/main/AndroidManifest.xml"
           gradle --no-daemon -p "$D" assembleDebug
           APK="$(find "$D/build/outputs/apk/debug" -name '*.apk' -type f)"
-          python3 tools/arm_spin/assets.py x86 "$APK"
+          python3 tools/arm_spin/assets.py x86 "$APK" "$D/src/main/assets"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$D/xml"
           ! grep -Eq 'E: (uses-permission|permission|queries|activity|receiver|service|provider)' "$D/xml" || exit 1
@@ -205,6 +207,20 @@ jobs:
               verify(full, "SPIN_V1")
               if code != "-1":
                   raise ValueError("failed instrumentation")
+          PY
+          # Separate invocation after the unchanged acceptance test. Never reports timings.
+          timeout --kill-after=10s 2m "$ADB" -s "$SERIAL" shell am instrument -w -r \
+            com.chesscoach.armspin.art/com.chesscoach.armspin.TailInstrumentation \
+            > "$D/tail.txt"
+          python3 - "$D/tail.txt" <<'PY'
+          import re, sys
+          lines = open(sys.argv[1]).read().splitlines()
+          assert [s for s in lines if s.startswith("INSTRUMENTATION_CODE:")] == ["INSTRUMENTATION_CODE: -1"]
+          records = [s for s in lines if s.startswith("INSTRUMENTATION_RESULT: location=")]
+          assert len(records) == 1
+          report = records[0].split("location=")[1]
+          assert re.fullmatch(r"elements=522240 full_neg=[0-9]+ tail_neg=[0-9]+ shared_neg=[0-9]+ high=[0-9]+ bit_diff=[0-9]+ ref_pos_at_tail_neg=[0-9]+", report)
+          print("X86_TAIL_LOCATION_ONLY", report)
           PY
       - name: Remove temporary builds and models
         if: always()
