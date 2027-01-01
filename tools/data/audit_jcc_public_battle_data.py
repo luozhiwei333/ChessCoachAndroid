@@ -1,0 +1,119 @@
+"""Audit official public JCC battle-data metadata without retaining game assets.
+Only low-volume public GET, no sign-in, no images, no raw data committed.
+The data-version string is NOT automatically equated to game patch 19.2d.
+"""
+from collections import Counter
+from datetime import date
+from hashlib import sha256
+import json
+import math
+from pathlib import Path
+import re
+import sys
+from urllib.parse import urljoin,urlparse
+from urllib.request import Request,urlopen
+
+CONFIG="https://jcc.qq.com/data-js/basicConfig.js"
+BASE="https://game.gtimg.cn/images/lol/act/jkzlk/js/"
+INDEX=BASE+"config/versiondataconfig.js"
+STAT_FIELDS=("initHP","initAttackDamage","attackRange","attackSpeed","armor","magicResist","initMP","maxMP","criticalStrikeChance")
+SKILL_FIELDS=("skillName","skillDesc","skillValueDesc")
+MAX_BYTES=25*1024*1024
+
+def allowed(url):
+    t=urlparse(url)
+    return t.scheme=="https" and not t.username and not t.password and (
+        (t.netloc=="jcc.qq.com" and t.path=="/data-js/basicConfig.js") or
+        (t.netloc=="game.gtimg.cn" and t.path.startswith("/images/lol/act/jkzlk/js/")))
+
+def get(url):
+    if not allowed(url):raise RuntimeError("Unexpected URL scope")
+    req=Request(url,headers={"Referer":"https://jcc.qq.com/","User-Agent":"JCC research metadata audit"})
+    with urlopen(req,timeout=25) as f:
+        if not allowed(f.geturl()):raise RuntimeError("Unexpected redirect")
+        data=f.read(MAX_BYTES+1)
+    if len(data)>MAX_BYTES:raise RuntimeError("Public metadata response too large")
+    print("SOURCE",url,"bytes",len(data),"sha256",sha256(data).hexdigest())
+    return data.decode("utf-8-sig")
+
+def norm_season(x):return str(x).strip().upper().lstrip("S")
+
+def date_value(x):
+    try:return date.fromisoformat(str(x))
+    except ValueError:return None
+
+def numeric(x):
+    try:return not isinstance(x,bool) and math.isfinite(float(x)) and float(x)>=0
+    except (TypeError,ValueError):return False
+
+def audit_hero(record,expected_names):
+    mode=str(record.get("mode"))
+    path=record.get("herourl")
+    if not isinstance(path,str) or not path:raise RuntimeError("No public hero data path")
+    url=urljoin(BASE,path.lstrip("/"))
+    hero=json.loads(get(url))
+    if str(hero.get("setId"))!=mode or not isinstance(hero.get("data"),dict):
+        raise RuntimeError("Hero mode mismatch or unexpected structure")
+    groups={}
+    for origin,value in hero["data"].items():
+        if not isinstance(value,dict) or str(value.get("setid"))!=mode:continue
+        key=str(value.get("$same_id") or str(origin)[1:])
+        star=str(value.get("$star") or str(origin)[:1])
+        if not star.isdigit():continue
+        groups.setdefault(key,[]).append((int(star),value))
+    bases=[]
+    allstar=[]
+    for rows in groups.values():
+        rows.sort(key=lambda item:item[0])
+        item=rows[0][1]
+        if str(item.get("heroType"))=="0" and str(item.get("showHeroTag"))=="1":
+            if not item.get("name"):continue
+            bases.append(item)
+            allstar+=rows
+    names={str(x["name"]) for x in bases}
+    stat_coverage={k:sum(numeric(x.get(k)) for x in bases) for k in STAT_FIELDS}
+    star_coverage={k:sum(numeric(x.get(k)) for _,x in allstar) for k in STAT_FIELDS}
+    skill_coverage={k:sum(bool(x.get(k)) for x in bases) for k in SKILL_FIELDS}
+    print("HERO_SCOPE",mode,record.get("version"),"base_entities",len(bases),"unique_names",len(names),
+        "catalog_overlap",len(names&expected_names),"catalog_count",len(expected_names),"star_rows",len(allstar))
+    print("FIELD_COVERAGE",mode,"base_numeric",stat_coverage,"star_numeric",star_coverage,"skill_present",skill_coverage)
+    print("PATCH_LINKAGE",mode,"official_data_version_only_not_verified_as_19.2d")
+    # No names, skill text, individual values or image URL exported.
+    return len(names&expected_names)
+
+def main(asof):
+    try:cfg=get(CONFIG)
+    except (OSError,RuntimeError,UnicodeError) as exc:
+        print("DEFAULT_CONFIG_UNAVAILABLE",type(exc).__name__)
+        cfg=""
+    def var(name):
+        m=re.search(r"\bvar\s+"+name+r"\s*=\s*['\"]([^'\"]+)",cfg)
+        return m.group(1) if m else "unknown"
+    print("OFFICIAL_DEFAULT",var("mode"),var("season"))
+    records=json.loads(get(INDEX))
+    if not isinstance(records,list):raise RuntimeError("Unexpected public version index")
+    selected=[]
+    for r in records:
+        if not isinstance(r,dict) or norm_season(r.get("season"))!="19":continue
+        dt=date_value(r.get("version_start_time"))
+        print("S19_INDEX",str(r.get("mode")),str(r.get("version")),str(dt))
+        if dt is not None and dt<=asof:selected.append((dt,r))
+    candidates={}
+    for dt,r in sorted(selected,key=lambda x:(x[0],str(x[1].get("version")))):
+        mode=str(r.get("mode"))
+        if mode in candidates and candidates[mode][0]==dt:
+            # Ambiguous same-day hotfix: skip that mode for now instead of guessing.
+            candidates[mode]=(dt,None)
+        else:candidates[mode]=(dt,r)
+    if not candidates:
+        print("NO_S19_DATA_INDEX")
+        return
+    if len(candidates)>3:
+        print("AMBIGUOUS_MODES_METADATA_ONLY",len(candidates))
+        return
+    expected={x["name"] for x in json.loads(Path("app/src/main/assets/s19_champions_zh_cn.json").read_text(encoding="utf8"))["data"]}
+    for mode,(dt,r) in candidates.items():
+        if r is None:
+            print("SAME_DAY_AMBIGUOUS",mode,str(dt));continue
+        audit_hero(r,expected)
+if __name__=="__main__":main(date.fromisoformat(sys.argv[1]))
