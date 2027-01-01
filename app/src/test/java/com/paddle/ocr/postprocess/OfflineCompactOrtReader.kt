@@ -38,6 +38,15 @@ internal object OfflineCompactOrtReader {
         private val expectedClasses: Int,
         private val dictionary: List<String>,
     ) {
+        /** Test-only full winner comparison, including blank/repeated timesteps.
+         * Never exposes the snapshot's owned arrays or native resources.
+         */
+        fun matchesWinners(shape: LongArray, expectedIndices: LongArray, expectedProbabilities: FloatArray): Boolean =
+            indexShape.contentEquals(shape) &&
+                indices.contentEquals(expectedIndices) &&
+                probabilities.size == expectedProbabilities.size &&
+                probabilities.indices.all { probabilities[it].toRawBits() == expectedProbabilities[it].toRawBits() }
+
         fun decode(): List<Pair<String, Float>> = OfflineCompactCtcProtocol.decode(
             indices, indexShape, probabilities, probabilityShape, sentinel, sentinelShape,
             expectedBatch, expectedClasses, dictionary,

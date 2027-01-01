@@ -2633,3 +2633,9 @@ For each future work session, append:
 - 旧密集640×288的1Hz已完整覆盖611–648秒，但不能可靠复核结果像素；原画质18205172072既有608–623.5，18391756846仅603、611、612、613、638、643六个锚点，缺624–637等连续原画质。原44尾锚点已存在且逐帧核验，避免重复抽取。
 - 新独立workflow只在对应文件路径变动触发/可手工触发，沿用户已授权github release固定原视频1951853732B与SHA a8b1bbccc009645feb87d8008ad8e34e2e36fd4c72cf3b48a28a71bb48b3479b。限制字节/时间/重试，单独提取611..648含端点38张1Hz原1600×720，ffmpeg逐秒seek按display matrix autorotate，不缩放、无音轨/字幕；manifest逐帧时间/尺寸/大小/SHA，outcome与identity均null，7天临时artifact，原视频或原图不commit。5项本地标准库回归通过，真实FFmpeg合成旋转烟测38/38且SHA一致、无display matrix尺寸错误正确拒绝。
 - 实际原片补窗独立CI和人工结算复核待执行，当前不能宣称任何单轮胜负。只补必要时点，无需用户重传；即使有结算，缺双方完整状态/版本仍不入训练，保持只读离线隔离。最新Android源码CI及指定包边界不变。
+
+## 2027-01-01 — 已固定真实识别模型与紧凑Java JNI桥接（离线）
+- 核对上一提交 505c9aa8dfb1ec91f998275a54f4395243a3c605 / CI 53155792444 / job 164604968050 SUCCESS：564 JVM（0失败/错误/跳过）、93 Python、固定签名通过；artifact 18409090005，52909567 bytes，未过期，Actions ZIP SHA256 94357a560d40b77db4f7b937e08751c0251404db0d2042983ace5c37848e9a22.
+- 原片补窗独立 run53155792506/job164604968924 SUCCESS，38张native候选图artifact18408212941未过期，ZIP 10,586,652 bytes SHA256 d0c4f9f72a3212a237fcc4ba46ab1376ffc08093bc1aede5c51b9a00817c6427，人工阶段/结算逐帧核验进行中，不预判胜负。
+- 真实PP-OCRv6识别模型固定SHA 5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634、固定字典config与现有finite_model派生图，全部只放runner临时盘并清理。实际本地Python ORT1.21.1四确定性合成CHW输入 B/W1/48,2/95,3/160,4/320，原dense、explicit、sum三个模型共250时间步索引及max原始位全同，范围合法，flag均1。无用户素材或输出文字。
+- 新test-only JNI harness实际原CTC、严格reader、winner位比较、.85/.90门、Result/Input/Session关闭及后续推理/覆写输入后的快照生命周期；固定x64+ARM64 desktop ORT及JDK17。只读本地执行器未执行Kotlin/JNI，独立双架构CI待验。新增method只在test不暴露数组。真实模型JNI架构对照仍非Android ABI/ART或手机实际耗时；不部署模型、不修改1350/1500及既有置信门与操作。复现 docs/OCR_COMPACT_REAL_MODEL_JNI_ZH.md，指定真机包不变。
