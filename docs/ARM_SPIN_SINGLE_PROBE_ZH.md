@@ -54,3 +54,15 @@ python tools/arm_spin/sigmoid_grid.py
 ```
 
 同一图、同版本 CPU 包出现平台差异，不能区分指令、编译选项和内核分派。Linux x86_64 网格未见负值也不能否定 Android x86_64 前缀实测。后续建议用相同输入位模式核 Android AAR，优先测试上述异常点及邻接浮点，保留原始范围拒绝，分开记录 Android ARM 真机结果。
+
+### Android API 35 x86_64 同输入对照
+
+782151c7，[独立 CI 53180070518](https://github.com/luozhiwei333/ChessCoachAndroid/actions/runs/53180070518)，job 164681539573。只在临时模拟器定位工程运行。完整检测首个默认四线程仍拒绝，独立识字 32 调用通过。原图和拆分图 522240 项零位差，仍有同位 3 负。
+
+```text
+X86_GRID_ONLY RANGE_REJECTED coarse_neg=114476 coarse_high=3 dense_neg=1103391 dense_high=281 tail_bad=3 in_negative_band=3 replay_same=3
+```
+
+按上表同一输入和尾块计数规则，重复与移位 1/7 还原逐位一致。两个网格的四个越界计数分别与 Linux aarch64 相同，与 Linux x86_64 不同。没有跨平台逐点比较，不能认定运算实现或输出相同。三处实际前缀输入均落在 (-20,-14]，按原次序移至其余全零的张量开头后，三处输出仍与原负值逐位一致。因此复现这三处负值无需原空间位置和完整前缀上下文。三处一起重放，未分别单独测试。
+
+后续可对每块有效前缀按固定字节序计算输出和越界位置摘要，先对比两平台，不导出模型输入或图片。Android ARM64 仍需另测。保持 FULL_REJECTED，不改线上实现。
