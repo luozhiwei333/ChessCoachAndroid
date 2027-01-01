@@ -2780,3 +2780,9 @@ For each future work session, append:
 - 独立x86 Android ART自旋试验53168656933/job164645444440 SUCCESS：原manager精准单hook校验、APK SHA1208b7cb3823075844788a5f9f6ee51bd93e10e3fcd74fa9899a5981ea044fea、0权限/固定模型及三帧/实际Android SDK35，4块同4线程且config_verified、4过期guard 0native、16离线调用和18逐位比较全PASS文本/框/置信位/门/shape。6配对原始elapsed默认3416/3922/2654、2612/3100/2874 →off1330/1387/1175、1237/1372/1419ms，6/6同方向；默认中位2987→1351，配对节省中位1603.5ms，识字native中位2016.5→936.5ms。实际同2核x86 emulator的有限数据、非手机采集/线上发布/时效，默认本runner与此前也有大幅波动，不能据此部署。相较2线程置信位差，本候选保持同4与严格位等，是优先未来ARM手机诊断方向；生产默认不改。完整52行匿名聚合入库。
 - 移动身份复核：只恢复已有99MB 1Hz衍生SHA与1933索引，不下载完整录像。1057旧Bard候选第7格至1091有近似顶部号角、但1092–94整排消失/黑屏/强化遮挡断点，1101–02干净外形不证明同实例且邻接旧1104窗；1194第4格在1196后续交易/同步光效到1197两外形消失，1198后多交易，至1247无连续隔离参考，不能猜合成或销售。未发现新洁净静态参考或加里奥；停止扩大原窗、不新增模板/训练/动作。缓存原生图本轮未重新读取，历史证据与新目视区分。
 - 用户无真机时间，保持0.4.30(34)79e401c2/18389913366、1350/1500ms、置信门及只读隔离。后续独立ARM Linux同4线程spin位等筛查仅在实际可用原生架构上执行，不宣称Android ARM性能。
+
+### 2027-01-02（中国时间）独立Linux ARM64同四线程spin位级核查准备
+- 核对上一提交 4d4904f98b2decdebaefc0e0489a5f9100e31795 / CI 53169481646 / job 164648104656 SUCCESS：579 JVM（0失败/错误/跳过）、126 Python、固定签名通过；artifact 18413501867，52909070 bytes，未过期，Actions ZIP SHA256 1525f27e0ab41fbde7eb506dd9ecb03607946656d17e0a91e035e7b204afd198.
+- 上一4d4904f9主项目579 JVM/126 Python、固定签名、artifact18413501867实核成功。x86 Android关闭自旋优先诊断候选已记录。
+- 新独立Linux ARM64 correctness-only路径：不是上次失败的1/2/4性能预检重试，保持默认与关闭spin都4线程、相同原图/CPU EP/ALL_OPT/default sequential；真Linux aarch64+原生pybind ELF是强门、打印实际uname/nproc/affinity，CPU数不作性能指标，也不输出任何时间/吞吐。标准免费native runner、不Android宿主仿真、不付费、不下载视频、无APK发布。固定原det/rec/config及已核3个ARM wheel SHA。4个rec合成输入加1个det合成输入，D/O/O/D、模型会话逐次释放/worker还原、40调用、35冻结默认比较（20off/default）、30同配置重复，全dense原始位（含非winner）、winner/prob/CTC/置信门。任何差异/配置/shape/生命周期错误则失败，不能据此启用生产候选。
+- 本地真实Python/YAML/bash静态和纯NumPy反例self-test过，模拟报告验证正常和非winner单bit差严格拒绝；云重置缺实际ORT依赖，未恢复大下载、未执行真ARM模型。本次独立ARM CI及主Android CI待验。即使通过只验证该Linux native有限合成样本，不证明Android ARM/手机时延。指定手机保持原版本，安全与置信/只读不变。
