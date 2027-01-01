@@ -109,7 +109,7 @@ def audit_hero(record,expected_names,patch_changes=None):
         print("OFFICIAL_PATCH_VALUE_CROSSCHECK",mode,record.get("version"),dict(checks),
             "token_presence_not_attribute_semantics",len(patch_changes))
     # No names, skill text, individual values or image URL exported.
-    return len(names&expected_names)
+    return bases
 
 def main(asof,default_only=False):
     try:cfg=get(CONFIG)
@@ -120,7 +120,7 @@ def main(asof,default_only=False):
         m=re.search(r"\bvar\s+"+name+r"\s*=\s*['\"]([^'\"]+)",cfg)
         return m.group(1) if m else "unknown"
     print("OFFICIAL_DEFAULT",var("mode"),var("season"))
-    history_keys=sorted(set(re.findall(r"[\'\"](\\d+_S19)[\'\"]\\s*:",cfg,re.I)))
+    history_keys=sorted(set(re.findall(r"[\'\"](\d+_S19)[\'\"]\s*:",cfg,re.I)))
     print("S19_CONFIG_KEYS",history_keys)
     records=json.loads(get(INDEX))
     if not isinstance(records,list):raise RuntimeError("Unexpected public version index")
@@ -169,4 +169,73 @@ def main(asof,default_only=False):
         if r is None:
             print("SAME_DAY_AMBIGUOUS",mode,str(dt));continue
         audit_hero(r,expected)
-if __name__=="__main__":main(date.fromisoformat(sys.argv[1]),"--default-crosscheck" in sys.argv[2:])
+
+# The index was read on 2027-01-01 (job 164483423949). Keep this comparison
+# independent of a mutable landing page. Neither version is a client patch ID.
+def compare_vectors(old_rows, new_rows, changes):
+    def index(rows):
+        by_name = {}
+        for row in rows:
+            by_name.setdefault(row["name"], []).append(row)
+        return by_name
+
+    def occurs(value, vector):
+        if not isinstance(value, str) or not re.fullmatch(r"\d+(?:/\d+)+", vector):
+            return False
+        text = re.sub(r"\s+", "", value)
+        return bool(re.search(r"(?<![\d./-])" + re.escape(vector) + r"(?![\d./])", text))
+
+    old, new = index(old_rows), index(new_rows)
+    result = []
+    for change in changes:
+        a, b = old.get(change["target"], []), new.get(change["target"], [])
+        if len(a) != 1 or len(b) != 1:
+            result.append("ambiguous")
+            continue
+        x, y = a[0], b[0]
+        if not x.get("skillName") or x["skillName"] != y.get("skillName"):
+            result.append("skill_unknown_or_changed")
+            continue
+        before, after = change["before"], change["after"]
+        u, v = x.get("skillValueDesc"), y.get("skillValueDesc")
+        if (occurs(u, before) and not occurs(u, after)
+                and occurs(v, after) and not occurs(v, before)):
+            result.append("transition")
+        else:
+            result.append("unresolved")
+    return result
+
+def pinned_pair():
+    root = Path("app/src/main/assets")
+    def data(name):
+        obj = json.loads((root/name).read_text(encoding="utf8"))
+        if any(obj.get(k) != v for k, v in dict(setId="19", productId="jcc_cn",
+                region="CN", gamePatch="19.2d", locale="zh_CN").items()):
+            raise ValueError("Local scope changed")
+        return obj
+    expected = {x["name"] for x in data("s19_champions_zh_cn.json")["data"]}
+    changes = [c for c in data("s19_19_2d_balance_overrides_zh_cn.json")["changes"]
+               if c["category"] == "champion"]
+    if len(expected) != 94 or len(changes) != 14:
+        raise ValueError("Review changed reference set")
+    print("RESEARCH_ONLY mode19/S20; no import, no inferred season mapping")
+    versions = {}
+    for ver in ("19.19.4", "19.19.3"):
+        path = f"19/{ver}-S20/chess.js"
+        try:
+            versions[ver] = audit_hero({"mode": "19", "version": ver, "herourl": path},
+                                       expected, changes)
+        except (OSError, RuntimeError, ValueError) as exc:
+            print("MISSING_VERSION", ver, type(exc).__name__, flush=True)
+    if len(versions) != 2:
+        raise RuntimeError("Comparison incomplete")
+    results = compare_vectors(versions["19.19.3"], versions["19.19.4"], changes)
+    print("PAIRED_VECTOR_EVIDENCE", dict(Counter(results)),
+          "unresolved_ordinals", [i+1 for i, v in enumerate(results) if v != "transition"])
+    print("NO_ATTRIBUTE_OR_GAME_VERSION_INFERENCE")
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--pinned-pair"]:
+        pinned_pair()
+    else:
+        main(date.fromisoformat(sys.argv[1]), "--default-crosscheck" in sys.argv[2:])
