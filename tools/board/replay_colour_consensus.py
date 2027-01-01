@@ -9,6 +9,7 @@ from zipfile import ZipFile
 import numpy as np
 from PIL import Image
 
+from colour_votes import decide
 from replay_cross_slot import (ARCHIVE, SHA, CROSS, NEG, REF, features, similarity,
                                frame, probe, segmented_score, extract_body)
 from replay_cross_slot_robustness import NATIVE_CONTROLS, MOTION
@@ -36,30 +37,55 @@ def encode(body):
             pool(green, blue, g-b), pool(cyan, .2*(g-b)))
 
 
-def vote(q, gallery, index):
-    scores = sorted(((similarity(q[index], vec[index]), name)
-                     for name, vec in gallery.items()), reverse=True)
-    if scores[0][0] >= .50 and scores[0][0] - scores[1][0] >= .15:
-        return scores[0][1]
-    return None
-
-
 def classify(q, gallery):
     if q is None or len(gallery) != len(REF) or any(v is None for v in gallery.values()):
         return None, None
-    base = vote(q, gallery, 0)
-    if base is not None:
-        return base, base
-    # Fallback requires both channels of a pair to independently pass.
-    choices = set()
-    for i, j in ((1, 2), (3, 4)):
-        first = vote(q, gallery, i)
-        if first is not None and first == vote(q, gallery, j):
-            choices.add(first)
-    return None, next(iter(choices)) if len(choices) == 1 else None
+
+    def scores(index):
+        return {name: similarity(q[index], vec[index]) for name, vec in gallery.items()}
+    return decide(scores)
 
 
-def replay(native, more, width):
+def withheld(get, gallery):
+    """Replace the expected identity with a foreign visual control, never a duplicate."""
+    controls = [(f, get(f, ns[0], x, y)) for f, x, y, _, ns in NATIVE_CONTROLS]
+    for group, tracks in (("cross", CROSS), ("motion", MOTION), ("extra", EXTRA_POS)):
+        attempted = skipped = 0
+        presence = Counter()
+        errors = [set(), set()]
+        counts = [Counter(), Counter()]
+        for folder, x, y, label, ns in tracks:
+            if label not in gallery:
+                raise ValueError("Unlabelled withheld query")
+            absent = {name: vec for name, vec in gallery.items() if name != label}
+            for n in ns:
+                q = get(folder, n, x, y)
+                for control, vector in controls:
+                    if control == folder:
+                        continue
+                    if q is None or vector is None or any(v is None for v in absent.values()):
+                        skipped += 1
+                        continue
+                    attempted += 1
+                    # Paired positive control: keep target, replace a different
+                    # entry in reference order using exactly the same distractor.
+                    known = dict(gallery)
+                    del known[next(iter(absent))]
+                    known["other"] = vector
+                    positive = classify(q, known)[1]
+                    presence["unknown" if positive is None else
+                             "correct" if positive == label else "error"] += 1
+                    results = classify(q, {**absent, "other": vector})
+                    for k, guessed in enumerate(results):
+                        if guessed is not None:
+                            errors[k].add((folder, n, x, y))
+                            counts[k][label, guessed] += 1
+        print(group, "withheld", attempted, "skipped", skipped,
+              "known", dict(presence), "unique queries accepted", [len(e) for e in errors], "by pair",
+              [dict(c) for c in counts], flush=True)
+
+
+def replay(native, more, width, stress=False):
     @lru_cache(maxsize=24)
     def read(folder, n):
         im = frame(native if folder.startswith("t") else more, folder, n, width)
@@ -75,6 +101,12 @@ def replay(native, more, width):
 
     gallery = {name: get(f, n, x, y) for f, n, x, y, name in REF}
     print(width, "references", sum(v is not None for v in gallery.values()))
+    if stress:
+        if any(v is None for v in gallery.values()):
+            print("withheld: incomplete reference gallery")
+            return
+        withheld(get, gallery)
+        return
     tested = set()
     for group, tracks in (("cross", CROSS), ("motion", MOTION),
                           ("controls", NEG+NATIVE_CONTROLS), ("extra_positive", EXTRA_POS),
@@ -96,9 +128,9 @@ def replay(native, more, width):
 
 
 if __name__ == "__main__":
-    a, b = map(Path, sys.argv[1:])
+    a, b = map(Path, sys.argv[1:3])
     if sha256(a.read_bytes()).hexdigest() != SHA or sha256(b.read_bytes()).hexdigest() != ARCHIVE:
         raise SystemExit("Expected 18359981046 and 18205172072")
     with ZipFile(a) as native, ZipFile(b) as more:
         for width in (1280, 1600, 640):
-            replay(native, more, width)
+            replay(native, more, width, stress="--withheld" in sys.argv[3:])
