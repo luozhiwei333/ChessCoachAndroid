@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"data"))
 from audit_jcc_official_schema import (active_tabs, named_tab, schema_evidence,
     group_stars, signature, roster_matches, historic_stats, trait_names, anchor_check,
-    display_schema_evidence, display_ui_evidence, fetch, SOURCES)
+    display_schema_evidence, display_ui_evidence, fetch, SOURCES, star_audit, STAT_FIELDS)
 
 
 def hero(name, species="1", job="-1", price="5"):
@@ -165,6 +165,40 @@ class OfficialSchemaTest(unittest.TestCase):
         self.assertEqual(historic_stats(g,[("x","Unique","initHP",100),
             ("x","Unique","initHP",150),("x","Same","initHP",100)]),
             ["match","different","name_ambiguous"])
+
+
+class StarAuditTest(unittest.TestCase):
+    def rows(self):
+        rows = {i: dict.fromkeys(STAT_FIELDS, "1") for i in range(1, 5)}
+        rows[1]["sellPrice"] = "7"
+        rows[1]["price"] = "5"
+        for i, value in enumerate((45, 68, 101, 135), 1):
+            rows[i]["initAttackDamage"] = value
+        return rows
+
+    def test_rounding_uses_observed_second_and_display_cost(self):
+        changed, counts = star_audit({"a": self.rows()})
+        self.assertEqual(1, counts["initAttackDamage", "second", "7", "match"])
+        self.assertEqual(1, counts["initAttackDamage", "direct_third", "7", "match"])
+        self.assertEqual(1, counts["initAttackDamage", "from_second", "7", "different"])
+        self.assertEqual(1, changed["initAttackDamage", 3])
+        self.assertEqual(6, sum(counts.values()))
+
+    def test_zero_is_not_a_scaling_match(self):
+        rows = self.rows()
+        for row in rows.values():
+            row["initAttackDamage"] = 0
+        _, counts = star_audit({"a": rows})
+        self.assertEqual(3, sum(v for k, v in counts.items() if k[-1] == "zero_base"))
+
+    def test_all_fields_and_stars_required(self):
+        for bad in (None, -1, False, "NaN", "inf"):
+            rows = self.rows()
+            rows[4]["armor"] = bad
+            with self.assertRaises(ValueError):
+                star_audit({"a": rows})
+        with self.assertRaises(ValueError):
+            star_audit({"a": {1: self.rows()[1]}})
 
 
 if __name__ == "__main__":

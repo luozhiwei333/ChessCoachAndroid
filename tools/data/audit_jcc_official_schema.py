@@ -3,6 +3,7 @@ No raw source data exported, no runtime import, no client patch inference.
 All official sources below were retrieved as public URLs on 2027-01-01.
 """
 from collections import Counter
+from fractions import Fraction
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -229,6 +230,56 @@ def roster_matches(local, groups, race, job, cost_field="price"):
             result[row["id"]] = ids[0]
     return result
 
+def star_audit(groups):
+    """Compare hypotheses on observed rows only. Never fill in missing stats."""
+    if not groups:
+        raise ValueError("Missing groups")
+    changed = Counter()
+    counts = Counter()
+    for rows in groups.values():
+        if set(rows) != {1, 2, 3, 4}:
+            raise ValueError("Incomplete star group")
+        cost = str(rows[1].get("sellPrice"))
+        if cost not in {"1", "2", "3", "4", "5", "7"}:
+            raise ValueError("Unexpected display cost")
+        for field in STAT_FIELDS:
+            values = [rows[i].get(field) for i in range(1, 5)]
+            if not all(numeric(v) for v in values):
+                raise ValueError("Invalid stat")
+            a, b, c, d = (Fraction(str(v)) for v in values)
+            for level, (left, right) in enumerate(((a,b), (b,c), (c,d)), 1):
+                changed[field, level] += int(left != right)
+            if field not in ("initHP", "initAttackDamage"):
+                continue
+            factor = Fraction(9, 5) if field == "initHP" else Fraction(3, 2)
+            # Both third-star hypotheses use round-half-up on the final product.
+            for method, base, prediction, actual in (
+                ("second", a, a * factor, b),
+                ("direct_third", a, a * factor * factor, c),
+                ("from_second", b, b * factor, c),
+            ):
+                if base == 0:
+                    result = "zero_base"
+                elif int(prediction + Fraction(1, 2)) == actual:
+                    result = "match"
+                else:
+                    result = "different"
+                counts[field, method, cost, result] += 1
+    return changed, counts
+
+
+def report_stars(groups):
+    if len(groups) != 94:
+        raise ValueError("Pinned catalogue incomplete")
+    changed, counts = star_audit(groups)
+    for field in STAT_FIELDS:
+        print("STAR_CHANGED", field, [changed[field, i] for i in (1, 2, 3)])
+    for field, method, cost in sorted({key[:3] for key in counts}):
+        print("STAR_HYPOTHESIS", field, method, "display_cost", cost,
+              "match_diff_zero", [counts[field, method, cost, status]
+                                  for status in ("match", "different", "zero_base")])
+
+
 def historic_stats(groups, references=ANNOUNCED):
     by_name = {}
     for rows in groups.values():
@@ -298,6 +349,7 @@ def main(root=Path(".")):
     variants = [x for x in local if x["name"].startswith("阿卡丽（")]
     print("AKALI_TRAIT_DISAMBIGUATION",sum(r["id"] in mapped for r in variants),"of",len(variants),
           "distinct_source_entities",len({mapped[r["id"]] for r in variants if r["id"] in mapped}))
+    report_stars(groups)
     stats = historic_stats(groups)
     print("HISTORIC_STAR1_FIELD_CHECK",dict(Counter(stats)),"total",len(stats))
     print("RESEARCH_ONLY; source namespace distinct from local S19 label; not patch equivalence; no import")
