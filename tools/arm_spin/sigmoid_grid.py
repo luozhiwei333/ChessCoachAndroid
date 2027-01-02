@@ -7,6 +7,11 @@ import onnx
 import onnxruntime as ort
 from onnx import helper
 
+if __package__:
+    from .grid_digest import Block, parse_report
+else:
+    from grid_digest import Block, parse_report
+
 SHAPE = (1, 1, 480, 1088)
 SCALE = 8192
 
@@ -34,16 +39,19 @@ def measure():
     session = ort.InferenceSession(model, options, providers=["CPUExecutionProvider"])
     print(platform.system(), platform.machine(), ort.__version__, digest)
     ticks = np.arange(np.prod(SHAPE)) - np.prod(SHAPE) // 2
-    scan(session, ticks.astype(np.float32) / SCALE)
+    blocks = [scan(session, ticks.astype(np.float32) / SCALE, name="coarse")]
     # Consecutive binary32 values on both sides of sigmoid saturation.
     start, stop = np.array([14, 20], dtype=np.float32).view(np.uint32).tolist()
-    for offset in range(start, stop, ticks.size):
+    for index, offset in enumerate(range(start, stop, ticks.size)):
         bits = np.arange(offset, offset + ticks.size, dtype=np.uint32)
-        for sign in (-1, 1):
-            scan(session, sign * bits.view(np.float32), min(stop - offset, ticks.size))
+        for sign, suffix in ((-1, "n"), (1, "p")):
+            blocks.append(scan(session, sign * bits.view(np.float32),
+                               min(stop - offset, ticks.size), f"dense{index:02d}{suffix}"))
+    for block in parse_report(";".join(b.wire() for b in blocks)):
+        print("GRID_DIGEST_V1", block.wire())
 
 
-def scan(session, x, count=None):
+def scan(session, x, count=None, name="coarse"):
     reference = 1 / (1 + np.exp(-x.astype(np.float64)))
     baseline = None
     for shift in (0, 0, 1, 7):
@@ -66,6 +74,15 @@ def scan(session, x, count=None):
             print("sampled extrema (not continuous)", *map(float, (
                 x[mask].min(), x[mask].max(), y[mask].min(), y[mask].max())),
                 "reference_inside", ((reference[mask] > 0) & (reference[mask] < 1)).sum())
+            if not ((reference[mask] > 0) & (reference[mask] < 1)).all():
+                raise ValueError("Out-of-range reference")
+    # Valid prefix only; IEEE-754 float32 bits in fixed little-endian order.
+    # One range byte per element: 0=in range, 1=negative, 2=above one.
+    digest = lambda value: hashlib.sha256(value).hexdigest()
+    ranges = neg.astype(np.uint8) + 2 * high.astype(np.uint8)
+    return Block(name, y.size, int(neg.sum()), int(high.sum()),
+                 digest(x.astype("<f4", copy=False).tobytes()),
+                 digest(y.astype("<f4", copy=False).tobytes()), digest(ranges.tobytes()))
 
 
 if __name__ == "__main__":

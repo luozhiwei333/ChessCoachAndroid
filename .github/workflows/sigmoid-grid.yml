@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/sigmoid-grid.yml'
       - 'tools/arm_spin/sigmoid_grid.py'
+      - 'tools/arm_spin/grid_digest.py'
+      - 'tools/tests/test_grid_digest.py'
 permissions:
   contents: read
 jobs:
@@ -20,11 +22,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          sparse-checkout: tools/arm_spin
+          sparse-checkout: |
+            tools/arm_spin
+            tools/tests
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: >-
           python -m pip install --only-binary=:all: numpy==2.2.6 onnx==1.17.0 onnxruntime==1.21.1
+      - run: python -m unittest tools.tests.test_grid_digest
       - name: Measure only (RANGE_REJECTED remains a rejection)
         run: python tools/arm_spin/sigmoid_grid.py

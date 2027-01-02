@@ -9,6 +9,9 @@ import android.app.Instrumentation
 import android.os.Build
 import android.os.Bundle
 import java.nio.FloatBuffer
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.security.MessageDigest
 
 /** x86 emulator only. Locate a range defect without accepting any invalid model outputs. */
 class TailInstrumentation : Instrumentation() {
@@ -44,7 +47,12 @@ class TailInstrumentation : Instrumentation() {
         var high = 0
     }
 
-    private fun scan(x: FloatArray, count: Int, stats: Counts) {
+    private fun fingerprint(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+            "%02x".format(it.toInt() and 255)
+        }
+
+    private fun scan(x: FloatArray, count: Int, stats: Counts, name: String): String {
         val baseline = compute("tail.onnx", x, shape)
         check(baseline.all { it.isFinite() })
         for (shift in intArrayOf(0, 1, 7)) {
@@ -54,27 +62,45 @@ class TailInstrumentation : Instrumentation() {
                 check(y[(i + shift) % x.size].toRawBits() == baseline[i].toRawBits())
             }
         }
+        val input = ByteBuffer.allocate(count * 4).order(ByteOrder.LITTLE_ENDIAN)
+        val output = ByteBuffer.allocate(count * 4).order(ByteOrder.LITTLE_ENDIAN)
+        val ranges = ByteArray(count)
+        var neg = 0
+        var high = 0
         for (i in 0 until count) {
             val value = baseline[i]
+            input.putInt(x[i].toRawBits())
+            output.putInt(value.toRawBits())
             if (value < 0f || value > 1f) {
                 val ref = 1.0 / (1.0 + Math.exp(-x[i].toDouble()))
                 check(ref > 0.0 && ref < 1.0)
-                if (value < 0f) stats.negative++ else stats.high++
+                if (value < 0f) {
+                    neg++
+                    ranges[i] = 1
+                } else {
+                    high++
+                    ranges[i] = 2
+                }
             }
         }
         stats.total += count
+        stats.negative += neg
+        stats.high += high
+        return listOf(name, count.toString(), neg.toString(), high.toString(),
+            fingerprint(input.array()), fingerprint(output.array()), fingerprint(ranges)).joinToString(":")
     }
 
-    private fun grid(logits: FloatArray, tail: FloatArray): String {
+    private fun grid(logits: FloatArray, tail: FloatArray): Pair<String, List<String>> {
         val size = logits.size
         val coarse = Counts()
-        scan(FloatArray(size) { (it - size / 2) / 8192f }, size, coarse)
+        val blocks = mutableListOf(scan(FloatArray(size) { (it - size / 2) / 8192f }, size, coarse, "coarse"))
         val dense = Counts()
         val end = 20f.toRawBits()
-        for (base in 14f.toRawBits() until end step size) {
+        for ((index, base) in (14f.toRawBits() until end step size).withIndex()) {
             for (sign in intArrayOf(-1, 1)) {
                 val x = FloatArray(size) { Float.fromBits(base + it) * sign }
-                scan(x, minOf(end - base, size), dense)
+                val name = "dense" + index.toString().padStart(2, '0') + if (sign < 0) "n" else "p"
+                blocks.add(scan(x, minOf(end - base, size), dense, name))
             }
         }
         check(coarse.total == 522240 && dense.total == 8388608)
@@ -86,9 +112,10 @@ class TailInstrumentation : Instrumentation() {
         check(replay.all { it.isFinite() })
         val same = bad.indices.count { replay[it].toRawBits() == tail[bad[it]].toRawBits() }
         val inside = bad.count { logits[it] <= -14f && logits[it] > -20f }
-        return "coarse_neg=${coarse.negative} coarse_high=${coarse.high} " +
+        val summary = "coarse_neg=${coarse.negative} coarse_high=${coarse.high} " +
             "dense_neg=${dense.negative} dense_high=${dense.high} " +
             "tail_bad=${bad.size} in_negative_band=$inside replay_same=$same"
+        return Pair(summary, blocks.toList())
     }
 
     override fun onStart() {
@@ -114,7 +141,8 @@ class TailInstrumentation : Instrumentation() {
         val measurement = grid(logits, tail)
         finish(Activity.RESULT_OK, Bundle().apply {
             putString("location", report)
-            putString("grid", measurement)
+            putString("grid", measurement.first)
+            measurement.second.forEachIndexed { index, block -> putString("grid_digest_$index", block) }
         })
     }
 }

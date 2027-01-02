@@ -230,6 +230,20 @@ jobs:
           assert a+b <= 522240 and c+d <= 8388608
           assert inside <= bad and same <= bad and bad == int(dict(p.split("=") for p in report.split())["tail_neg"])
           print("X86_GRID_ONLY", "RANGE_REJECTED" if a+b+c+d else "GRID_IN_RANGE", grid)
+          from tools.arm_spin.grid_digest import parse_report, manifest, counts
+          prefix = "INSTRUMENTATION_RESULT: grid_digest_"
+          records = [line[len(prefix):] for line in lines if line.startswith(prefix)]
+          assert len(records) == len(list(manifest()))
+          keyed = {}
+          for entry in records:
+              index, wire = entry.split("=", 1)
+              assert re.fullmatch(r"0|[1-9][0-9]*", index) and int(index) not in keyed
+              keyed[int(index)] = wire
+          assert set(keyed) == set(range(len(list(manifest()))))
+          blocks = parse_report(";".join(keyed[i] for i in range(len(keyed))))
+          assert counts(blocks) == (a,b,c,d)
+          for block in blocks:
+              print("GRID_DIGEST_V1", block.wire())
           PY
       - name: Remove temporary builds and models
         if: always()
