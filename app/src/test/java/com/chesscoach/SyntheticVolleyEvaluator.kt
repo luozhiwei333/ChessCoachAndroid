@@ -19,10 +19,12 @@ internal class SyntheticVolleyEvaluator(
     enum class DamagePattern { SINGLE, TARGET_ADJACENT_HALF }
     enum class ReachConvention { INCLUSIVE, EXCLUSIVE }
     enum class FirstVolley { IMMEDIATE, END_OF_FIRST_INTERVAL }
+    enum class RowOffset { ODD_RIGHT, EVEN_RIGHT }
     data class Rules(val targeting: TargetPolicy = TargetPolicy.NEAREST,
                      val reach: ReachConvention = ReachConvention.INCLUSIVE,
                      val firstVolley: FirstVolley = FirstVolley.IMMEDIATE,
-                     val damagePattern: DamagePattern = DamagePattern.SINGLE)
+                     val damagePattern: DamagePattern = DamagePattern.SINGLE,
+                     val rowOffset: RowOffset = RowOffset.ODD_RIGHT)
 
     data class Stats(val hp: Int, val damage: Int, val reach: Int, val interval: Int) {
         init {
@@ -50,11 +52,16 @@ internal class SyntheticVolleyEvaluator(
         })
     }
 
-    // Odd-row offset hex grid on 8x7. Distance is symmetric under side exchange.
+    // Both 8x7 projections preserve distance under side exchange.
+    private fun axialQ(row: Int, col: Int): Int = when (rules.rowOffset) {
+        RowOffset.ODD_RIGHT -> col - row / 2
+        RowOffset.EVEN_RIGHT -> col - (row + 1) / 2
+    }
+
     private fun across(a: BoardPosition, b: BoardPosition): Int {
         val ra = 4 + a.row
         val rb = 3 - b.row
-        val dq = a.column - ra / 2 - (6 - b.column - rb / 2)
+        val dq = axialQ(ra, a.column) - axialQ(rb, 6 - b.column)
         val dr = ra - rb
         return (abs(dq) + dr + abs(dq + dr)) / 2
     }
@@ -65,7 +72,7 @@ internal class SyntheticVolleyEvaluator(
         fun axial(p: BoardPosition): Pair<Int, Int> {
             val row = if (left) 4 + p.row else 3 - p.row
             val col = if (left) p.column else 6 - p.column
-            return (col - row / 2) to row
+            return axialQ(row, col) to row
         }
         val (aq, ar) = axial(a)
         val (bq, br) = axial(b)
