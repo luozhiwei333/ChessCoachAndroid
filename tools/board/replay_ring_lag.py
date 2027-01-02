@@ -14,8 +14,8 @@ SIZE = WIDTH * 208 * 3
 HZ = 4
 
 
-def observe(rgb):
-    """Return a row, icon and numeral appearance for a single visible yellow ring."""
+def ring_candidates(rgb):
+    """Return all probe-supported rows, not a claim that a ring is visible or owned."""
     if len(rgb) != SIZE:
         raise ValueError("Truncated ring crop")
 
@@ -40,6 +40,12 @@ def observe(rgb):
         if min(support) >= 10:
             found.append((row, patch((1512,cy-18,1552,cy+18)),
                           patch((1449,cy-11,1498,cy+12))))
+    return found
+
+
+def observe(rgb):
+    """Return a row, icon and numeral appearance for a single visible yellow ring."""
+    found = ring_candidates(rgb)
     return found[0] if len(found) == 1 else None
 
 
@@ -47,13 +53,38 @@ def corr(a,b):
     return similarity((True,a), (True,b))
 
 
-def classify(observed, old, new):
-    if not observed or min(corr(observed[1], v[1]) for v in (old,new)) < .85:
-        return "?"
+def classify_reason(observed, old, new):
+    """Keep the original gates; record the first unmet gate without guessing a cause."""
+    if not observed:
+        return "?", "NO_UNIQUE_RING"
+    if min(corr(observed[1], v[1]) for v in (old,new)) < .85:
+        return "?", "ICON_MISMATCH"
     a,b = (corr(observed[2], v[2]) for v in (old,new))
-    if max(a,b) < .85 or abs(a-b) < .12:
-        return "?"
-    return "A" if a>b else "B"
+    if max(a,b) < .85:
+        return "?", "NUMERAL_LOW_SIMILARITY"
+    if abs(a-b) < .12:
+        return "?", "NUMERAL_AMBIGUOUS"
+    return ("A" if a>b else "B"), "MATCH"
+
+
+def classify(observed, old, new):
+    return classify_reason(observed, old, new)[0]
+
+
+def trace_sample(candidates, old, new):
+    """Only return anonymous candidate-row and gate information, never image data."""
+    rows = tuple(row for row, _, _ in candidates)
+    if len(candidates) != 1:
+        return "?", "NO_RING_SUPPORT" if not candidates else "MULTIPLE_RING_SUPPORT", rows
+    state, reason = classify_reason(candidates[0], old, new)
+    return state, reason, rows
+
+
+def trace_runs(samples, old, new):
+    """Run lengths preserve ordering and every unknown; row movement is not identity."""
+    return [(state, reason, rows, len(list(group)))
+            for (state, reason, rows), group in groupby(
+                trace_sample(candidates, old, new) for candidates in samples)]
 
 
 def confirmed(states):
@@ -64,14 +95,19 @@ def confirmed(states):
     return None if start < 0 else start+HZ
 
 
-def series(source, start, count):
+def candidate_series(source, start, count):
     raw = subprocess.check_output([
         "ffmpeg", "-v", "error", "-nostdin", "-xerror", "-ss", str(start),
         "-i", str(source), "-map", "0:v:0", "-an", "-frames:v", str(count),
         "-vf", "fps=4,crop=160:208:1432:64", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"])
     if len(raw) != count * SIZE:
         raise ValueError("Incomplete window")
-    return [observe(raw[i:i+SIZE]) for i in range(0,len(raw),SIZE)]
+    return [ring_candidates(raw[i:i+SIZE]) for i in range(0,len(raw),SIZE)]
+
+
+def series(source, start, count):
+    return [found[0] if len(found) == 1 else None
+            for found in candidate_series(source, start, count)]
 
 
 def main(source):
@@ -89,10 +125,13 @@ def main(source):
             print("RING_REF_UNKNOWN", s, "before", bool(old), "after", bool(new))
             continue
         start = e-10
-        states = "".join(classify(obs,old,new) for obs in series(source,start,21*HZ))
+        samples = candidate_series(source,start,21*HZ)
+        trace = trace_runs(samples, old, new)
+        states = "".join(state * count for state, _, _, count in trace)
         runs = [(state,len(list(g))) for state,g in groupby(states)]
         print("RING4", s, old[0], new[0], start, runs, "confirmed_tick", confirmed(states),
               flush=True)
+        print("RING_TRACE4", s, start, trace, flush=True)
 
 
 if __name__ == "__main__":
