@@ -11,6 +11,9 @@ on:
       - 'tools/diagnostics/test_sigmoid_invalid_only_hypothesis.py'
       - 'tools/diagnostics/replay_invalid_only_detector.py'
       - 'tools/diagnostics/test_replay_invalid_only_detector.py'
+      - 'tools/diagnostics/replay_full_candidate_detector.py'
+      - 'tools/diagnostics/test_replay_full_candidate_detector.py'
+      - 'tools/android-full-det-parity/full_candidate_graph.py'
 permissions:
   contents: read
   actions: read
@@ -29,12 +32,13 @@ jobs:
           sparse-checkout: |
             tools/arm_spin
             tools/diagnostics
+            tools/android-full-det-parity
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: >-
           python -m pip install --only-binary=:all: numpy==2.2.6 onnx==1.17.0 onnxruntime==1.21.1 opencv-python-headless==4.11.0.86 Pillow==13.0.0
-      - run: python -m unittest tools.diagnostics.test_sigmoid_stable_candidate tools.diagnostics.test_sigmoid_invalid_only_hypothesis tools.diagnostics.test_replay_invalid_only_detector
+      - run: python -m unittest tools.diagnostics.test_sigmoid_stable_candidate tools.diagnostics.test_sigmoid_invalid_only_hypothesis tools.diagnostics.test_replay_invalid_only_detector tools.diagnostics.test_replay_full_candidate_detector
       - name: Measure synthetic graph only; never deploy or lower acceptance
         run: python -m tools.diagnostics.sigmoid_stable_candidate
       - name: Measure invalid-only synthetic hypothesis, keeping original rejection
@@ -54,3 +58,7 @@ jobs:
           curl -fsSL --retry 2 --connect-timeout 30 --max-time 180 \
             'https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx/resolve/28fe5895c24fd108c19eb3e8479f4ab385fbfc62/inference.onnx' -o "$D/det.onnx"
           python -m tools.diagnostics.replay_invalid_only_detector "$D/native.zip" "$D/det.onnx"
+          mkdir "$D/full"
+          cp "$D/det.onnx" "$D/full/inference.onnx"
+          PYTHONPATH="$GITHUB_WORKSPACE" python tools/android-full-det-parity/full_candidate_graph.py "$D/full"
+          python -m tools.diagnostics.replay_full_candidate_detector "$D/native.zip" "$D/full"
