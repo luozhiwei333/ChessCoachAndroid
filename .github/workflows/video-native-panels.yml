@@ -1,0 +1,43 @@
+name: Review panel icons at source frame rate
+on:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/video-native-panels.yml'
+      - 'tools/board/scan_native_panels.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Ensure source decoder
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Scan pinned original for detail panels
+        shell: bash
+        run: |
+          set -euo pipefail
+          url='https://github.com/luozhiwei333/ChessCoachAndroid/releases/download/video-test-2026-12-29/Screenrecording_20261229_140022_com.tencent.jkchess.mp4'
+          source="$RUNNER_TEMP/match.mp4"
+          trap 'rm -f "$source"' EXIT
+          curl -fsSL --retry 2 --retry-delay 60 --connect-timeout 30 "$url" -o "$source"
+          python3 tools/board/scan_native_panels.py "$source" "$RUNNER_TEMP/stat-panels"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jcc-panels-all-frames
+          path: ${{ runner.temp }}/stat-panels
+          if-no-files-found: error
+          retention-days: 2
