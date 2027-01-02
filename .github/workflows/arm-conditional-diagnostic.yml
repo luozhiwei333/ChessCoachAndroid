@@ -1,0 +1,100 @@
+name: Build isolated ARM64 conditional detector diagnostic (no deployment)
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/arm-conditional-diagnostic.yml'
+      - 'tools/arm-conditional-diagnostic/**'
+      - 'tools/diagnostics/parse_arm_conditional.py'
+      - 'tools/tests/test_parse_arm_conditional.py'
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: true
+      - run: python3 -m unittest tools.tests.test_parse_arm_conditional
+      - name: Stage only pinned public graphs and synthetic input source
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/arm-conditional"
+          cp -a tools/arm-conditional-diagnostic/project "$D"
+          mkdir -p "$D/libs" "$D/src/main/assets/models"
+          test "$(git hash-object tools/arm_spin/project/src/main/java/com/chesscoach/armspin/SpinInputs.java)" = 00d04103f6e7bb767cac4e585c5170c731c835c4
+          cp tools/arm_spin/project/src/main/java/com/chesscoach/armspin/SpinInputs.java "$D/src/main/java/com/chesscoach/armspin/"
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 180 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.21.1/onnxruntime-android-1.21.1.aar -o "$D/libs/ort.aar"
+          echo "30e594a4b9246fe3ca25768570e90f71e6d33ceb7b7dd72f92dcd7c267611d3f  $D/libs/ort.aar" | sha256sum -c -
+          M="$D/src/main/assets/models"
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 180 https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx/resolve/28fe5895c24fd108c19eb3e8479f4ab385fbfc62/inference.onnx -o "$M/inference.onnx"
+          python3 -m pip install --only-binary=:all: numpy==2.2.6 onnx==1.17.0 onnxruntime==1.21.1 opencv-python-headless==4.11.0.86 Pillow==13.0.0
+          PYTHONPATH="$GITHUB_WORKSPACE" python3 tools/android-full-det-parity/full_candidate_graph.py "$M"
+          python3 - "$D/libs/ort.aar" <<'PY'
+          import sys
+          from pathlib import Path
+          from tools.arm_spin.native_check import ORT,verify
+          verify(Path(sys.argv[1]),ORT)
+          PY
+      - name: Build and verify independent ARM64 APK (compile only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/arm-conditional"
+          gradle --no-daemon --no-build-cache -p "$D" assembleDebug
+          APK="$(find "$D/build/outputs/apk/debug" -maxdepth 1 -name '*.apk' -type f)"
+          test -f "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          SIGN="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          "$SIGN" verify "$APK"
+          "$AAPT" dump badging "$APK" > "$D/pkg"
+          grep -F "package: name='com.chesscoach.armconditional' versionCode='1' versionName='1.0-diagnostic'" "$D/pkg"
+          grep -F "launchable-activity: name='com.chesscoach.armspin.ConditionalProbeActivity'" "$D/pkg"
+          "$AAPT" dump permissions "$APK" > "$D/permissions"
+          ! grep -Eq '(^|[[:space:]])uses-permission' "$D/permissions" || exit 1
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$D/xml"
+          ! grep -Eq 'E: (uses-permission|permission|queries|activity-alias|receiver|service|instrumentation|provider)' "$D/xml" || exit 1
+          test "$(grep -c 'E: activity (' "$D/xml")" = 1
+          python3 - "$APK" <<'PY'
+          import sys,hashlib,zipfile
+          from pathlib import Path
+          from tools.arm_spin.native_check import ORT,verify
+          from tools.diagnostics.replay_full_candidate_detector import MODELS
+          apk=Path(sys.argv[1])
+          verify(apk,ORT,apk=True)
+          expected={"assets/models/"+name:sha for name,sha in MODELS.items()}
+          with zipfile.ZipFile(apk) as z:
+              names=z.namelist()
+              assert len(names)==len(set(names))
+              assert {n for n in names if n.startswith("assets/") and not n.endswith("/")}==set(expected)
+              for n,d in expected.items():assert hashlib.sha256(z.read(n)).hexdigest()==d
+          print("ARM_CONDITIONAL_APK_COMPILE_ONLY_VERIFIED",apk.stat().st_size,"permissions=0 assets=4")
+          PY
+          mkdir -p "$D/output"
+          cp "$APK" "$D/output/ARM64-conditional-detector-diagnostic.apk"
+          sha256sum "$D/output/ARM64-conditional-detector-diagnostic.apk"
+      - name: Preserve optional separate diagnostic APK for later device validation
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARM64-conditional-detector-diagnostic
+          path: ${{ runner.temp }}/arm-conditional/output/ARM64-conditional-detector-diagnostic.apk
+          if-no-files-found: error
+          retention-days: 21
+      - name: Remove temporary project and models
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/arm-conditional"
