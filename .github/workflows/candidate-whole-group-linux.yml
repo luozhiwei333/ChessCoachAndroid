@@ -1,0 +1,113 @@
+name: Offline candidate whole-group replay on native Linux x64 and ARM64
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/candidate-whole-group-linux.yml'
+      - 'tools/bench/replay_candidate_whole_group_scope.py'
+      - 'tools/tests/test_candidate_whole_group_scope.py'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: candidate-whole-group-linux-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline-cpu:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify exact previously reviewed source closure and synthetic schedule
+        shell: bash
+        run: |
+          set -euo pipefail
+          while read -r sha path; do
+            test "$(git hash-object "$path")" = "$sha"
+          done <<'PINS'
+          2c228d2229df7899359e92ddcb15ff45c14439b5 tools/shop/score_full_frame_roi.py
+          390ab12baf338af69ed36763deb75e3bc3053908 tools/shop/score_shop_ocr.py
+          7a0647c0619e51ceffb0f745dc5182fd608928cb tools/shop/score_same_width_batch.py
+          152b8b7992fa68ba87f1ac7f97dd76ef9988ea86 tools/hud/score_ocr.py
+          83ef06b58d8827175dc1bf987ea0b473d38a6e9f app/src/main/java/com/paddle/ocr/preprocess/RecognitionWidthPlan.kt
+          cc705eb0a5e9236460648193a9e179b47f4b3424 app/src/main/java/com/paddle/ocr/engine/OCREngine.kt
+          feb56d005c20562e101246b642c43453e4102ecf app/src/main/java/com/paddle/ocr/postprocess/CTCDecoder.kt
+          36825d9e0faeacdeb86c67cb420b879e585c9edb app/src/main/assets/s19_champions_zh_cn.json
+          49cfbc2f8656bdbcf6e1aec84dfbf6a9e3a19d6e tools/bench/replay_whole_group_scope.py
+          c2bbadde3342c9b5b3fa74edab92ee31963fa293 tools/bench/validate_whole_group_report.py
+          PINS
+          python3 tools/bench/replay_whole_group_scope.py --synthetic
+          python3 -m unittest tools.tests.test_candidate_whole_group_scope
+      - name: Install pinned CPU-only Python replay dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: onnx==1.17.0 numpy==1.26.4 onnxruntime==1.21.1 opencv-python-headless==4.10.0.84 Pillow==11.1.0 PyYAML==6.0.2
+      - name: Prepare pinned original dense models in temporary directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/whole-group-scope"
+          M="$D/models"
+          mkdir -p "$M/det" "$M/rec"
+          DET="https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx/resolve/28fe5895c24fd108c19eb3e8479f4ab385fbfc62/inference.onnx"
+          REC="https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/b8f84f0b80c529de40b4fbb3544b84fa7233a513"
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 180 "$DET" -o "$M/det/inference.onnx"
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 180 "$REC/inference.onnx" -o "$M/rec/inference.onnx"
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 120 "$REC/inference.yml" -o "$M/rec/inference.yml"
+          echo "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e  $M/det/inference.onnx" | sha256sum -c -
+          echo "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634  $M/rec/inference.onnx" | sha256sum -c -
+          echo "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1  $M/rec/inference.yml" | sha256sum -c -
+          PYTHONPATH="$GITHUB_WORKSPACE" python3 tools/android-full-det-parity/full_candidate_graph.py "$M/det"
+          cp "$M/det/inference.onnx" "$D/original-det-reference.onnx"
+          mv "$M/det/candidate.onnx" "$M/det/inference.onnx"
+          rm "$M/det/pre.onnx" "$M/det/conditional-tail.onnx"
+          echo "929c56a377baf3c1980a6bdcbf6d5ac0beece38cde287e2823543237e830d4f3  $M/det/inference.onnx" | sha256sum -c -
+      - name: Stage only already authorized derivative archive (exact ID, size, digest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/whole-group-scope"
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18359981046"
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 60 \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$API" -o "$D/meta.json"
+          python3 - "$D/meta.json" <<'PY'
+          import json,sys
+          a=json.load(open(sys.argv[1]))
+          assert a["id"]==18359981046 and a["workflow_run"]["id"]==53036727124
+          assert a["expired"] is False and a["size_in_bytes"]==40706318
+          assert a["digest"]=="sha256:097fbbea4f3e8b73872258caacfded5fba4c038f1507e49f51bb12e420931edc"
+          PY
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 180 \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$API/zip" -o "$D/derivative.zip"
+          echo "097fbbea4f3e8b73872258caacfded5fba4c038f1507e49f51bb12e420931edc  $D/derivative.zip" | sha256sum -c -
+          rm -f "$D/meta.json"
+      - name: Offline replay only (22 native-frame variants, no publication)
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/whole-group-scope"
+          # Script reads only the reviewed frame IDs from ZIP, in memory. All
+          # stdout is bounded counts. Do not emit raw stderr/traceback or datasets.
+          status=0
+          python3 tools/bench/replay_candidate_whole_group_scope.py --archive "$D/derivative.zip" --models "$D/models" > "$D/replay.txt" 2> "$D/replay.err" || status=$?
+          python3 tools/bench/validate_whole_group_report.py "$D/replay.txt" "$status"
+      - name: Remove temporary derivative archive, models and logs
+        if: always()
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/whole-group-scope"
