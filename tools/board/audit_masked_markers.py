@@ -48,7 +48,7 @@ def errors(images, ref, mask):
     return np.sqrt(np.maximum(total, 0)/(3*mask.sum()))
 
 
-def detect_rgb(images, models):
+def rgb_candidates(images, models):
     import numpy as np
     from scipy.ndimage import minimum_filter
     frames = images.astype(np.float32)
@@ -61,7 +61,11 @@ def detect_rgb(images, models):
             # Small subregions also match parts of larger marks. Prefer a larger
             # scale in near ties, never use this ranking bonus to pass the gate.
             hits[t].append((n - float(rms[t, y, x]), int(x+n), int(y+n), n))
-    return list(follow(map(suppress, hits)))
+    return list(map(suppress, hits))
+
+
+def detect_rgb(images, models):
+    return list(follow(rgb_candidates(images, models)))
 
 
 def report(root):

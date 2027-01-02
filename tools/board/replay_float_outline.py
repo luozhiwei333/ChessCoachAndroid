@@ -20,8 +20,8 @@ def suppress(hits):
     return out
 
 
-def follow(frames):
-    """Only large-to-small sequences with unique consecutive correspondence."""
+def segments(frames):
+    """Expose rejected fragments for offline review as well as complete paths."""
     active = []
     for tick, hits in enumerate([*frames, []]):
         edges = [(i, j) for i, path in enumerate(active)
@@ -31,11 +31,18 @@ def follow(frames):
         links = {j: i for i, j in edges
                  if sum(a == i for a, _ in edges) == sum(b == j for _, b in edges) == 1}
         for i, path in enumerate(active):
-            if (i not in links.values() and len(path) >= 3 and path[0][3] >= 21
-                    and path[0][3] - path[-1][3] >= 6):
+            if i not in links.values():
                 yield path
         active = [(active[links[j]] if j in links else []) + [(tick, *p)]
                   for j, p in enumerate(hits)]
+
+
+def accepted(path):
+    return len(path) >= 3 and path[0][3] >= 21 and path[0][3] - path[-1][3] >= 6
+
+
+def follow(frames):
+    return (path for path in segments(frames) if accepted(path))
 
 
 def detect(images, template, threshold=.55):
