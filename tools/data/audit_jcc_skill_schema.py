@@ -141,6 +141,37 @@ def cross_star_literal_evidence(rows):
             "all_segments_stable_three_to_four":lengths_equal and extension==expected}
 
 
+def cross_star_literal_blockers(rows):
+    """Disjoint first blocker for each formerly unique first-star link.
+
+    Diagnose evidence coverage, not why the publisher changed the field.
+    Do not normalize prefixes or promote links rejected by the strict audit.
+    """
+    if set(rows)!={1,2,3,4}:
+        raise ValueError("Incomplete star group")
+    pairs=[unique_literal_pairs(rows[s].get("skillBriefValue"),rows[s].get("skillValueDesc"))
+           for s in (1,2,3,4)]
+    counts=Counter()
+    for i,(di,prefix) in pairs[0].items():
+        for star,other in enumerate(pairs[1:],2):
+            link=other.get(i)
+            if link is None:
+                reason="no_unique_link"
+            elif link[0]!=di:
+                reason="detail_index_changed"
+            elif link[1]!=prefix:
+                reason="prefix_changed"
+            else:
+                continue
+            counts[f"first_star{star}_{reason}"]+=1
+            break
+        else:
+            counts["stable_all_four"]+=1
+    if sum(counts.values())!=len(pairs[0]):
+        raise ValueError("Blocker accounting mismatch")
+    return counts
+
+
 def star_vector_shape(rows):
     data=[vectors(rows[s].get("skillBriefValue")) for s in (1,2,3,4)]
     if any(v is None for v in data):
@@ -169,11 +200,13 @@ def audit(groups):
     per_star={s:Counter() for s in (1,2,3,4)}
     cue_counts=Counter()
     literal_counts=Counter()
+    blocker_counts=Counter()
     for rows in groups.values():
         if set(rows)!={1,2,3,4}:
             raise ValueError("Incomplete star group")
         shapes.update(star_vector_shape(rows))
         literal_counts.update(cross_star_literal_evidence(rows))
+        blocker_counts.update(cross_star_literal_blockers(rows))
         for s,r in rows.items():
             per_star[s].update(detail_association(r.get("skillBriefValue"),r.get("skillValueDesc")))
         cue_counts.update(cues(rows[1].get("skillDesc")))
@@ -182,6 +215,10 @@ def audit(groups):
     print("SKILL_VECTOR_SHAPE_ONLY",dict(sorted(shapes.items())))
     print("PUBLIC_POSITION_CUES_ONLY",dict(sorted(cue_counts.items())))
     print("CROSS_STAR_UNIQUE_LITERAL_ONLY",dict(sorted(literal_counts.items())))
+    if (sum(blocker_counts.values())!=literal_counts["first_star_unique"] or
+        blocker_counts["stable_all_four"]!=literal_counts["stable_four_star_unique"]):
+        raise ValueError("Cross-star aggregate accounting mismatch")
+    print("CROSS_STAR_FIRST_BLOCKER_ONLY",dict(sorted(blocker_counts.items())))
     print("ENGINE_READY",0,"PATCH_MAPPING_UNVERIFIED", "NO_TRAINING_OR_ACTION")
 
 

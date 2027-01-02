@@ -72,3 +72,22 @@ class SkillSchemaTest(TestCase):
         self.assertEqual(0,result["stable_three_to_four"])
         rows[3]["skillValueDesc"]="a 1/2/3|b 4/5/6|c 4/5/6"
         self.assertEqual(0,audit.cross_star_literal_evidence(rows)["stable_four_star_unique"])
+
+    def test_first_blocker_is_disjoint_and_does_not_promote(self):
+        rows={s:{"skillBriefValue":"1/2/3|4/5/6|7/8/9|10/11/12",
+                 "skillValueDesc":"a 1/2/3|b 4/5/6|c 7/8/9|d 10/11/12"}
+              for s in (1,2,3,4)}
+        rows[2]["skillValueDesc"]="a changed 1/2/3|b 4/5/6|c 7/8/9|d 10/11/12"
+        rows[3]["skillValueDesc"]="a 1/2/3|b 4/5/6|c 7/8/9|d 10/11/12|duplicate 4/5/6"
+        rows[4]["skillValueDesc"]="a 1/2/3|b 4/5/6|unparsed|c 7/8/9|d 10/11/12"
+        self.assertEqual({"first_star2_prefix_changed":1,"first_star3_no_unique_link":1,
+                          "first_star4_detail_index_changed":2},audit.cross_star_literal_blockers(rows))
+        self.assertEqual(0,audit.cross_star_literal_evidence(rows)["stable_four_star_unique"])
+
+    def test_stable_count_matches_strict_audit_not_vector_extension(self):
+        rows={s:{"skillBriefValue":"1/2/3|4/5/6", "skillValueDesc":"b 4/5/6|a 1/2/3"}
+              for s in (1,2,3,4)}
+        self.assertEqual({"stable_all_four":2},audit.cross_star_literal_blockers(rows))
+        self.assertEqual(0,audit.cross_star_literal_evidence(rows)["stable_three_to_four"])
+        rows[4]["skillBriefValue"]="1||3"
+        self.assertEqual({"first_star4_no_unique_link":2},audit.cross_star_literal_blockers(rows))
