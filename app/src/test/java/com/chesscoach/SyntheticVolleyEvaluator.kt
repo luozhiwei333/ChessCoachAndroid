@@ -24,7 +24,8 @@ internal class SyntheticVolleyEvaluator(
                      val reach: ReachConvention = ReachConvention.INCLUSIVE,
                      val firstVolley: FirstVolley = FirstVolley.IMMEDIATE,
                      val damagePattern: DamagePattern = DamagePattern.SINGLE,
-                     val rowOffset: RowOffset = RowOffset.ODD_RIGHT)
+                     val rowOffset: RowOffset = RowOffset.ODD_RIGHT,
+                     val interceptCenters: Boolean = false)
 
     data class Stats(val hp: Int, val damage: Int, val reach: Int, val interval: Int) {
         init {
@@ -81,6 +82,29 @@ internal class SyntheticVolleyEvaluator(
         return (abs(dq) + abs(dr) + abs(dq + dr)) / 2 == 1
     }
 
+    // Invented zero-width ray. Rotate into the attacker's local frame for either side.
+    // Only living enemy centres strictly between source and aim can intercept.
+    private fun firstContact(source: BoardPosition, aim: Int, targets: IntRange,
+                             hp: IntArray, cell: (Int) -> BoardPosition): Int {
+        val row = 4 + source.row
+        val q = axialQ(row, source.column)
+        val end = cell(aim)
+        val span = row - (3 - end.row)
+        val dq = axialQ(3 - end.row, 6 - end.column) - q
+        var best = span
+        var hit = aim
+        for (j in targets) {
+            if (hp[j] <= 0) continue
+            val p = cell(j)
+            val step = row - (3 - p.row)
+            if (step < best && (axialQ(3 - p.row, 6 - p.column) - q) * span == dq * step) {
+                best = step
+                hit = j
+            }
+        }
+        return hit
+    }
+
     enum class End { WIN, LOSS, MUTUAL, UNKNOWN }
 
     private fun fight(left: List<Placement>, enemy: Opponent, reverse: Boolean): End {
@@ -127,6 +151,10 @@ internal class SyntheticVolleyEvaluator(
                     }
                 }
                 if (target >= 0) {
+                    if (rules.interceptCenters) {
+                        fun at(k: Int) = if (k < split) left[k].cell else right[k - split].cell
+                        target = firstContact(at(i), target, targets, hp, ::at)
+                    }
                     incoming[target] += unit.damage
                     if (rules.damagePattern == DamagePattern.TARGET_ADJACENT_HALF) {
                         val targetLeft = target < split
