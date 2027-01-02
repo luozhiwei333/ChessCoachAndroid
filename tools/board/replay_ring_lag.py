@@ -33,11 +33,11 @@ def observe(rgb):
 
     found = []
     for row, cy in enumerate((108,167,226), 1):
-        # Five probes on the arc; a neighbouring streak can cover one. Leave the left edge open for the HP tab.
+        # The upper arc shrinks with HP. Require all four lower/right probes. Leave the left edge open for the HP tab.
         support = [sum(yellow(x+dx, y+dy) for dx in range(-2,3) for dy in range(-2,3))
-                   for x,y in ((1567,cy),(1532,cy-34),(1532,cy+34),
-                               (1556,cy-24),(1556,cy+24))]
-        if sum(n >= 10 for n in support) >= 4:
+                   for x,y in ((1567,cy),(1532,cy+34),
+                               (1508,cy+24),(1556,cy+24))]
+        if min(support) >= 10:
             found.append((row, patch((1512,cy-18,1552,cy+18)),
                           patch((1449,cy-11,1498,cy+12))))
     return found[0] if len(found) == 1 else None
@@ -86,7 +86,7 @@ def main(source):
         old = series(source, c-1, 1)[0]
         new = series(source, REVIEW[s][3], 1)[0]
         if not old or not new or corr(old[1],new[1]) < .85 or corr(old[2],new[2]) > .73:
-            print("RING_REF_UNKNOWN", s)
+            print("RING_REF_UNKNOWN", s, "before", bool(old), "after", bool(new))
             continue
         start = e-10
         states = "".join(classify(obs,old,new) for obs in series(source,start,21*HZ))

@@ -22,7 +22,7 @@ class RingLagTest(unittest.TestCase):
         frame = bytearray(SIZE)
         self.assertIsNone(observe(frame))
         for cy, expected in ((108,1),(226,None)):
-            for x,y in ((1567,cy),(1532,cy-34),(1532,cy+34),(1556,cy-24)):
+            for x,y in ((1567,cy),(1508,cy+24),(1532,cy+34),(1556,cy+24)):
                 for dy in range(-2,3):
                     i = 3*((y+dy-64)*160 + x-2-1432)
                     frame[i:i+15] = bytes([230,190,20])*5
@@ -30,3 +30,11 @@ class RingLagTest(unittest.TestCase):
             self.assertEqual(expected, result[0] if result else None)
         with self.assertRaises(ValueError):
             observe(frame[:-1])
+
+    def test_upper_arc_cannot_replace_missing_lower_support(self):
+        frame = bytearray(SIZE)
+        for x,y in ((1567,167),(1532,133),(1556,143),(1556,191),(1532,201)):
+            for dy in range(-2,3):
+                i = 3*((y+dy-64)*160 + x-2-1432)
+                frame[i:i+15] = bytes([230,190,20])*5
+        self.assertIsNone(observe(frame))
