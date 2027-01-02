@@ -50,12 +50,16 @@ class SyntheticInterceptionTest {
     private fun lineup(row: Int, col: Int) =
         listOf(Placement("a", BoardPosition(row, col), false))
 
-    private fun joint(includeRay: Boolean): SyntheticJointFormation {
+    private fun joint(includeRay: Boolean, includeTolerance: Boolean = false): SyntheticJointFormation {
         val profiles = RowOffset.values().flatMap { offset ->
             val base = direct.copy(rowOffset = offset)
             val straight = Profile("direct-" + offset.name, base)
-            if (includeRay) listOf(straight, Profile("ray-" + offset.name,
-                base.copy(interceptCenters = true))) else listOf(straight)
+            val profilesForOffset = mutableListOf(straight)
+            if (includeRay) profilesForOffset.add(Profile("ray-" + offset.name,
+                base.copy(interceptCenters = true)))
+            if (includeTolerance) profilesForOffset.add(Profile("wide-" + offset.name,
+                base.copy(interceptCenters = true, quarterColumnTolerance = true)))
+            profilesForOffset
         }
         return SyntheticJointFormation.build(
             mapOf("a" to Stats(5, 2, 14, 1)),
@@ -107,5 +111,54 @@ class SyntheticInterceptionTest {
         val chosen = guard.compare(result.units)!!
         assertTrue(chosen.dominates)
         assertEquals(8, chosen.improved)
+    }
+
+    @Test fun nearestLivingBlockerWinsRegardlessOfIterationOrder() {
+        // Farther cells sort first. Killing front, middle, rear costs 6 + 3 + 1 HP.
+        // Hitting the middle first costs at least 6 + 4 + 1.
+        val blockers = listOf(Placement("z", BoardPosition(0, 3), false),
+            Placement("m", BoardPosition(1, 2), false),
+            Placement("b", BoardPosition(2, 2), false))
+        val enemy = Opponent(Scenario(blockers, 3), mapOf("z" to Stats(1, 3, 14, 1),
+            "m" to Stats(1, 2, 14, 1), "b" to Stats(1, 1, 14, 1)))
+        val own = mapOf("a" to Stats(11, 1, 14, 1))
+        fun runWith(rules: Rules) = SyntheticVolleyEvaluator(own, listOf(enemy), 3, rules)
+            .priorityOutcomes(lineup(0, 3))
+        assertEquals(List(6) { End.LOSS }, runWith(direct))
+        assertEquals(List(6) { End.WIN }, runWith(ray))
+        assertEquals(List(6) { End.WIN }, runWith(ray.copy(quarterColumnTolerance = true)))
+    }
+
+    @Test fun quarterColumnSensitivityRemovesThreeApparentPerfectPlacements() {
+        val start = lineup(0, 0)
+        val strict = joint(true).against(start)!!
+        val guard = joint(true, includeTolerance = true).against(start)!!
+        val expected = listOf(
+            listOf(12,12,12,12,12,-1,-1),
+            listOf(12,12,12,12,15,-1,24),
+            listOf(12,12,12,-1,-1,-1,-1),
+            listOf(12,12,12,-1,-1,-1,24))
+        for (r in 0..3) for (c in 0..6) {
+            val n = expected[r][c]
+            val score = when (n) {
+                -1 -> -2.0
+                24 -> 1.125
+                else -> n / 192.0
+            }
+            assertEquals(score, guard.score(lineup(r, c))!!, 1e-12)
+        }
+        for ((r, c) in listOf(2 to 5, 2 to 6, 3 to 5)) {
+            assertEquals(1.125, strict.score(lineup(r, c))!!, 0.0)
+            assertTrue(guard.compare(lineup(r, c))!!.worsened > 0)
+        }
+        val result = OfflinePositioningBeamSearch.exactSmall(Scenario(start, 1), guard)!!
+        assertEquals(28, result.evaluations)
+        assertEquals(1.125, result.best, 0.0)
+        assertTrue(result.units.single().cell in setOf(BoardPosition(1,6), BoardPosition(3,6)))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectInactiveTolerance() {
+        direct.copy(quarterColumnTolerance = true)
     }
 }

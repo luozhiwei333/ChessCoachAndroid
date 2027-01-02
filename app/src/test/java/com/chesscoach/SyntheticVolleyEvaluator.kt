@@ -25,7 +25,12 @@ internal class SyntheticVolleyEvaluator(
                      val firstVolley: FirstVolley = FirstVolley.IMMEDIATE,
                      val damagePattern: DamagePattern = DamagePattern.SINGLE,
                      val rowOffset: RowOffset = RowOffset.ODD_RIGHT,
-                     val interceptCenters: Boolean = false)
+                     val interceptCenters: Boolean = false,
+                     val quarterColumnTolerance: Boolean = false) {
+        init {
+            require(!quarterColumnTolerance || interceptCenters)
+        }
+    }
 
     data class Stats(val hp: Int, val damage: Int, val reach: Int, val interval: Int) {
         init {
@@ -82,8 +87,10 @@ internal class SyntheticVolleyEvaluator(
         return (abs(dq) + abs(dr) + abs(dq + dr)) / 2 == 1
     }
 
-    // Invented zero-width ray. Rotate into the attacker's local frame for either side.
-    // Only living enemy centres strictly between source and aim can intercept.
+    // Synthetic ray sampled at each row. Rotate into the attacker's local frame for either side.
+    // Only living enemies in rows strictly between source and aim can intercept.
+    // At fixed row, axial q differences equal horizontal column differences.
+    // A quarter-column tolerance cannot include two distinct cells on one row.
     private fun firstContact(source: BoardPosition, aim: Int, targets: IntRange,
                              hp: IntArray, cell: (Int) -> BoardPosition): Int {
         val row = 4 + source.row
@@ -97,7 +104,9 @@ internal class SyntheticVolleyEvaluator(
             if (hp[j] <= 0) continue
             val p = cell(j)
             val step = row - (3 - p.row)
-            if (step < best && (axialQ(3 - p.row, 6 - p.column) - q) * span == dq * step) {
+            if (step >= best) continue
+            val error = abs((axialQ(3 - p.row, 6 - p.column) - q) * span - dq * step)
+            if (error == 0 || (rules.quarterColumnTolerance && 4 * error <= span)) {
                 best = step
                 hit = j
             }
