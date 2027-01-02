@@ -1,0 +1,286 @@
+name: Isolated Android detector conditional hypothesis (no deployment)
+
+on:
+  workflow_dispatch:
+  # Only this workflow's reviewed initial/change commit triggers execution.
+  # No repeated emulator download for unrelated branch pushes.
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/det-conditional-art.yml'
+      - 'tools/android-det-conditional/**'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: det-conditional-art-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  art-x86_64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Require native KVM and sufficient free runner storage before downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          if ! test -c /dev/kvm; then
+            echo "ANDROID_ART_BLOCKED no KVM device; no slow/paid fallback"
+            exit 1
+          fi
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+            echo "ANDROID_ART_BLOCKED inaccessible KVM device"
+            exit 1
+          fi
+          test "$(df -Pk "$RUNNER_TEMP" | awk 'NR==2 {print $4}')" -ge 7340032
+      - name: Install only the verified missing host emulator library if needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          # First run compiled and verified the APK, installed the pinned image,
+          # then qemu failed to load libpulse.so.0 even with guest audio disabled.
+          # Ubuntu noble's signed libpulse0 provides that loader dependency.
+          if ! ldconfig -p | grep -F 'libpulse.so.0'; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          ldconfig -p | grep -F 'libpulse.so.0'
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          # Never save build state from the temporary project containing recorded frames.
+          cache-read-only: true
+      - name: Prepare isolated detector-only project and pinned graphs
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/det-conditional-art"
+          cp -a tools/android-full-ocr-probe "$D"
+          rm "$D/src/main/java/com/paddle/ocr/engine/FullOcrArtReplay.kt" "$D/src/main/java/com/chesscoach/fullocrdiagnostic/ProbeInstrumentation.kt"
+          sed -i 's/com.chesscoach.armspin.DetectorConditionalInstrumentation/com.chesscoach.armspin.DetectorConditionalInstrumentation/' "$D/src/main/AndroidManifest.xml"
+          SRC="$D/src/main/java/com/paddle/ocr"
+          mkdir -p "$SRC" "$D/libs" "$D/src/main/assets/models"
+          for relative in preprocess/DetPreprocessor.kt util/BitmapUtils.kt util/ImageUtils.kt util/MathUtils.kt util/OpenCVUtils.kt; do
+            mkdir -p "$(dirname "$SRC/$relative")"
+            cp "app/src/main/java/com/paddle/ocr/$relative" "$SRC/$relative"
+            git hash-object "app/src/main/java/com/paddle/ocr/$relative"
+          done
+          cp tools/android-det-conditional/DetectorConditionalInstrumentation.kt "$D/src/main/java/"
+          cp tools/arm_spin/project/src/main/java/com/chesscoach/armspin/SpinInputs.java "$D/src/main/java/"
+          ADAPTER=app/src/main/java/com/chesscoach/PaddleOcrEngine.kt
+          for needle in 'detLimitType = "max"' 'detMaxSideLimit = 4000' 'detThresh = 0.20f' 'detBoxThresh = 0.45f' 'EngineConfig(numThreads = 4)'; do
+            grep -Fq "$needle" "$ADAPTER"
+          done
+          grep -Fq 'const val DETECTOR_LONG_EDGE = 1088' app/src/main/java/com/chesscoach/LiveOcrBudget.kt
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 240 https://repo.maven.apache.org/maven2/com/quickbirdstudios/opencv/4.5.3.0/opencv-4.5.3.0.aar -o "$D/libs/opencv-4.5.3.0.aar"
+          echo "5736e3c7a23153478b62c60937fd5224eee267c59e077c053957d90c6736469e  $D/libs/opencv-4.5.3.0.aar" | sha256sum -c -
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 240 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.21.1/onnxruntime-android-1.21.1.aar -o "$D/libs/onnxruntime-android-1.21.1.aar"
+          echo "30e594a4b9246fe3ca25768570e90f71e6d33ceb7b7dd72f92dcd7c267611d3f  $D/libs/onnxruntime-android-1.21.1.aar" | sha256sum -c -
+          M="$D/src/main/assets/models"
+          curl -fsSL --retry 3 --connect-timeout 30 --max-time 180 https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx/resolve/28fe5895c24fd108c19eb3e8479f4ab385fbfc62/inference.onnx -o "$M/det.onnx"
+          python3 -m pip install --only-binary=:all: numpy==2.2.6 onnx==1.17.0 onnxruntime==1.21.1 opencv-python-headless==4.11.0.86 Pillow==13.0.0
+          PYTHONPATH="$GITHUB_WORKSPACE" python3 tools/android-det-conditional/stage_models.py "$M"
+      - name: Stage only three frozen already-authorized native JPEG members
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/det-conditional-art"
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18359981046"
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 60 \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$API" -o "$D/archive-meta.json"
+          python3 - "$D/archive-meta.json" <<'PY'
+          import json, sys
+          a=json.load(open(sys.argv[1]))
+          assert a["id"] == 18359981046 and a["workflow_run"]["id"] == 53036727124
+          assert a["expired"] is False and a["size_in_bytes"] == 40706318
+          assert a["digest"] == "sha256:097fbbea4f3e8b73872258caacfded5fba4c038f1507e49f51bb12e420931edc"
+          PY
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 180 \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$API/zip" -o "$D/recorded-derivative.zip"
+          python3 tools/android-full-ocr-probe/prepare_frames.py "$D/recorded-derivative.zip" --output "$D/src/main/assets/frames"
+          rm -f "$D/recorded-derivative.zip" "$D/archive-meta.json"
+      - name: Compile separate x86_64 headless diagnostic
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/det-conditional-art"
+          test -d "$ANDROID_HOME/platforms/android-35"
+          gradle --no-daemon --no-build-cache -p "$D" assembleDebug
+      - name: Validate isolated APK package, permission-free manifest and exact assets/native hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/det-conditional-art"
+          APK="$(find "$D/build/outputs/apk/debug" -maxdepth 1 -name '*.apk' -type f)"
+          test -f "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify "$APK"
+          "$AAPT" dump badging "$APK" > "$D/badging.txt"
+          grep -F "package: name='com.chesscoach.fullocrdiagnostic.art' versionCode='1' versionName='1.0-diagnostic'" "$D/badging.txt"
+          "$AAPT" dump permissions "$APK" > "$D/permissions.txt"
+          if grep -Eq '(^|[[:space:]])uses-permission' "$D/permissions.txt"; then
+            echo "Unexpected permission in diagnostic APK"; exit 1
+          fi
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$D/manifest.txt"
+          if grep -Eq 'E: (service|receiver|provider|queries|uses-permission|activity|activity-alias)\b' "$D/manifest.txt"; then
+            echo "Unexpected manifest component in diagnostic APK"; exit 1
+          fi
+          test "$(grep -c 'E: instrumentation (' "$D/manifest.txt")" = 1
+          grep -F "com.chesscoach.armspin.DetectorConditionalInstrumentation" "$D/manifest.txt"
+          grep -F "com.chesscoach.fullocrdiagnostic.art" "$D/manifest.txt"
+          python3 - "$APK" <<'PY'
+          import hashlib, struct, sys, zipfile
+          native = {
+              "lib/x86_64/libonnxruntime.so": "66032672c3f62a42c6345e5cf3931c88e3cf9443ba104fee5370e8e3f6640ca8",
+              "lib/x86_64/libonnxruntime4j_jni.so": "cc9fc0591222fc5c90a07ef055d7bacde08e62c49a5ec9e629be2c6b535cf94b",
+              "lib/x86_64/libopencv_java4.so": "9584be69ba3b0d85800dc49b8a28de23a8f1917df5d022a597a0fd5e314deccd",
+              "lib/x86_64/libc++_shared.so": "92ca966d5969b25ff7e263dce5f981c4f92d0343cde94f4a9d5d16f60c839e20",
+          }
+          assets = {
+              "assets/models/det.onnx": "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e",
+              "assets/models/pre.onnx": "5764b08bf05b098ed82d3f9895a51669089f48f904bf50d0b5279130d588d996",
+              "assets/models/conditional.onnx": "915ee79c00c194b07a8b0806babd7d7b570f5a627871743ec991d2653181c0f4",
+              "assets/frames/frame0.jpg": "cf7f210b66df3aefcea43731483d861d9fc71b9a20a9636871c82ed80902a0a2",
+              "assets/frames/frame1.jpg": "e1424a305c834face8ac711b3d8e16855a31ececc746fefe807aa7405cbdab82",
+              "assets/frames/frame2.jpg": "bc3f1da52093ada0d074ed7beb2f5390b51689295021efd0a4cebb537e6586c2",
+          }
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              names=apk.namelist()
+              assert len(names)==len(set(names))
+              assert {n for n in names if n.startswith("lib/") and n.endswith(".so")} == set(native)
+              assert {n for n in names if n.startswith("assets/") and not n.endswith("/")} == set(assets)
+              for name,digest in native.items():
+                  data=apk.read(name)
+                  assert data[:6]==bytes((127,69,76,70,2,1)) and struct.unpack_from("<H",data,18)[0]==62
+                  assert hashlib.sha256(data).hexdigest()==digest
+              for name,digest in assets.items():
+                  assert hashlib.sha256(apk.read(name)).hexdigest()==digest
+              assert sum(apk.getinfo(n).file_size for n in assets if n.startswith("assets/frames/"))==814496
+          print("DETECTOR_CONDITIONAL_APK_VERIFIED package=com.chesscoach.fullocrdiagnostic.art permissions=0 assets=6 x86_64_native_elfs=4 execution=NOT_RUN")
+          PY
+          sha256sum "$APK"
+      - name: Install official API35 default x86_64 image and verify emulator acceleration
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/det-conditional-art"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          IMAGE="system-images;android-35;default;x86_64"
+          # Runtime download only after KVM gate. The SDK manager validates official packages.
+          # The runner's pre-accepted Android SDK licenses must suffice; no interactive steps.
+          timeout --kill-after=15s 10m "$SDKMANAGER" --install emulator "$IMAGE"
+          PROPS="$ANDROID_HOME/system-images/android-35/default/x86_64/source.properties"
+          grep -Eq '^Pkg.Revision=2([.]0)*$' "$PROPS"
+          grep -E '^(Pkg.Revision|AndroidVersion.ApiLevel|SystemImage.Abi|SystemImage.TagId)=' "$PROPS"
+          "$ANDROID_HOME/emulator/emulator" -version
+          "$ANDROID_HOME/emulator/emulator" -accel-check | tee "$D/accel.txt"
+          grep -Ei 'KVM.*installed and usable' "$D/accel.txt"
+      - name: Boot official emulator and execute only detector measurement
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/det-conditional-art"
+          export ANDROID_AVD_HOME="$D/avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          AVDMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/avdmanager' -type f | sort -V | tail -n 1)"
+          test -x "$AVDMANAGER"
+          IMAGE="system-images;android-35;default;x86_64"
+          printf 'no\n' | "$AVDMANAGER" create avd --force --name full-ocr-art \
+            --package "$IMAGE" --path "$ANDROID_AVD_HOME/full-ocr-art.avd"
+          EMU="$ANDROID_HOME/emulator/emulator"
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          SERIAL=emulator-5554
+          "$ADB" start-server
+          "$EMU" -avd full-ocr-art -port 5554 -no-window -no-audio -no-boot-anim \
+            -no-snapshot -accel on -gpu swiftshader -memory 4096 -cores 2 > "$D/emulator.log" 2>&1 &
+          EMU_PID=$!
+          cleanup() {
+            timeout 15s "$ADB" -s "$SERIAL" emu kill >/dev/null 2>&1 || true
+            kill "$EMU_PID" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          # Bounded boot. No software fallback.
+          deadline=$((SECONDS + 240))
+          booted=0
+          while (( SECONDS < deadline )); do
+            if ! kill -0 "$EMU_PID" 2>/dev/null; then
+              echo "ANDROID_ART_BLOCKED emulator exited before boot"; exit 1
+            fi
+            boot="$(timeout 8s "$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if test "$boot" = 1 && timeout 8s "$ADB" -s "$SERIAL" shell pm path android >/dev/null 2>&1; then
+              booted=1; break
+            fi
+            sleep 3
+          done
+          test "$booted" = 1 || { echo "ANDROID_ART_BLOCKED emulator boot timeout"; exit 1; }
+          prop() { timeout 10s "$ADB" -s "$SERIAL" shell getprop "$1" | tr -d '\r'; }
+          test "$(prop ro.product.cpu.abi)" = x86_64
+          test "$(prop ro.build.version.sdk)" = 35
+          if test "$(prop ro.kernel.qemu)" != 1 && test "$(prop ro.boot.qemu)" != 1; then
+            echo "ANDROID_ART_BLOCKED not a verified emulator"; exit 1
+          fi
+          APK="$(find "$D/build/outputs/apk/debug" -maxdepth 1 -name '*.apk' -type f)"
+          test -f "$APK"
+          timeout --kill-after=10s 90s "$ADB" -s "$SERIAL" install "$APK"
+          # Only offline detector measurement; no boxes, text, production or user phone interaction.
+          timeout --kill-after=10s 4m "$ADB" -s "$SERIAL" shell am instrument -w -r \
+            com.chesscoach.fullocrdiagnostic.art/com.chesscoach.armspin.DetectorConditionalInstrumentation \
+            > "$D/instrumentation.txt"
+          python3 - "$D/instrumentation.txt" <<'PY'
+          import re,sys
+          lines=open(sys.argv[1]).read().splitlines()
+          assert [line for line in lines if line.startswith("INSTRUMENTATION_CODE:")]==["INSTRUMENTATION_CODE: -1"]
+          prefix="INSTRUMENTATION_RESULT: measurement_"
+          kv={}
+          for line in lines:
+              if line.startswith(prefix):
+                  key,value=line[len(prefix):].split("=",1)
+                  assert key not in kv
+                  kv[key]=value
+          assert set(kv)=={"status"}|{f"line_{i}" for i in range(4)}
+          assert kv["status"]=="COMPLETE_NO_DEPLOYMENT"
+          pattern=(r"DET_CONDITIONAL id=(synthetic|f[0-2]) elements=522240 old_neg=(\d+) old_high=(\d+) candidate_out=(\d+) "
+                   r"split_diff=(\d+) valid_diff=(\d+) invalid_unchanged=(\d+) changed=(\d+) "
+                   r"mask020_diff=(\d+) numeric045_diff=(\d+) (OFFLINE_CONDITIONAL_PARITY_ONLY|HYPOTHESIS_REJECTED) "
+                   r"(ORIGINAL_RANGE_REJECTED|ORIGINAL_SAMPLE_IN_RANGE)")
+          for i,expected in enumerate(("synthetic","f0","f1","f2")):
+              line=kv[f"line_{i}"]
+              m=re.fullmatch(pattern,line)
+              assert m and m[1]==expected
+              neg,high,out,split,valid,unchanged,changed,mask,num=map(int,m.groups()[1:10])
+              assert all(0<=v<=522240 for v in (neg,high,out,split,valid,unchanged,changed,mask,num))
+              assert neg+high<=522240 and valid<=522240-neg-high and unchanged<=neg+high
+              assert changed==valid+neg+high-unchanged
+              assert m[11]==("HYPOTHESIS_REJECTED" if out or split or valid or unchanged or mask or num else "OFFLINE_CONDITIONAL_PARITY_ONLY")
+              assert m[12]==("ORIGINAL_RANGE_REJECTED" if neg+high else "ORIGINAL_SAMPLE_IN_RANGE")
+              if i==0:
+                  assert (neg,high)==(3,0), "Pinned synthetic baseline changed; investigate, do not reinterpret"
+              print(line)
+          print("ANDROID_CONDITIONAL_MEASUREMENT_ONLY NO_DEPLOYMENT")
+          PY
+      - name: Remove isolated build and ephemeral assets (no artifact publication)
+        if: always()
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/det-conditional-art"
