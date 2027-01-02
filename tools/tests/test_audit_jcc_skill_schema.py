@@ -42,3 +42,33 @@ class SkillSchemaTest(TestCase):
         for key in ("nearest","movement","current_target","neighbor","timed","multiple_position_cues"):
             self.assertTrue(flags[key])
         self.assertFalse(flags["random"])
+
+    def test_duplicate_literals_are_ambiguous_even_with_matching_order(self):
+        self.assertEqual({},audit.unique_literal_pairs("1/2/3|1/2/3","a 1/2/3|b 1/2/3"))
+        self.assertEqual({},audit.unique_literal_pairs("1/2/3","a 1/2/3|b 1/2/3"))
+        self.assertEqual({},audit.unique_literal_pairs("1/2/3","1/2/3"))
+
+    def test_unique_reordered_literal_requires_nonempty_prefix(self):
+        self.assertEqual({0:(1,"a"),1:(0,"b")},
+                         audit.unique_literal_pairs("1/2/3|4/5/6","b 4/5/6|a 1/2/3"))
+        self.assertEqual({},audit.unique_literal_pairs("1||3","a 1|c 3"))
+        self.assertEqual({},audit.unique_literal_pairs("1/2/3","a 7=1/2/3"))
+
+    def test_four_star_reordered_link_must_be_stable_and_extended(self):
+        rows={s:{"skillBriefValue":"1/2/3|4/5/6","skillValueDesc":"b 4/5/6|a 1/2/3"} for s in (1,2,3)}
+        rows[4]={"skillBriefValue":"1/2/3/4|4/5/6/7","skillValueDesc":"b 4/5/6/7|a 1/2/3/4"}
+        result=audit.cross_star_literal_evidence(rows)
+        self.assertEqual(2,result["stable_reordered_unique"])
+        self.assertEqual(2,result["stable_three_to_four"])
+        self.assertTrue(result["all_segments_stable_three_to_four"])
+        rows[4]["skillValueDesc"]="a 1/2/3/4|b 4/5/6/7"
+        self.assertEqual(0,audit.cross_star_literal_evidence(rows)["stable_four_star_unique"])
+
+    def test_changed_prefix_or_duplicate_at_later_star_cannot_promote(self):
+        rows={s:{"skillBriefValue":"1/2/3|4/5/6","skillValueDesc":"a 1/2/3|b 4/5/6"} for s in (1,2,3,4)}
+        rows[4]["skillValueDesc"]="a updated 1/2/3|b 4/5/6"
+        result=audit.cross_star_literal_evidence(rows)
+        self.assertEqual(1,result["stable_four_star_unique"])
+        self.assertEqual(0,result["stable_three_to_four"])
+        rows[3]["skillValueDesc"]="a 1/2/3|b 4/5/6|c 4/5/6"
+        self.assertEqual(0,audit.cross_star_literal_evidence(rows)["stable_four_star_unique"])

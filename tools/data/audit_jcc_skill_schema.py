@@ -87,6 +87,60 @@ def detail_association(brief,details):
     }
 
 
+def unique_literal_pairs(brief,details):
+    """Associate only an independently unique raw literal suffix.
+    Position and numeric equality are evidence, not an executable formula.
+    Duplicate values in either field are ambiguous even if order agrees.
+    Return only local indices and exact nonempty prefix for cross-star checks.
+    """
+    parsed=vectors(brief)
+    if parsed is None or not isinstance(details,str) or not details.strip():
+        return {}
+    parts=tuple("/".join(v) for v in parsed)
+    tails=detail_tails(details)
+    counts=Counter(parts)
+    tail_counts=Counter(tails)
+    result={}
+    fields=details.split("|")
+    for bi,part in enumerate(parts):
+        if counts[part]!=1 or tail_counts[part]!=1:
+            continue
+        di=tails.index(part)
+        match=DETAIL_TAIL.search(fields[di])
+        prefix=fields[di][:match.start(1)].strip()
+        if prefix:
+            result[bi]=(di,prefix)
+    return result
+
+
+def cross_star_literal_evidence(rows):
+    """Require same unique link and prefix across all four raw records.
+    Do not publish labels, names or values and do not infer skill semantics.
+    """
+    if set(rows)!={1,2,3,4}:
+        raise ValueError("Incomplete star group")
+    pairs=[unique_literal_pairs(rows[s].get("skillBriefValue"),rows[s].get("skillValueDesc"))
+           for s in (1,2,3,4)]
+    data=[vectors(rows[s].get("skillBriefValue")) for s in (1,2,3,4)]
+    baseline=pairs[0]
+    retained={i:link for i,link in baseline.items()
+              if all(other.get(i)==link for other in pairs[1:])}
+    extension=0
+    if all(v is not None for v in data):
+        a,b,c,d=data
+        for i in retained:
+            if (all(i<len(v) for v in data) and len(a[i])==3 and
+                a[i]==b[i]==c[i] and len(d[i])==4 and d[i][:3]==a[i]):
+                extension+=1
+    expected=len(data[0]) if data[0] is not None else 0
+    lengths_equal=expected>0 and all(v is not None and len(v)==expected for v in data)
+    return {"first_star_segments":expected,"first_star_unique":len(baseline),
+            "stable_four_star_unique":len(retained),"stable_three_to_four":extension,
+            "stable_reordered_unique":sum(i!=link[0] for i,link in retained.items()),
+            "all_segments_stable_unique":lengths_equal and len(retained)==expected,
+            "all_segments_stable_three_to_four":lengths_equal and extension==expected}
+
+
 def star_vector_shape(rows):
     data=[vectors(rows[s].get("skillBriefValue")) for s in (1,2,3,4)]
     if any(v is None for v in data):
@@ -114,10 +168,12 @@ def audit(groups):
     shapes=Counter()
     per_star={s:Counter() for s in (1,2,3,4)}
     cue_counts=Counter()
+    literal_counts=Counter()
     for rows in groups.values():
         if set(rows)!={1,2,3,4}:
             raise ValueError("Incomplete star group")
         shapes.update(star_vector_shape(rows))
+        literal_counts.update(cross_star_literal_evidence(rows))
         for s,r in rows.items():
             per_star[s].update(detail_association(r.get("skillBriefValue"),r.get("skillValueDesc")))
         cue_counts.update(cues(rows[1].get("skillDesc")))
@@ -125,6 +181,7 @@ def audit(groups):
         print("SKILL_SUFFIX_ONLY",s,dict(sorted(counts.items())))
     print("SKILL_VECTOR_SHAPE_ONLY",dict(sorted(shapes.items())))
     print("PUBLIC_POSITION_CUES_ONLY",dict(sorted(cue_counts.items())))
+    print("CROSS_STAR_UNIQUE_LITERAL_ONLY",dict(sorted(literal_counts.items())))
     print("ENGINE_READY",0,"PATCH_MAPPING_UNVERIFIED", "NO_TRAINING_OR_ACTION")
 
 
