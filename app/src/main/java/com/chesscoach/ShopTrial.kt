@@ -11,7 +11,23 @@ internal class ShopTrial {
     )
     data class Sample(val offer: Offer, val frame: String, val captured: Long, val generation: Long = 0L,
                       val bench: TrialBenchEvidence.Snapshot? = null)
-    class Pending(val sample: Sample, val completedAt: Long) {
+    /** Handler delays can run late after sleep. Check elapsed time even if the timer has not fired. */
+    class Dispatch(
+        private val owner: ShopTrial,
+        private val sample: Sample,
+        private val token: String,
+        private val started: Long
+    ) {
+        companion object { const val TIMEOUT_MS = 2000L }
+
+        fun current(gate: ShopTrial, session: String?, selection: String?): Boolean =
+            gate === owner && gate.generation() == sample.generation &&
+                sample.offer.session == session && token == selection
+
+        fun withinDeadline(now: Long): Boolean = now - started in 0L until TIMEOUT_MS
+    }
+
+    class Pending(val sample: Sample, val completedAt: Long, val dispatch: Dispatch? = null) {
         // Main-thread diagnostics only; this never unlocks the sent trial.
         var expectedDebitSeen = false
             private set

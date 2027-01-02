@@ -64,7 +64,7 @@ class CaptureService : Service() {
     @Volatile private var trial = ShopTrial()
     @Volatile private var pendingTrial: ShopTrial.Pending? = null
     // Main-thread owner prevents a previous callback/timeout from disabling a new trial.
-    private var trialDispatchInFlight: ShopTrial? = null
+    private var trialDispatchInFlight: ShopTrial.Dispatch? = null
 
     private class ProbeRequest(val gate: ShopTrial, val generation: Long, val session: String, val at: Long,
                                val series: ShopProbeSeries) {
@@ -413,6 +413,9 @@ class CaptureService : Service() {
         }
     }
 
+    private fun selectedToken() = getSharedPreferences("coach_settings", MODE_PRIVATE)
+        .getString(ShopTrial.TARGET_KEY, null)
+
     private fun tryShopOnce() {
         probeRequest = null
         val gate = trial
@@ -421,8 +424,6 @@ class CaptureService : Service() {
         fun notice(message: String, code: String = "shop_trial_feedback") = trialNotice(message, code)
         if (trialDispatchInFlight != null || pendingTrial != null)
             return notice("上一次试购仍在等待结果，禁止重复点击")
-        fun selectedToken() = getSharedPreferences("coach_settings", MODE_PRIVATE)
-            .getString(ShopTrial.TARGET_KEY, null)
         val token = selectedToken()
         val target = championCatalog?.entries?.singleOrNull { it.id == token?.substringBefore('|') }
         fun active(): Boolean = sample != null && token == selectedToken() && trial === gate && gate.latestSample === sample &&
@@ -460,37 +461,45 @@ class CaptureService : Service() {
         }
         if (!active() || !visibleTarget() || ChessCoachAccessibilityService.isAutomationEnabled())
             return notice("目标被遮挡、画面变化或执行器忙，已停止")
-        trialDispatchInFlight = gate
+        val dispatch = ShopTrial.Dispatch(gate, sample, token ?: return, SystemClock.elapsedRealtime())
+        fun sameContext() = dispatch.current(trial, captureSessionId, selectedToken()) &&
+            !serviceDestroyed && recognitionEnabled
+        trialDispatchInFlight = dispatch
         ChessCoachAccessibilityService.setAutomationEnabled(true)
         val timeout = Runnable {
-            if (trialDispatchInFlight === gate) {
+            if (trialDispatchInFlight === dispatch) {
                 trialDispatchInFlight = null
                 ChessCoachAccessibilityService.setAutomationEnabled(false)
-                notice("手势回调超时，结果未知，不重试")
+                if (sameContext()) notice("手势回调超时，结果未知，不重试")
             }
         }
-        mainHandler.postDelayed(timeout, 2000L)
+        mainHandler.postDelayed(timeout, ShopTrial.Dispatch.TIMEOUT_MS)
         ChessCoachAccessibilityService.tap(item.x, item.y,
-            canDispatch = { trialDispatchInFlight === gate && active() && visibleTarget() }) { result ->
-            if (trialDispatchInFlight !== gate) return@tap
+            canDispatch = { trialDispatchInFlight === dispatch && active() && visibleTarget() &&
+                dispatch.withinDeadline(SystemClock.elapsedRealtime()) }) { result ->
+            if (trialDispatchInFlight !== dispatch) return@tap
             trialDispatchInFlight = null
             mainHandler.removeCallbacks(timeout)
             ChessCoachAccessibilityService.setAutomationEnabled(false)
-            if (trial !== gate || serviceDestroyed || !recognitionEnabled ||
-                sample.generation != gate.generation() ||
-                captureSessionId != item.session ||
-                !ChessCoachAccessibilityService.isTargetGameForeground()) {
+            if (!sameContext()) return@tap
+            val completedAt = SystemClock.elapsedRealtime()
+            if (!dispatch.withinDeadline(completedAt)) {
+                notice("手势回调超时，结果未知，不重试")
+                return@tap
+            }
+            if (!ChessCoachAccessibilityService.isTargetGameForeground()) {
                 notice("试购期间对局或识别状态变化，结果未知")
                 return@tap
             }
             if (!result.completedByAndroid) notice("未确认点击完成，不重试")
             else {
-                val awaiting = ShopTrial.Pending(sample, SystemClock.elapsedRealtime())
+                val awaiting = ShopTrial.Pending(sample, completedAt, dispatch)
                 pendingTrial = awaiting
                 notice("点击完成，等待同回合金币变化，不重复点击")
                 mainHandler.postDelayed({
                     if (pendingTrial === awaiting) {
                         pendingTrial = null
+                        if (!sameContext()) return@postDelayed
                         if (awaiting.expectedDebitSeen) {
                             log("SHOP_TRIAL_BENCH state=${awaiting.lastBenchChange.name}; diagnostic_only=true; identity_unverified=true")
                             notice("曾读到与价格一致的扣减，后续证据不足，结果未知")
@@ -1678,6 +1687,11 @@ class CaptureService : Service() {
                     val pending = pendingTrial
                     if (pending != null) {
                         mainHandler.post {
+                            if (pendingTrial === pending &&
+                                pending.dispatch?.current(trial, captureSessionId, selectedToken()) != true) {
+                                pendingTrial = null
+                                return@post
+                            }
                             if (pendingTrial === pending && trial === frameTrialGate &&
                                 recognitionEnabled && !serviceDestroyed &&
                                 ChessCoachAccessibilityService.isTargetGameForeground() &&

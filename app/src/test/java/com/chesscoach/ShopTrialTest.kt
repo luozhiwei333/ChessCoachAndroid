@@ -9,6 +9,27 @@ class ShopTrialTest {
     private val next = ShopTrial.Sample(offer, "b", 1800L)
     private val target = ChampionCatalogEntry("unit0", "贾克斯", 2, emptyList())
 
+    @Test fun delayedCallbackMustMeetElapsedDeadlineEvenBeforeTimerRuns() {
+        val attempt = ShopTrial.Dispatch(ShopTrial(), next, "unit0|a", 2000)
+        assertEquals(false, attempt.withinDeadline(1999))
+        assertEquals(true, attempt.withinDeadline(2000))
+        assertEquals(true, attempt.withinDeadline(3999))
+        assertEquals(false, attempt.withinDeadline(4000))
+        assertEquals(false, attempt.withinDeadline(20000))
+    }
+
+    @Test fun dispatchDoesNotBelongToReplacementSessionSelectionOrCalibration() {
+        val gate = ShopTrial()
+        val attempt = ShopTrial.Dispatch(gate, next, "unit0|a", 2000)
+        assertEquals(true, attempt.current(gate, "s", "unit0|a"))
+        assertEquals(false, attempt.current(ShopTrial(), "s", "unit0|a"))
+        assertEquals(false, attempt.current(gate, "new", "unit0|a"))
+        assertEquals(false, attempt.current(gate, "s", "unit0|b"))
+        assertEquals(false, attempt.current(gate, "s", null))
+        gate.invalidate()
+        assertEquals(false, attempt.current(gate, "s", "unit0|a"))
+    }
+
     @Test fun chosenTargetRequiresExactIdentityNameAndPrice() {
         val gate = ShopTrial()
         for (entry in listOf(null, target.copy(id = "unit1"), target.copy(name = "其他"), target.copy(cost = 3))) {
