@@ -15,12 +15,14 @@ internal class SyntheticVolleyEvaluator(
 ) : OfflinePositioningSearch.Evaluator {
     // All alternatives are deliberately invented test rules. The default
     // exactly preserves the previous benchmark, not verified client mechanics.
-    enum class TargetPolicy { NEAREST, LOWEST_CURRENT_HP_THEN_NEAREST }
+    enum class TargetPolicy { NEAREST, LOWEST_CURRENT_HP_THEN_NEAREST, FARTHEST_IN_REACH }
+    enum class DamagePattern { SINGLE, TARGET_ADJACENT_HALF }
     enum class ReachConvention { INCLUSIVE, EXCLUSIVE }
     enum class FirstVolley { IMMEDIATE, END_OF_FIRST_INTERVAL }
     data class Rules(val targeting: TargetPolicy = TargetPolicy.NEAREST,
                      val reach: ReachConvention = ReachConvention.INCLUSIVE,
-                     val firstVolley: FirstVolley = FirstVolley.IMMEDIATE)
+                     val firstVolley: FirstVolley = FirstVolley.IMMEDIATE,
+                     val damagePattern: DamagePattern = DamagePattern.SINGLE)
 
     data class Stats(val hp: Int, val damage: Int, val reach: Int, val interval: Int) {
         init {
@@ -55,6 +57,21 @@ internal class SyntheticVolleyEvaluator(
         val dq = a.column - ra / 2 - (6 - b.column - rb / 2)
         val dr = ra - rb
         return (abs(dq) + dr + abs(dq + dr)) / 2
+    }
+
+    // Hypothetical splash geometry uses the same invented hex projection as across().
+    // Team-local board coordinates are converted to the same global axial convention.
+    private fun adjacentOnTeam(a: BoardPosition, b: BoardPosition, left: Boolean): Boolean {
+        fun axial(p: BoardPosition): Pair<Int, Int> {
+            val row = if (left) 4 + p.row else 3 - p.row
+            val col = if (left) p.column else 6 - p.column
+            return (col - row / 2) to row
+        }
+        val (aq, ar) = axial(a)
+        val (bq, br) = axial(b)
+        val dq = aq - bq
+        val dr = ar - br
+        return (abs(dq) + abs(dr) + abs(dq + dr)) / 2 == 1
     }
 
     enum class End { WIN, LOSS, MUTUAL, UNKNOWN }
@@ -94,6 +111,7 @@ internal class SyntheticVolleyEvaluator(
                         target < 0 -> -1
                         rules.targeting == TargetPolicy.LOWEST_CURRENT_HP_THEN_NEAREST &&
                             hp[j] != hp[target] -> hp[j].compareTo(hp[target])
+                        rules.targeting == TargetPolicy.FARTHEST_IN_REACH -> bestDistance.compareTo(d)
                         else -> d.compareTo(bestDistance)
                     }
                     if (compare < 0 || (reverse && compare == 0)) {
@@ -101,7 +119,19 @@ internal class SyntheticVolleyEvaluator(
                         target = j
                     }
                 }
-                if (target >= 0) incoming[target] += unit.damage
+                if (target >= 0) {
+                    incoming[target] += unit.damage
+                    if (rules.damagePattern == DamagePattern.TARGET_ADJACENT_HALF) {
+                        val targetLeft = target < split
+                        fun cell(index: Int) = if (targetLeft) left[index].cell else right[index - split].cell
+                        for (j in targets) {
+                            // Synthetic integer half-damage, applied to the living target team's
+                            // adjacent cells only. This is not a real spell or combat mechanic.
+                            if (j != target && hp[j] > 0 && adjacentOnTeam(cell(target), cell(j), targetLeft))
+                                incoming[j] += unit.damage / 2
+                        }
+                    }
+                }
             }
             var aliveLeft = false
             var aliveRight = false
