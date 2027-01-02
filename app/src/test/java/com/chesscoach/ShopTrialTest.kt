@@ -30,6 +30,47 @@ class ShopTrialTest {
         assertEquals(false, attempt.current(gate, "s", "unit0|a"))
     }
 
+    @Test fun previewOnlyUsesFreshPublishedExactTargetAndNeverArms() {
+        val gate = ShopTrial()
+        fun hint(now: Long) = gate.hint(first, now, "unit0|a", target)
+        assertEquals(null, hint(1000))
+        gate.publish(first, 0)
+        assertEquals(null, gate.hint(first, 1000, null, target))
+        assertEquals(null, gate.hint(first, 1000, "unit0|a", target.copy(cost = 3)))
+        assertEquals(null, gate.hint(first.copy(), 1000, "unit0|a", target))
+        assertEquals(true, hint(1000)?.text?.contains("可按试购"))
+        assertEquals(1L, hint(2400)?.refreshMs)
+        assertEquals(null, hint(2401))
+        assertEquals(false, gate.needsFreshFrame(1000))
+    }
+
+    @Test fun previewTracksIndependentFrameAndDoesNotConsumeConfirmation() {
+        val gate = ShopTrial()
+        gate.publish(first, 0)
+        assertEquals(ShopTrial.Decision.REVIEW, gate.pressTarget(first, 1000, "unit0|a", target))
+        assertEquals(true, gate.hint(first, 1800, "unit0|a", target)?.text?.contains("等待"))
+        gate.publish(next, 0)
+        assertEquals(true, gate.hint(next, 1900, "unit0|a", target)?.text?.contains("再按"))
+        assertEquals(true, gate.hint(next, 1900, "unit0|b", target)?.text?.contains("可按试购"))
+        assertEquals(ShopTrial.Decision.SEND, gate.pressTarget(next, 1900, "unit0|a", target))
+        assertEquals(null, gate.hint(next, 1900, "unit0|a", target))
+    }
+
+    @Test fun lostQuoteAndExpiredReviewCannotInviteSecondPress() {
+        val gate = ShopTrial()
+        gate.publish(first, 0)
+        gate.pressTarget(first, 1000, "unit0|a", target)
+        val late = next.copy(captured = 6800L)
+        gate.publish(late, 0)
+        assertEquals(2L, gate.hint(late, 6999, "unit0|a", target)?.refreshMs)
+        assertEquals(true, gate.hint(late, 7001, "unit0|a", target)?.text?.contains("可按试购"))
+        gate.publish(null, 0)
+        assertEquals(null, gate.hint(late, 7002, "unit0|a", target))
+        gate.publish(late, 0)
+        gate.invalidate()
+        assertEquals(null, gate.hint(late, 7003, "unit0|a", target))
+    }
+
     @Test fun chosenTargetRequiresExactIdentityNameAndPrice() {
         val gate = ShopTrial()
         for (entry in listOf(null, target.copy(id = "unit1"), target.copy(name = "其他"), target.copy(cost = 3))) {

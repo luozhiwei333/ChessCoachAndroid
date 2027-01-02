@@ -79,18 +79,39 @@ class CaptureService : Service() {
         probeRequest = null
         trial.invalidate()
         pendingTrial = null
+        if (!serviceDestroyed) mainHandler.post(refreshQuoteHint)
     }
 
     private val trialFeedback = TrialFeedback()
     private val refreshTrialStatus = Runnable { showTrialStatus() }
 
+    private val refreshQuoteHint = Runnable { if (!serviceDestroyed) showTrialStatus() }
+
+    private fun liveQuoteHint(gate: ShopTrial): ShopTrial.Hint? {
+        val sample = gate.latestSample ?: return null
+        val token = selectedToken() ?: return null
+        if (serviceDestroyed || !recognitionEnabled || !overlayEnabled || overlayCollapsed ||
+            shopDocked || probeRequest != null || boardCalibrationActive || shopCalibrationActive ||
+            trialDispatchInFlight != null || pendingTrial != null || captureSessionId != sample.offer.session)
+            return null
+        val id = token.substringBefore('|')
+        val target = championCatalog?.entries?.singleOrNull { it.id == id } ?: return null
+        if (!gate.matchesTarget(sample.offer, token, target) ||
+            !ChessCoachAccessibilityService.isTargetGameForeground() ||
+            !LatestAgentFrameStore.isCurrent(sample.frame, sample.offer.session)) return null
+        return gate.hint(sample, SystemClock.elapsedRealtime(), token, target)
+    }
+
     private fun showTrialStatus() {
+        mainHandler.removeCallbacks(refreshQuoteHint)
         val line = overlayText ?: return
         val gate = trial
         val feedback = trialFeedback.read(gate, gate.generation(), SystemClock.elapsedRealtime())
-        line.textSize = if (feedback != null) 12f else
+        val hint = if (feedback == null) liveQuoteHint(gate) else null
+        if (hint != null) mainHandler.postDelayed(refreshQuoteHint, hint.refreshMs)
+        line.textSize = if (feedback != null || hint != null) 12f else
             getSharedPreferences("coach_settings", MODE_PRIVATE).getInt("overlay_size", 13).coerceIn(10, 22).toFloat()
-        line.text = feedback ?: if (recognitionEnabled) "识别运行中" else "识别已暂停"
+        line.text = feedback ?: hint?.text ?: if (recognitionEnabled) "识别运行中" else "识别已暂停"
     }
 
     private fun trialNotice(message: String, code: String, checkOnly: Boolean = false) {
@@ -101,7 +122,9 @@ class CaptureService : Service() {
         val now = SystemClock.elapsedRealtime()
         val update = Runnable {
             if (serviceDestroyed || trial !== owner || owner.generation() != generation) return@Runnable
-            trialFeedback.put(owner, generation, now, "$label · $message")
+            // Review instructions must expire with the quote, not the six-second log message.
+            if (code == "shop_trial_review" || code == "shop_trial_wait") trialFeedback.clear()
+            else trialFeedback.put(owner, generation, now, "$label · $message")
             showTrialStatus()
             mainHandler.removeCallbacks(refreshTrialStatus)
             mainHandler.postDelayed(refreshTrialStatus, TrialFeedback.DURATION)
@@ -435,12 +458,12 @@ class CaptureService : Service() {
         when (gate.pressTarget(sample?.takeIf { active() }, SystemClock.elapsedRealtime(), token, target)) {
             ShopTrial.Decision.BLOCKED -> return notice(if (target == null) "请先在助手主页选择首格试购目标" else if (sample != null && !gate.matchesTarget(sample.offer, token, target)) "首格与所选目标不符，未点击" else shopStatus(gate).takeUnless { it.startsWith("第一格") } ?: "画面或报价失效，未点击", "shop_trial_blocked")
             ShopTrial.Decision.LOCKED -> return notice("本轮试购已锁定，暂停再开启才能重试")
-            ShopTrial.Decision.WAIT -> return notice("请等待新画面后再次确认")
+            ShopTrial.Decision.WAIT -> return notice("请等待新画面后再次确认", "shop_trial_wait")
             ShopTrial.Decision.REVIEW -> {
                 val item = sample?.offer ?: return
                 return notice("第一格 ${item.name}，花费 ${item.cost} 金币。6 秒内再按一次试购", "shop_trial_review")
             }
-            ShopTrial.Decision.SEND -> Unit
+            ShopTrial.Decision.SEND -> showTrialStatus()
         }
         val item = sample?.offer ?: return
         fun visibleTarget(): Boolean {
@@ -1061,6 +1084,7 @@ class CaptureService : Service() {
                 }
                 if (!RecognitionForegroundPolicy.shouldRunLocalOcr(initialForegroundStatus)) {
                     frameTrialGate.publish(null, frameTrialGeneration)
+                    if (!serviceDestroyed) mainHandler.post(refreshQuoteHint)
                     LatestAgentFrameStore.clear()
                     boardUnitTemporalTracker.reset()
                     shopRowStabilityTracker.reset()
@@ -1075,6 +1099,7 @@ class CaptureService : Service() {
                 }
                 if (shopCalibrationActive) {
                     frameTrialGate.publish(null, frameTrialGeneration)
+                    if (!serviceDestroyed) mainHandler.post(refreshQuoteHint)
                     LatestAgentFrameStore.clear()
                     boardUnitTemporalTracker.reset()
                     shopRowStabilityTracker.reset()
@@ -1084,6 +1109,7 @@ class CaptureService : Service() {
                 }
                 if (boardCalibrationActive) {
                     frameTrialGate.publish(null, frameTrialGeneration)
+                    if (!serviceDestroyed) mainHandler.post(refreshQuoteHint)
                     LatestAgentFrameStore.clear()
                     boardUnitTemporalTracker.reset()
                     shopRowStabilityTracker.reset()
@@ -1414,6 +1440,7 @@ class CaptureService : Service() {
                     } catch (paddleError: Exception) {
                         if (!mayRetryScreen()) {
                             frameTrialGate.publish(null, frameTrialGeneration, "识别失败，已跳过超时重读")
+                            if (!serviceDestroyed) mainHandler.post(refreshQuoteHint)
                             recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
                                 AgentDiagnosticEvent.Outcome.REJECTED, "ocr_retry_skipped")
                             throw paddleError
@@ -1714,7 +1741,9 @@ class CaptureService : Service() {
                         }
                     }
                 }
+                val hadQuote = frameTrialGate.latestSample != null
                 frameTrialGate.publish(trialCandidate, frameTrialGeneration, trialBlocker)
+                if (hadQuote || trialCandidate != null) mainHandler.post(refreshQuoteHint)
                 if (publicationResult == null && agentFrame != null) {
                     recordAgentDiagnostic(
                         AgentDiagnosticEvent.Category.OBSERVATION, AgentDiagnosticEvent.Outcome.SUCCEEDED,
@@ -1779,6 +1808,7 @@ class CaptureService : Service() {
                 if (trial === frameTrialGate && frameTrialGate.generation() == frameTrialGeneration &&
                     CaptureSessionPolicy.isCurrent(frameCaptureSessionId,captureSessionId)) {
                     frameTrialGate.publish(null,frameTrialGeneration,"全屏识别已中止，等待新画面")
+                    if (!serviceDestroyed) mainHandler.post(refreshQuoteHint)
                     LatestAgentFrameStore.clear()
                 }
                 recordAgentDiagnostic(AgentDiagnosticEvent.Category.OBSERVATION,
@@ -2966,6 +2996,7 @@ class CaptureService : Service() {
 
     override fun onDestroy() {
         serviceDestroyed = true
+        mainHandler.removeCallbacks(refreshQuoteHint)
         // Old callbacks must not disable a gesture from a replacement service.
         trialDispatchInFlight = null
         ChessCoachAccessibilityService.setAutomationEnabled(false)

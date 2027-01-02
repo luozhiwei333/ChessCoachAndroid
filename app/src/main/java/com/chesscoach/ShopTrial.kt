@@ -171,23 +171,53 @@ internal class ShopTrial {
             offer.quote.firstOrNull()?.championId == target.id &&
             offer.name == target.name && offer.cost == target.cost
 
+    private fun nextPress(sample: Sample, now: Long): Decision {
+        val prior = armed
+        if (prior == null || prior.offer != sample.offer || now - armedAt !in 0L..6000L)
+            return Decision.REVIEW
+        return if (sample.frame == prior.frame || sample.captured <= armedAt || now - armedAt < 800L)
+            Decision.WAIT else Decision.SEND
+    }
+
+    /** Read-only preview of a published quote. Never arms, cancels or consumes a press. */
+    data class Hint(val text: String, val refreshMs: Long)
+
+    @Synchronized fun hint(sample: Sample, now: Long, token: String?, target: ChampionCatalogEntry?): Hint? {
+        val item = sample.offer
+        if (sent || latestSample !== sample || !valid(sample, now) || !matchesTarget(item, token, target))
+            return null
+        val action = if (token == selection) nextPress(sample, now) else Decision.REVIEW
+        val label = "首格 ${item.name} · ${item.cost} 金币"
+        val remaining = 6000L - (now - armedAt)
+        val text = when (action) {
+            Decision.REVIEW -> "$label · 可按试购核对"
+            Decision.WAIT -> "$label · 等待新画面复核"
+            Decision.SEND -> "$label · 新画面已核对，可再按试购"
+            else -> return null
+        }
+        val lifetime = 1501L - (now - sample.captured)
+        return Hint(text, if (action == Decision.REVIEW) lifetime else minOf(lifetime, remaining + 1L, 200L))
+    }
+
     @Synchronized fun press(sample: Sample?, now: Long): Decision {
         if (sent) return Decision.LOCKED
         if (sample == null || !valid(sample, now)) {
             armed = null
             return Decision.BLOCKED
         }
-        val prior = armed
-        if (prior == null || prior.offer != sample.offer || now - armedAt !in 0L..6000L) {
-            armed = sample
-            armedAt = now
-            return Decision.REVIEW
+        val decision = nextPress(sample, now)
+        when (decision) {
+            Decision.REVIEW -> {
+                armed = sample
+                armedAt = now
+            }
+            Decision.SEND -> {
+                sent = true
+                armed = null
+            }
+            else -> Unit
         }
-        if (sample.frame == prior.frame || sample.captured <= armedAt || now - armedAt < 800L)
-            return Decision.WAIT
-        sent = true
-        armed = null
-        return Decision.SEND
+        return decision
     }
 
     /** A same-stage, fresh exact debit is only economic evidence, never proof of ownership. */
@@ -216,6 +246,8 @@ internal class TrialFeedback {
     private var generation = -1L
     private var since = 0L
     private var message = ""
+
+    fun clear() { owner = null }
 
     fun put(gate: ShopTrial, token: Long, now: Long, text: String) {
         owner = gate
