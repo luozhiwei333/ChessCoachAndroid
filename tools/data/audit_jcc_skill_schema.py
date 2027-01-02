@@ -172,6 +172,52 @@ def cross_star_literal_blockers(rows):
     return counts
 
 
+def prefix_shape_evidence(rows):
+    """Characterize numeric text drift without changing the strict association.
+
+    Non-digit characters, signs, units, punctuation and spacing are kept exact.
+    A varying numeric token may coincidentally equal the corresponding vector
+    entry; record only that literal coincidence, never a formula or target rule.
+    """
+    if set(rows)!={1,2,3,4}:
+        raise ValueError("Incomplete star group")
+    pairs=[unique_literal_pairs(rows[s].get("skillBriefValue"),rows[s].get("skillValueDesc"))
+           for s in (1,2,3,4)]
+    vectors_by_star=[vectors(rows[s].get("skillBriefValue")) for s in (1,2,3,4)]
+    counts=Counter()
+    for i,(di,first_prefix) in pairs[0].items():
+        links=[p.get(i) for p in pairs]
+        if any(link is None or link[0]!=di for link in links):
+            counts["later_link_missing_or_changed"]+=1
+            continue
+        prefixes=[link[1] for link in links]
+        if all(p==first_prefix for p in prefixes):
+            counts["exact_prefix_all_four"]+=1
+            continue
+        split=[re.split(r"([0-9]+(?:\.[0-9]+)?)",p) for p in prefixes]
+        skeleton=split[0][::2]
+        if any(parts[::2]!=skeleton for parts in split[1:]):
+            counts["non_numeric_structure_changed"]+=1
+            continue
+        counts["numeric_tokens_only_changed"]+=1
+        if any(v is None or i>=len(v) or len(v[i])<=star for star,v in enumerate(vectors_by_star)):
+            counts["numeric_token_vector_unavailable"]+=1
+            continue
+        current=[v[i][star] for star,v in enumerate(vectors_by_star)]
+        matches=sum(len(set(tokens))>1 and list(tokens)==current
+                    for tokens in zip(*(parts[1::2] for parts in split)))
+        counts["numeric_token_exact_current_star_match" if matches==1 else
+               "numeric_token_multiple_matches" if matches>1 else "numeric_token_no_match"]+=1
+    coverage=sum(counts[k] for k in ("later_link_missing_or_changed","exact_prefix_all_four",
+                    "non_numeric_structure_changed","numeric_tokens_only_changed"))
+    numeric_total=sum(counts[k] for k in ("numeric_token_vector_unavailable",
+                      "numeric_token_exact_current_star_match","numeric_token_multiple_matches",
+                      "numeric_token_no_match"))
+    if coverage!=len(pairs[0]) or numeric_total!=counts["numeric_tokens_only_changed"]:
+        raise ValueError("Prefix shape coverage mismatch")
+    return counts
+
+
 def star_vector_shape(rows):
     data=[vectors(rows[s].get("skillBriefValue")) for s in (1,2,3,4)]
     if any(v is None for v in data):
@@ -201,12 +247,14 @@ def audit(groups):
     cue_counts=Counter()
     literal_counts=Counter()
     blocker_counts=Counter()
+    prefix_counts=Counter()
     for rows in groups.values():
         if set(rows)!={1,2,3,4}:
             raise ValueError("Incomplete star group")
         shapes.update(star_vector_shape(rows))
         literal_counts.update(cross_star_literal_evidence(rows))
         blocker_counts.update(cross_star_literal_blockers(rows))
+        prefix_counts.update(prefix_shape_evidence(rows))
         for s,r in rows.items():
             per_star[s].update(detail_association(r.get("skillBriefValue"),r.get("skillValueDesc")))
         cue_counts.update(cues(rows[1].get("skillDesc")))
@@ -219,6 +267,9 @@ def audit(groups):
         blocker_counts["stable_all_four"]!=literal_counts["stable_four_star_unique"]):
         raise ValueError("Cross-star aggregate accounting mismatch")
     print("CROSS_STAR_FIRST_BLOCKER_ONLY",dict(sorted(blocker_counts.items())))
+    if prefix_counts["exact_prefix_all_four"]!=literal_counts["stable_four_star_unique"]:
+        raise ValueError("Prefix shape stable count mismatch")
+    print("CROSS_STAR_PREFIX_SHAPE_ONLY",dict(sorted(prefix_counts.items())))
     print("ENGINE_READY",0,"PATCH_MAPPING_UNVERIFIED", "NO_TRAINING_OR_ACTION")
 
 

@@ -91,3 +91,28 @@ class SkillSchemaTest(TestCase):
         self.assertEqual(0,audit.cross_star_literal_evidence(rows)["stable_three_to_four"])
         rows[4]["skillBriefValue"]="1||3"
         self.assertEqual({"first_star4_no_unique_link":2},audit.cross_star_literal_blockers(rows))
+
+    def test_numeric_prefix_shape_and_exact_vector_literal_are_not_strict_links(self):
+        values = ['1','2','3','4']
+        rows={s:{"skillBriefValue":"1/2/3" if s<4 else "1/2/3/4",
+                 "skillValueDesc":f"示例 {values[s-1]} 秒 " + ("1/2/3" if s<4 else "1/2/3/4")}
+              for s in (1,2,3,4)}
+        result=audit.prefix_shape_evidence(rows)
+        self.assertEqual({"numeric_tokens_only_changed":1,"numeric_token_exact_current_star_match":1},result)
+        self.assertEqual(0,audit.cross_star_literal_evidence(rows)["stable_four_star_unique"])
+        rows[4]["skillValueDesc"]="示例 4 格 1/2/3/4"
+        self.assertEqual({"non_numeric_structure_changed":1},audit.prefix_shape_evidence(rows))
+
+    def test_numeric_prefix_multiple_tokens_and_missing_later_link(self):
+        rows={s:{"skillBriefValue":"1/2/3" if s<4 else "1/2/3/4",
+                 "skillValueDesc":f"示例 {s} 至 {s} 秒 " + ("1/2/3" if s<4 else "1/2/3/4")}
+              for s in (1,2,3,4)}
+        self.assertEqual({"numeric_tokens_only_changed":1,"numeric_token_multiple_matches":1},audit.prefix_shape_evidence(rows))
+        rows[4]["skillValueDesc"]="示例 [4] 1/2/3/4|重复 1/2/3/4"
+        self.assertEqual({"later_link_missing_or_changed":1},audit.prefix_shape_evidence(rows))
+
+    def test_numeric_shape_does_not_invent_missing_star_value(self):
+        rows={s:{"skillBriefValue":"1/2/3", "skillValueDesc":f"示例 {s} 秒 1/2/3"}
+              for s in (1,2,3,4)}
+        self.assertEqual({"numeric_tokens_only_changed":1,"numeric_token_vector_unavailable":1},
+                         audit.prefix_shape_evidence(rows))
