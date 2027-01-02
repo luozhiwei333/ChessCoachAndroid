@@ -1,6 +1,6 @@
 import unittest
 
-from tools.board.replay_impact_timing import SIZE, audit, pulses, terminal
+from tools.board.replay_impact_timing import SIZE, audit, peer_warnings, pulses, terminal
 
 
 class ImpactTimingTest(unittest.TestCase):
@@ -30,3 +30,18 @@ class ImpactTimingTest(unittest.TestCase):
     def test_wrong_crop_rejected(self):
         with self.assertRaises(ValueError):
             list(audit(333, bytes(48 * SIZE)))
+
+    def test_932_occluded_peer_is_not_a_clear_control(self):
+        samples = ["?GGG"] * 3 + ["?GGY"] * 2 + ["?GGD"] * 2
+        peer = ["GGGG"] * 3 + ["????"] + ["GGGG"] * 3
+        rows = [(2, samples, pulses(samples)), (3, peer, pulses(peer)), (4, ["GGGG"] * 7, {})]
+        self.assertEqual({(2, 3): {3: "unknown"}}, peer_warnings(rows))
+
+    def test_peer_warnings_include_inner_changes_and_partial_occlusion(self):
+        rows = [(2, [], {3: [(-1, 5)]}), (3, ["GGGG"] * 4 + ["GGYG"], {}),
+                (4, ["GGGG"] * 2 + ["G?GG"] * 3, {})]
+        self.assertEqual({(2, 3): {3: "changing", 4: "unknown"}}, peer_warnings(rows))
+
+    def test_missing_peer_sample_is_unknown(self):
+        rows = [(2, [], {3: [(-1, 5)]}), (3, ["GGGG"] * 4, {})]
+        self.assertEqual({(2, 3): {3: "unknown"}}, peer_warnings(rows))
