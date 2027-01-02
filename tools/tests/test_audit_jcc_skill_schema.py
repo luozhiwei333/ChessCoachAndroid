@@ -116,3 +116,35 @@ class SkillSchemaTest(TestCase):
               for s in (1,2,3,4)}
         self.assertEqual({"numeric_tokens_only_changed":1,"numeric_token_vector_unavailable":1},
                          audit.prefix_shape_evidence(rows))
+
+
+class LiteralContextTest(TestCase):
+    def classify(self, wording, fourth="1/2/3/4"):
+        rows={}
+        for star in range(1,5):
+            vector="1/2/3" if star<4 else fourth
+            rows[star]={"skillBriefValue":vector,
+                        "skillValueDesc":wording.replace("{}",str(star))+" "+vector}
+        result=audit.Counter()
+        counts=audit.prefix_shape_evidence(rows,result)
+        self.assertEqual(counts,audit.prefix_shape_evidence(rows))
+        self.assertEqual(sum(result.values()),counts["numeric_token_exact_current_star_match"])
+        return result
+
+    def test_explicit_label_separate_from_bonus(self):
+        for label,kind in (("伤害","damage"),("治疗","healing"),("护盾","shield")):
+            for name,bonus in (("物理","physical"),("法术","spell")):
+                self.assertEqual({kind+"_"+bonus+"_bonus":1},
+                                 self.classify(label+"：{}(【"+name+"加成】)"))
+
+    def test_no_substring_or_unit_inference(self):
+        for wording in ("次要伤害：{}(【法术加成】)", "治疗：{}%(【法术加成】)", "护盾：{}"):
+            self.assertEqual({"other_wording":1},self.classify(wording))
+
+    def test_no_composite_or_duplicate_promotion(self):
+        self.assertEqual({"multiple_numbers":1},self.classify("伤害：10+{}(【法术加成】)"))
+        self.assertEqual({},self.classify("伤害：{}+{}(【物理加成】)"))
+
+    def test_fourth_star_rewrite_rejected_even_if_current_matches(self):
+        self.assertEqual({"vector_not_three_to_four":1},
+                         self.classify("伤害：{}(【法术加成】)","1/9/3/4"))

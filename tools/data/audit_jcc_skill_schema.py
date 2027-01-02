@@ -172,7 +172,21 @@ def cross_star_literal_blockers(rows):
     return counts
 
 
-def prefix_shape_evidence(rows):
+def literal_context(split, column, series):
+    """Classify literal display labels, never infer damage type from a bonus."""
+    if not (len(series[0])==3 and series[:3]==[series[0]]*3
+            and len(series[3])==4 and series[3][:3]==series[0]):
+        return "vector_not_three_to_four"
+    if column!=0 or len(split)!=3:
+        return "multiple_numbers"
+    labels={"伤害：":"damage", "治疗：":"healing", "护盾：":"shield"}
+    bonuses={"(【法术加成】)":"spell_bonus", "(【物理加成】)":"physical_bonus"}
+    if split[0] not in labels or split[2] not in bonuses:
+        return "other_wording"
+    return labels[split[0]]+"_"+bonuses[split[2]]
+
+
+def prefix_shape_evidence(rows, contexts=None):
     """Characterize numeric text drift without changing the strict association.
 
     Non-digit characters, signs, units, punctuation and spacing are kept exact.
@@ -204,8 +218,11 @@ def prefix_shape_evidence(rows):
             counts["numeric_token_vector_unavailable"]+=1
             continue
         current=[v[i][star] for star,v in enumerate(vectors_by_star)]
-        matches=sum(len(set(tokens))>1 and list(tokens)==current
-                    for tokens in zip(*(parts[1::2] for parts in split)))
+        positions=[j for j,tokens in enumerate(zip(*(parts[1::2] for parts in split)))
+                   if len(set(tokens))>1 and list(tokens)==current]
+        matches=len(positions)
+        if matches==1 and contexts is not None:
+            contexts[literal_context(split[0],positions[0],[v[i] for v in vectors_by_star])]+=1
         counts["numeric_token_exact_current_star_match" if matches==1 else
                "numeric_token_multiple_matches" if matches>1 else "numeric_token_no_match"]+=1
     coverage=sum(counts[k] for k in ("later_link_missing_or_changed","exact_prefix_all_four",
@@ -248,13 +265,14 @@ def audit(groups):
     literal_counts=Counter()
     blocker_counts=Counter()
     prefix_counts=Counter()
+    contexts=Counter()
     for rows in groups.values():
         if set(rows)!={1,2,3,4}:
             raise ValueError("Incomplete star group")
         shapes.update(star_vector_shape(rows))
         literal_counts.update(cross_star_literal_evidence(rows))
         blocker_counts.update(cross_star_literal_blockers(rows))
-        prefix_counts.update(prefix_shape_evidence(rows))
+        prefix_counts.update(prefix_shape_evidence(rows,contexts))
         for s,r in rows.items():
             per_star[s].update(detail_association(r.get("skillBriefValue"),r.get("skillValueDesc")))
         cue_counts.update(cues(rows[1].get("skillDesc")))
@@ -270,6 +288,9 @@ def audit(groups):
     if prefix_counts["exact_prefix_all_four"]!=literal_counts["stable_four_star_unique"]:
         raise ValueError("Prefix shape stable count mismatch")
     print("CROSS_STAR_PREFIX_SHAPE_ONLY",dict(sorted(prefix_counts.items())))
+    if sum(contexts.values())!=prefix_counts["numeric_token_exact_current_star_match"]:
+        raise ValueError("Literal context coverage mismatch")
+    print("DISPLAY_LABEL_BONUS_ONLY",dict(sorted(contexts.items())))
     print("ENGINE_READY",0,"PATCH_MAPPING_UNVERIFIED", "NO_TRAINING_OR_ACTION")
 
 
