@@ -928,7 +928,8 @@ class CaptureService : Service() {
                         } else isOcrDue(lastOcrTime, now, ocrBusy.get()) {
                             frameChangeMonitor.shouldAnalyze(image) ||
                                 frameTrialGate.needsFreshFrame(now) ||
-                                (pendingTrial?.let { now - it.completedAt in 0L..5000L } == true)
+                                (pendingTrial?.let { now - it.completedAt in 0L..5000L } == true) ||
+                                frameTrialGate.needsRowFrame(lastOcrTime, now, sessionId) { selectedToken() }
                         }
                         if (shouldRunOcr && ocrBusy.compareAndSet(false, true)) {
                             val changedRegions = frameChangeMonitor.changedRegionNames()
@@ -1683,6 +1684,14 @@ class CaptureService : Service() {
                     val stable = shopAnalysis.stableRow
                     val first = stable?.row?.candidates?.minByOrNull { it.normalizedCenterX }
                     val quote = shopAnalysis.coverage?.exactQuote()
+                    if (quote != null && calibration != null && stage != null && balance != null &&
+                        balance >= quote.first().cost && (stable == null || stable.changedSlotIndices.isNotEmpty())) {
+                        selectedToken()?.let { token ->
+                            frameTrialGate.observeUnstableRow(frameTrialGeneration, frameCaptureSessionId,
+                                calibration.calibrationId, stage, quote, token, capturedAtElapsedMs,
+                                SystemClock.elapsedRealtime())
+                        }
+                    }
                     val verifiedQuote = shopAnalysis.evidence?.slots?.sortedBy { it.slotIndex }?.mapNotNull {
                         val id = it.unitId
                         val cost = it.cost

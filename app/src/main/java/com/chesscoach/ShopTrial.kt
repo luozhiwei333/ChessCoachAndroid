@@ -113,6 +113,46 @@ internal class ShopTrial {
     private var armedAt = 0L
     private var sent = false
 
+    // Scheduling only. A calibrated OCR row is not a quote and cannot arm a gesture.
+    private data class RowKey(val session: String, val calibration: String, val stage: String,
+                              val token: String, val quote: List<ShopNameCoverage.Key>)
+    private var rowKey: RowKey? = null
+    private var rowStarted = 0L
+    private var followAfter: Long? = null
+    private var requests = 0
+
+    @Synchronized fun observeUnstableRow(
+        expectedGeneration: Long, session: String, calibration: String, stage: String,
+        quote: List<ShopNameCoverage.Key>, token: String, captured: Long, now: Long
+    ) {
+        if (expectedGeneration != generation || sent || needsFreshFrame(now) ||
+            session.isBlank() || calibration.isBlank() || !Regex("[1-9]-[1-7]").matches(stage) ||
+            captured <= 0L || now - captured !in 0L..1500L || quote.size != 5 ||
+            quote.any { it.championId.isBlank() || it.cost !in 1..7 } ||
+            token.substringBefore('|') != quote.first().championId || token.substringAfter('|', "").isBlank()
+        ) return
+        val key = RowKey(session, calibration, stage, token, quote.toList())
+        if (key != rowKey) {
+            // Noisy labels must not continuously restart a burst.
+            if (rowKey != null && captured - rowStarted < 5000L) return
+            rowKey = key
+            rowStarted = captured
+            requests = 0
+            followAfter = null
+        }
+        if (captured - rowStarted !in 0L until 5000L || requests >= 3 ||
+            captured <= (followAfter ?: 0L)) return
+        followAfter = captured
+        requests++
+    }
+
+    /** The next normal OCR start consumes this request by changing previousMs. */
+    @Synchronized fun needsRowFrame(previousMs: Long, now: Long, session: String, token: () -> String?): Boolean {
+        val key = rowKey ?: return false
+        return !sent && previousMs == followAfter && now - rowStarted in 0L until 5000L &&
+            key.session == session && key.token == token()
+    }
+
     fun generation(): Long = generation
 
     @Synchronized fun canCollectQuote(): Boolean = !sent
@@ -123,6 +163,8 @@ internal class ShopTrial {
     /** Invalidate old OCR and the first confirmation, but never unlock a sent gesture. */
     @Synchronized fun invalidate() {
         generation++
+        rowKey = null
+        followAfter = null
         blocker = "画面已切换，请等待新画面"
         latestSample = null
         armed = null
@@ -132,6 +174,7 @@ internal class ShopTrial {
         if (generation != expectedGeneration) return
         blocker = reason
         latestSample = sample?.takeIf { it.generation == generation }
+        if (latestSample != null) followAfter = null
         if (latestSample == null || latestSample?.offer != armed?.offer) armed = null
     }
 

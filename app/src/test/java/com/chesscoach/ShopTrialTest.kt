@@ -30,6 +30,61 @@ class ShopTrialTest {
         assertEquals(false, attempt.current(gate, "s", "unit0|a"))
     }
 
+    private fun ShopTrial.row(at: Long, token: String = "unit0|a", now: Long = at + 700,
+                              stage: String = "2-1", generation: Long = 0L) =
+        observeUnstableRow(generation,"s","cal",stage,offer.quote,token,at,now)
+
+    @Test fun staticShopGetsBoundedFollowupsWithoutArmingOrPublishing() {
+        val gate = ShopTrial()
+        var last = 1000L
+        fun due(now: Long, busy: Boolean = false) = isOcrDue(last, now, busy) {
+            gate.needsRowFrame(last, now, "s") { "unit0|a" }
+        }
+        repeat(3) {
+            gate.row(last)
+            assertEquals(false, due(last + 1199))
+            assertEquals(false, due(last + 1200, busy = true))
+            assertEquals(true, due(last + 1200))
+            last += 1200
+            assertEquals(false, due(last + 1200))
+        }
+        gate.row(last)
+        assertEquals(false, due(last + 1200))
+        assertEquals(true, due(last + 5000))
+        last += 5000
+        gate.row(last)
+        assertEquals(false, due(last + 1200))
+        assertEquals(null, gate.latestSample)
+        assertEquals(false, gate.needsFreshFrame(last))
+    }
+
+    @Test fun staleSelectionSessionAndInvalidationCannotRequestExtraOcr() {
+        val gate = ShopTrial()
+        fun needs() = gate.needsRowFrame(1000, 2501, "s") { "unit0|a" }
+        gate.row(1000, now = 2501)
+        gate.row(1000, token = "unit1|x")
+        assertEquals(false, needs())
+        gate.row(1000, now = 2500)
+        assertEquals(true, needs())
+        assertEquals(false, gate.needsRowFrame(1000, 2501, "s") { "unit0|b" })
+        assertEquals(false, gate.needsRowFrame(1000, 2501, "other") { "unit0|a" })
+        assertEquals(false, gate.needsRowFrame(1000, 6000, "s") { "unit0|a" })
+        gate.invalidate()
+        gate.row(1000)
+        assertEquals(false, needs())
+    }
+
+    @Test fun changedStageCannotRestartBurstEarlyAndFullQuoteStopsFollowup() {
+        val gate = ShopTrial()
+        gate.row(1000)
+        gate.row(2200, stage = "2-2")
+        assertEquals(false, gate.needsRowFrame(2200,3400,"s") { "unit0|a" })
+        gate.row(6200, stage = "2-2")
+        assertEquals(true, gate.needsRowFrame(6200,7400,"s") { "unit0|a" })
+        gate.publish(next.copy(captured = 6200L), 0)
+        assertEquals(false, gate.needsRowFrame(6200,7400,"s") { "unit0|a" })
+    }
+
     @Test fun previewOnlyUsesFreshPublishedExactTargetAndNeverArms() {
         val gate = ShopTrial()
         fun hint(now: Long) = gate.hint(first, now, "unit0|a", target)
