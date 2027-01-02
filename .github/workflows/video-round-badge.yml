@@ -1,0 +1,38 @@
+name: Offline chronological round badge probe
+on:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/video-round-badge.yml'
+      - 'tools/board/round_badge_change.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m unittest tools.tests.test_badge_change
+      - name: Ensure source decoder
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Probe 22 fixed recording windows without exporting pixels
+        shell: bash
+        run: |
+          set -euo pipefail
+          url='https://github.com/luozhiwei333/ChessCoachAndroid/releases/download/video-test-2026-12-29/Screenrecording_20261229_140022_com.tencent.jkchess.mp4'
+          source="$RUNNER_TEMP/match.mp4"
+          trap 'rm -f "$source"' EXIT
+          curl -fsSL --retry 2 --retry-delay 60 --connect-timeout 30 "$url" -o "$source"
+          python3 tools/board/round_badge_change.py "$source"
