@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/video-ring-lag.yml'
       - 'tools/board/replay_ring_lag.py'
+      - 'tools/board/audit_ring_geometry.py'
+      - 'tools/tests/test_ring_lag.py'
+      - 'tools/tests/test_ring_geometry.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +23,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python3 -m unittest tools.tests.test_ring_lag
+      - run: python3 -m unittest tools.tests.test_ring_lag tools.tests.test_ring_geometry
       - name: Ensure source decoder
         run: |
           if ! command -v ffmpeg >/dev/null; then
@@ -36,3 +39,4 @@ jobs:
           trap 'rm -f "$source"' EXIT
           curl -fsSL --retry 2 --retry-delay 60 --connect-timeout 30 "$url" -o "$source"
           python3 tools/board/replay_ring_lag.py "$source"
+          python3 tools/board/audit_ring_geometry.py "$source"
