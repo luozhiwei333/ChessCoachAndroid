@@ -1,0 +1,79 @@
+{
+  "sourceSha256": "a8b1bbccc009645feb87d8008ad8e34e2e36fd4c72cf3b48a28a71bb48b3479b",
+  "hz": 4,
+  "scope": "manual visible values only, no patch or base-stat claim",
+  "panels": [
+    {
+      "tick": 2209,
+      "name": "盖伦",
+      "stars": 1,
+      "occupied": 1,
+      "cropSha256": "00c7e5600f82425f6a01896817b97f26afa1c8241bff8ec6634cb50982bec60e",
+      "visible": {
+        "initHP": 1550,
+        "initAttackDamage": 60,
+        "attackRange": 1,
+        "attackSpeed": "0.65",
+        "armor": 70,
+        "magicResist": 70,
+        "maxMP": 100,
+        "criticalStrikeChance": 25,
+        "currentMP": 30
+      }
+    },
+    {
+      "tick": 2277,
+      "name": "卡特琳娜",
+      "stars": 1,
+      "occupied": 0,
+      "cropSha256": "285c23eb74332eee6a3c5ffff651088f7c717896d0d5e8acf08dcac30986076a",
+      "visible": {
+        "initHP": 650,
+        "initAttackDamage": 30,
+        "attackRange": 1,
+        "attackSpeed": "0.75",
+        "armor": 35,
+        "magicResist": 35,
+        "maxMP": 40,
+        "criticalStrikeChance": 25,
+        "currentMP": 0
+      }
+    },
+    {
+      "tick": 5471,
+      "name": "瑟提",
+      "stars": 1,
+      "occupied": 0,
+      "cropSha256": "aec4193d6d50f5ef861773c273e1296139e57f2828e3555855d24f0553b48846",
+      "visible": {
+        "initHP": 700,
+        "initAttackDamage": 45,
+        "attackRange": 1,
+        "attackSpeed": "0.60",
+        "armor": 30,
+        "magicResist": 30,
+        "maxMP": 90,
+        "criticalStrikeChance": 25,
+        "currentMP": 30
+      }
+    },
+    {
+      "tick": 6982,
+      "name": "蒙多医生",
+      "stars": 2,
+      "occupied": 3,
+      "cropSha256": "8ddfa13deca7990121a7046c96f63fda5086d588daa0886f36b3e2d7a1d682ef",
+      "visible": {
+        "initHP": 4704,
+        "initAttackDamage": 120,
+        "attackRange": 1,
+        "attackSpeed": "0.48",
+        "armor": 108,
+        "magicResist": 88,
+        "maxMP": 80,
+        "criticalStrikeChance": 25,
+        "currentMP": 79
+      }
+    }
+  ]
+}
