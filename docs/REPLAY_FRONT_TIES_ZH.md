@@ -48,3 +48,18 @@ done
 ffmpeg -v error -ss 338.8 -i "$source" -an -t 1.5 -vf 'fps=8,scale=1600:720,crop=300:200:650:165,tile=3x4' -frames:v 1 control333.png
 ffmpeg -v error -ss 704.8 -i "$source" -an -t 1.5 -vf 'fps=8,scale=1600:720,crop=300:200:435:165,tile=3x4' -frames:v 1 control699.png
 ```
+
+## 699 双侧血条末端时序
+
+沿用上文 Release 原片地址 source，FFmpeg 7.1.5 两次分段解码的 RGB 摘要一致，未重算整片哈希。仅本地分析战斗裁片，不提交像素。解码器差异可能导致摘要拒绝，先排查版本与裁切，不替换期望摘要。
+
+```bash
+ffmpeg -v error -ss 704.80 -i "$source" -an -frames:v 48 -vf 'fps=30,scale=1600:720,crop=300:200:434:164' -pix_fmt rgb24 -f rawvideo /tmp/699.rgb
+python tools/board/replay_699_edges.py /tmp/699.rgb
+python -m unittest tools.tests.test_699_edges
+```
+
+零基 tick，从 704.80 秒起重采样 30 Hz，非游戏逻辑帧。固定检查 20–40，左右边界、内部和外侧作保护。只看末端 2 列×3 行的绿色 G、黄色过渡 Y、暗色 D 或未知 ?。另计下方两处同尺寸区域黄亮像素（可能含装备、技能等）。坐标和门槛按本片选取，不能外推。伤害数字和动作由人工看同一裁片，脚本不做数字识别。
+
+- 绿0 全段 G。绿1 在 20–28 为 G，29–32 为 Y，33–37 为 D，38–39 因 35 浮字遮住左端为 ?，40 为 G。不能填补恢复时间。
+- 约 705.77 秒（29），橙5 附近角色挥击阶段，绿1 附近出现 31，绿1 下方黄亮像素由 1 增到 98，绿0 从 16 到 15，附近可见 +2。绿1 末端变化与局部闪光同步，支持其为受击候选。末端仅两像素，不能换算伤害量。视野外来弹、技能与护盾均未排除，不能把橙5 记作已确认攻击者或据此选择棋盘方向。
