@@ -159,6 +159,39 @@ internal class SyntheticVolleyEvaluator(
         }
     }
 
+    // Audit every fixed target priority per side independently. This does not
+    // cover per-attack randomness. Never sample a subset when over budget.
+    fun priorityOutcomes(units: List<Placement>): List<End>? {
+        if (friendly.size > 4 || enemies.any { it.stats.size > 4 }) return null
+        if (!OfflinePositioningSearch.valid(Scenario(units, friendly.size)) ||
+            units.map { it.instanceId }.toSet() != friendly.keys) return null
+
+        fun orders(items: List<Placement>): List<List<Placement>> {
+            if (items.size <= 1) return listOf(items)
+            return items.flatMap { first ->
+                orders(items - first).map { rest -> listOf(first) + rest }
+            }
+        }
+        val ownOrders = orders(units.sortedBy { it.instanceId })
+        return enemies.flatMap { enemy ->
+            val variants = orders(enemy.board.units).map { order ->
+                enemy.copy(board = enemy.board.copy(units = order))
+            }
+            ownOrders.flatMap { left -> variants.map { fight(left, it, false) } }
+        }
+    }
+
+    // Worst resolved outcome only. Duplicated outcomes are not probabilities.
+    fun worstPriorityScore(units: List<Placement>): Double? {
+        val outcomes = priorityOutcomes(units) ?: return null
+        return when {
+            End.UNKNOWN in outcomes -> null
+            End.LOSS in outcomes -> -1.0
+            End.MUTUAL in outcomes -> 0.0
+            else -> 1.0
+        }
+    }
+
     fun evaluate(units: List<Placement>): Report? {
         val ordered = outcomes(units) ?: return null
         val counts = IntArray(End.values().size)
