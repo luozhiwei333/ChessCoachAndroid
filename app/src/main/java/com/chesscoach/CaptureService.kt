@@ -99,6 +99,7 @@ class CaptureService : Service() {
         if (!gate.matchesTarget(sample.offer, token, target) ||
             !ChessCoachAccessibilityService.isTargetGameForeground() ||
             !LatestAgentFrameStore.isCurrent(sample.frame, sample.offer.session)) return null
+        if (!visibleTarget(sample.offer) || ChessCoachAccessibilityService.isAutomationEnabled()) return null
         return gate.hint(sample, SystemClock.elapsedRealtime(), token, target)
     }
 
@@ -439,6 +440,19 @@ class CaptureService : Service() {
     private fun selectedToken() = getSharedPreferences("coach_settings", MODE_PRIVATE)
         .getString(ShopTrial.TARGET_KEY, null)
 
+    private fun visibleTarget(item: ShopTrial.Offer): Boolean {
+        val panel = overlay ?: return false
+        if (!panel.isAttachedToWindow || !panel.isShown) return false
+        val metrics = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+        val xy = IntArray(2)
+        panel.getLocationOnScreen(xy)
+        return TrialWindowSafety.clearOfPanel(item.x, item.y, item.aspect,
+            metrics.widthPixels, metrics.heightPixels, xy[0], xy[1], panel.width, panel.height, dp(10)) &&
+            ChessCoachAccessibilityService.isTargetPointClear(item.x, item.y)
+    }
+
     private fun tryShopOnce() {
         probeRequest = null
         val gate = trial
@@ -466,23 +480,7 @@ class CaptureService : Service() {
             ShopTrial.Decision.SEND -> showTrialStatus()
         }
         val item = sample?.offer ?: return
-        fun visibleTarget(): Boolean {
-            val panel = overlay ?: return false
-            if (!panel.isAttachedToWindow || !panel.isShown) return false
-            val metrics = android.util.DisplayMetrics()
-            @Suppress("DEPRECATION")
-            (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-            val w = metrics.widthPixels
-            val h = metrics.heightPixels
-            if (h <= 0 || kotlin.math.abs(w.toFloat() / h - item.aspect) > .025f) return false
-            val xy = IntArray(2)
-            panel.getLocationOnScreen(xy)
-            val margin = dp(10)
-            return !(item.x * w in (xy[0] - margin).toFloat()..(xy[0] + panel.width + margin).toFloat() &&
-                item.y * h in (xy[1] - margin).toFloat()..(xy[1] + panel.height + margin).toFloat()) &&
-                ChessCoachAccessibilityService.isTargetPointClear(item.x, item.y)
-        }
-        if (!active() || !visibleTarget() || ChessCoachAccessibilityService.isAutomationEnabled())
+        if (!active() || !visibleTarget(item) || ChessCoachAccessibilityService.isAutomationEnabled())
             return notice("目标被遮挡、画面变化或执行器忙，已停止")
         val dispatch = ShopTrial.Dispatch(gate, sample, token ?: return, SystemClock.elapsedRealtime())
         fun sameContext() = dispatch.current(trial, captureSessionId, selectedToken()) &&
@@ -498,8 +496,9 @@ class CaptureService : Service() {
         }
         mainHandler.postDelayed(timeout, ShopTrial.Dispatch.TIMEOUT_MS)
         ChessCoachAccessibilityService.tap(item.x, item.y,
-            canDispatch = { trialDispatchInFlight === dispatch && active() && visibleTarget() &&
-                dispatch.withinDeadline(SystemClock.elapsedRealtime()) }) { result ->
+            canDispatch = { trialDispatchInFlight === dispatch && active() && visibleTarget(item) &&
+                dispatch.withinDeadline(SystemClock.elapsedRealtime()) &&
+                gate.valid(sample, SystemClock.elapsedRealtime()) && gate.latestSample === sample }) { result ->
             if (trialDispatchInFlight !== dispatch) return@tap
             trialDispatchInFlight = null
             mainHandler.removeCallbacks(timeout)
@@ -2349,6 +2348,7 @@ class CaptureService : Service() {
                                 true
                             }
                             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                panel.post(refreshQuoteHint)
                                 prefs.edit().putInt("overlay_x", params.x).putInt("overlay_y", params.y).apply()
                                 true
                             }

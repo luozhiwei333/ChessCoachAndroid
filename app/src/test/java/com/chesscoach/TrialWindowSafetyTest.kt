@@ -8,6 +8,25 @@ class TrialWindowSafetyTest {
     private val game = TrialWindowSafety.Window(1, 10, true, 0, 0, 500, 300)
     private val overlay = TrialWindowSafety.Window(2, 11, false, 80, 80, 180, 180)
 
+    private fun clear(left: Int, width: Int = 100, aspect: Float = 2f) =
+        TrialWindowSafety.clearOfPanel(.8f, .25f, aspect, 1000, 500, left, 100, width, 50, 10)
+
+    @Test fun projectedAndActualGesturePixelsMustBothClearMargin() {
+        // Projection is x=800, but Android receives round(.8 * 999)=799.
+        assertFalse(clear(689)) // actual pixel touches the right margin
+        assertTrue(clear(688))
+        assertFalse(clear(810)) // projection touches the left margin
+        assertTrue(clear(811))
+    }
+
+    @Test fun unknownPanelBoundsOrChangedDisplayBlockTrial() {
+        assertFalse(clear(10, width = 0))
+        assertFalse(clear(10, aspect = Float.NaN))
+        assertFalse(clear(10, aspect = 2.1f))
+        assertFalse(TrialWindowSafety.clearOfPanel(.8f,.25f,2f,1000,500,10,10,100,0,10))
+        assertTrue(clear(10))
+    }
+
     @Test fun requiresAVisibleTargetWindowAndUniqueWindowIds() {
         assertFalse(TrialWindowSafety.isClear(point, emptyList()))
         assertFalse(TrialWindowSafety.isClear(point, listOf(overlay)))
