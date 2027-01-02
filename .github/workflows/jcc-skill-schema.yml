@@ -1,0 +1,43 @@
+name: Offline official CN skill schema evidence
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/jcc-skill-schema.yml'
+      - 'tools/data/audit_jcc_skill_schema.py'
+      - 'tools/tests/test_audit_jcc_skill_schema.py'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/data
+            tools/tests
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest tools.tests.test_audit_jcc_skill_schema
+      - name: Verify pinned public web skill metadata; export aggregate counts only
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$(mktemp -d "$RUNNER_TEMP/jcc-skill.XXXXXX")"
+          trap 'rm -rf "$D"' EXIT
+          python - "$D" <<'PY'
+          from pathlib import Path
+          import sys
+          sys.path.insert(0,'tools/data')
+          from audit_jcc_official_schema import fetch
+          from audit_jcc_combat_field_inventory import get
+          dest=Path(sys.argv[1])
+          for name,source in (("hero",fetch("hero")),("sdk",fetch("sdk")),("detail",get("detail_ui"))):
+              (dest/name).write_bytes(source.encode("utf-8"))
+          PY
+          python tools/data/audit_jcc_skill_schema.py "$D/hero" "$D/sdk" "$D/detail"
