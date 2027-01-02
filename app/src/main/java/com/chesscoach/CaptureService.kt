@@ -472,7 +472,7 @@ class CaptureService : Service() {
         autoOnce = null
         request.cancel()
         mainHandler.removeCallbacks(autoWatch)
-        autoButton?.text = "长按开启 · 首格自动买一次（30 秒）"
+        autoButton?.text = "长按开启 · 五格自动买一次（30 秒）"
         if (trial === request.gate && !serviceDestroyed) trialNotice(message, "shop_auto_stop")
     }
 
@@ -495,7 +495,7 @@ class CaptureService : Service() {
             return trialNotice("请先选择目标，开启识别并保持游戏前台", "shop_auto_blocked")
         autoOnce = AutoShopOnce.start(trial, session, token, target, SystemClock.elapsedRealtime())
             ?: return trialNotice("本轮已锁定或目标无效", "shop_auto_blocked")
-        trialNotice("30 秒内仅买首格 ${target.name}，最多 ${target.cost} 金币。点停止可取消", "shop_auto_start")
+        trialNotice("30 秒内只买一次 ${target.name}，最多 ${target.cost} 金币。点停止可取消", "shop_auto_start")
         autoWatch.run()
     }
 
@@ -508,12 +508,12 @@ class CaptureService : Service() {
             visibleTarget(sample.offer) && LatestAgentFrameStore.isCurrent(sample.frame, request.session)
         when (request.evaluate(trial, captureSessionId, selectedToken(), SystemClock.elapsedRealtime(), sample, clear)) {
             AutoShopOnce.State.SEARCH -> Unit
-            AutoShopOnce.State.VERIFY -> trialNotice("正在等待独立新画面复核，点停止可取消", "shop_auto_verify")
+            AutoShopOnce.State.VERIFY -> trialNotice("第${(sample?.offer?.slot ?: 0) + 1}格等待新画面复核，点停止可取消", "shop_auto_verify")
             AutoShopOnce.State.STOP -> stopAuto("报价失效、余额不足或目标被遮挡，已停止")
             AutoShopOnce.State.SEND -> {
                 autoOnce = null
                 mainHandler.removeCallbacks(autoWatch)
-                autoButton?.text = "首格自动试购已锁定"
+                autoButton?.text = "五格自动试购已锁定"
                 dispatchTrial(gate, sample ?: return, request.token, request)
             }
         }
@@ -536,7 +536,7 @@ class CaptureService : Service() {
             !boardCalibrationActive && !shopCalibrationActive && captureSessionId == sample.offer.session &&
             gate.valid(sample, SystemClock.elapsedRealtime()) &&
             ChessCoachAccessibilityService.isTargetGameForeground()
-        when (gate.pressTarget(sample?.takeIf { active() }, SystemClock.elapsedRealtime(), token, target)) {
+        when (gate.pressTarget(sample?.takeIf { it.offer.slot == 0 && active() }, SystemClock.elapsedRealtime(), token, target)) {
             ShopTrial.Decision.BLOCKED -> return notice(if (target == null) "请先在助手主页选择首格试购目标" else if (sample != null && !gate.matchesTarget(sample.offer, token, target)) "首格与所选目标不符，未点击" else shopStatus(gate).takeUnless { it.startsWith("第一格") } ?: "画面或报价失效，未点击", "shop_trial_blocked")
             ShopTrial.Decision.LOCKED -> return notice("本轮试购已锁定，暂停再开启才能重试")
             ShopTrial.Decision.WAIT -> return notice("请等待新画面后再次确认", "shop_trial_wait")
@@ -1608,7 +1608,7 @@ class CaptureService : Service() {
                 // Experimental diagnostic-only wide name retry. Two exact name anchors
                 // establish the row's left-aligned label strip. Never manufacture OCR
                 // bounding boxes or feed retry text into a trusted shop/agent frame.
-                var retryFoundFirst = false
+                val retryFoundSlots = mutableSetOf<Int>()
                 val retryCalibration = shopAnalysis.calibration
                 val retryCoverage = shopAnalysis.coverage
                 val retryCatalog = championCatalog
@@ -1635,7 +1635,7 @@ class CaptureService : Service() {
                         if (match != null) {
                             exact++
                             // A recovered label can veto an absence, never authorize a tap.
-                            if (crop.slot == 0) retryFoundFirst = true
+                            retryFoundSlots.add(crop.slot)
                         }
                         log("SHOP_NAME_RETRY slot=${crop.slot+1} exact_candidate=${match!=null} diagnostic_only=true")
                     }
@@ -1643,6 +1643,8 @@ class CaptureService : Service() {
                 }
                 // First-slot price must come from this image, not only the catalogue.
                 // One optional recognition-only crop, with the original freshness budget.
+                // Manual trial stays first-slot only. Never use the read-only probe's prices.
+                val trialSlot = autoOnce?.slotFor(shopAnalysis.coverage?.exactQuote()) ?: 0
                 var displayedTrialPrice: Int? = null
                 if (initialForegroundStatus == "target_game_foreground" && frameActive() &&
                     overlayEnabled && !overlayCollapsed && frameTrialGate.canCollectQuote() &&
@@ -1650,9 +1652,9 @@ class CaptureService : Service() {
                     shopAnalysis.coverage?.exactQuote() != null &&
                     shopAnalysis.stableRow?.changedSlotIndices?.isEmpty() == true) {
                     val calibration = shopAnalysis.calibration
-                    val first = shopAnalysis.stableRow?.row?.candidates?.minByOrNull { it.normalizedCenterX }
+                    val first = shopAnalysis.stableRow?.row?.candidates?.sortedBy { it.normalizedCenterX }?.getOrNull(trialSlot)
                     val box = if (calibration != null && first != null) {
-                        ShopTrialPriceReader.crop(calibration, first, sourceBitmap.width, sourceBitmap.height)
+                        ShopTrialPriceReader.crop(calibration, first, sourceBitmap.width, sourceBitmap.height, trialSlot)
                     } else null
                     var status = "price_geometry_unverified"
                     if (box != null && first != null) {
@@ -1772,14 +1774,14 @@ class CaptureService : Service() {
                     val stage = agentHud.stage.value?.takeIf { agentHud.stage.isReliable() }
                     val calibration = shopAnalysis.calibration
                     val stable = shopAnalysis.stableRow
-                    val first = stable?.row?.candidates?.minByOrNull { it.normalizedCenterX }
+                    val first = stable?.row?.candidates?.sortedBy { it.normalizedCenterX }?.getOrNull(trialSlot)
                     val quote = shopAnalysis.coverage?.exactQuote()
                     if (quote != null && calibration != null && stage != null && balance != null &&
-                        balance >= quote.first().cost && (stable == null || stable.changedSlotIndices.isNotEmpty())) {
+                        trialSlot in quote.indices && balance >= quote[trialSlot].cost && (stable == null || stable.changedSlotIndices.isNotEmpty())) {
                         selectedToken()?.let { token ->
                             frameTrialGate.observeUnstableRow(frameTrialGeneration, frameCaptureSessionId,
                                 calibration.calibrationId, stage, quote, token, capturedAtElapsedMs,
-                                SystemClock.elapsedRealtime())
+                                SystemClock.elapsedRealtime(), trialSlot)
                         }
                     }
                     val verifiedQuote = shopAnalysis.evidence?.slots?.sortedBy { it.slotIndex }?.mapNotNull {
@@ -1789,12 +1791,13 @@ class CaptureService : Service() {
                     }
                     if (balance != null && stage != null && calibration != null && stable != null && first != null &&
                         stable.changedSlotIndices.isEmpty() && first.matchMethod == "exact" &&
-                        quote != null && quote == verifiedQuote && displayedTrialPrice == first.cost &&
+                        quote != null && quote == verifiedQuote && trialSlot in quote.indices &&
+                        quote[trialSlot].championId == first.championId && displayedTrialPrice == first.cost &&
                         agentFrame.observation.shop.size == 5) {
                         trialCandidate = ShopTrial.Sample(ShopTrial.Offer(frameCaptureSessionId,
                             calibration.calibrationId, first.championName, first.cost, balance,
-                            calibration.slotCentersX.first(), calibration.slotCenterY,
-                            calibration.screenAspectRatio, stage, quote, displayedTrialPrice), captureFrameId, capturedAtElapsedMs,
+                            calibration.slotCentersX[trialSlot], calibration.slotCenterY,
+                            calibration.screenAspectRatio, stage, quote, displayedTrialPrice, trialSlot), captureFrameId, capturedAtElapsedMs,
                             frameTrialGeneration, trialBench)
                     }
                     trialBlocker = when {
@@ -1823,6 +1826,7 @@ class CaptureService : Service() {
                                 LatestAgentFrameStore.isCurrent(captureFrameId, frameCaptureSessionId)) {
                                 val result = frameTrialGate.observeGold(pending, frameCaptureSessionId,
                                     captureFrameId, capturedAtElapsedMs, stage, balance, SystemClock.elapsedRealtime())
+                                val retryFoundFirst = pending.sample.offer.slot in retryFoundSlots
                                 val report = pending.observePost(captureFrameId, capturedAtElapsedMs,
                                     result, calibration?.calibrationId, shopAnalysis.coverage, retryFoundFirst, trialBench)
                                 val benchChange = pending.lastBenchChange
@@ -2507,9 +2511,9 @@ class CaptureService : Service() {
                         addView(overlayButton("试购第一格 · 二次确认") { tryShopOnce() },
                             LinearLayout.LayoutParams(0, dp(38), 2f))
                     })
-                    val once = overlayButton("长按开启 · 首格自动买一次（30 秒）") {
+                    val once = overlayButton("长按开启 · 五格自动买一次（30 秒）") {
                         if (autoOnce != null) stopAuto("已取消自动试购")
-                        else trialNotice("长按授权首格自动购买一次，会消耗游戏金币", "shop_auto_help")
+                        else trialNotice("长按授权五格自动购买一次，会消耗游戏金币", "shop_auto_help")
                     }
                     once.setOnLongClickListener { startAuto(); true }
                     autoButton = once
@@ -3008,7 +3012,7 @@ class CaptureService : Service() {
         if (!enabled) {
             trial = ShopTrial()
             mainHandler.post { if (autoOnce?.gate !== trial) stopAuto("识别已暂停")
-                if (autoOnce == null) autoButton?.text = "长按开启 · 首格自动买一次（30 秒）" }
+                if (autoOnce == null) autoButton?.text = "长按开启 · 五格自动买一次（30 秒）" }
             probeRequest = null
             mainHandler.post { if (!recognitionEnabled && shopDocked) setShopDocked(false) }
             pendingTrial = null

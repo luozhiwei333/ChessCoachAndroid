@@ -16,13 +16,13 @@ internal object ShopNameCoverage {
                 slot.state == State.EXACT && slot.key != null
             } }?.mapNotNull { it.key }
 
-        fun compareFirstAfter(before: List<Key>): FirstLabelChange {
-            if (before.size != 5 || slots.map { it.index } != (0..4).toList() ||
-                (1..4).any { slots[it].state != State.EXACT || slots[it].key != before[it] })
+        fun compareFirstAfter(before: List<Key>, selected: Int = 0): FirstLabelChange {
+            if (selected !in 0..4 || before.size != 5 || slots.map { it.index } != (0..4).toList() ||
+                (0..4).any { it != selected && (slots[it].state != State.EXACT || slots[it].key != before[it]) })
                 return FirstLabelChange.INCONCLUSIVE
             return when {
-                slots[0].state == State.NO_LABEL -> FirstLabelChange.ABSENT_WITH_OTHERS_UNCHANGED
-                slots[0].state == State.EXACT && slots[0].key == before[0] -> FirstLabelChange.UNCHANGED
+                slots[selected].state == State.NO_LABEL -> FirstLabelChange.ABSENT_WITH_OTHERS_UNCHANGED
+                slots[selected].state == State.EXACT && slots[selected].key == before[selected] -> FirstLabelChange.UNCHANGED
                 else -> FirstLabelChange.INCONCLUSIVE
             }
         }

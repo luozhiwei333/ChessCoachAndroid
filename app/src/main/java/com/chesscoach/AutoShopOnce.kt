@@ -18,6 +18,12 @@ internal class AutoShopOnce private constructor(
         }
     }
 
+    /** Deterministic leftmost matching slot. Never substitute another unit or price. */
+    fun slotFor(quote: List<ShopNameCoverage.Key>?): Int {
+        if (quote == null || quote.size != 5) return -1
+        return quote.indexOfFirst { it.championId == target.id && it.cost == target.cost }
+    }
+
     enum class State { SEARCH, VERIFY, STOP, SEND }
     private var reviewed: ShopTrial.Sample? = null
     private var finished = false
@@ -42,7 +48,7 @@ internal class AutoShopOnce private constructor(
         if (prior != null && !gate.needsFreshFrame(now)) return@synchronized stop()
         if (sample == null || sample !== gate.latestSample || !gate.matchesTarget(sample.offer, token, target))
             return@synchronized if (prior == null) State.SEARCH else stop()
-        if (sample.offer.session != session || sample.captured <= started || !clear ||
+        if (sample.offer.slot != slotFor(sample.offer.quote) || sample.offer.session != session || sample.captured <= started || !clear ||
             !gate.valid(sample, now) || (prior != null && prior.offer != sample.offer)) return@synchronized stop()
         when (gate.pressTarget(sample, now, token, target)) {
             ShopTrial.Decision.REVIEW -> if (prior == null) {

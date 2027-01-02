@@ -7,7 +7,7 @@ internal class ShopTrial {
     data class Offer(
         val session: String, val calibration: String, val name: String,
         val cost: Int, val gold: Int, val x: Float, val y: Float, val aspect: Float,
-        val stage: String, val quote: List<ShopNameCoverage.Key>, val displayedPrice: Int?
+        val stage: String, val quote: List<ShopNameCoverage.Key>, val displayedPrice: Int?, val slot: Int = 0
     )
     data class Sample(val offer: Offer, val frame: String, val captured: Long, val generation: Long = 0L,
                       val bench: TrialBenchEvidence.Snapshot? = null)
@@ -49,7 +49,7 @@ internal class ShopTrial {
             }
             expectedDebitSeen = true
             val change = if (calibrationId == sample.offer.calibration && !retryFoundFirst)
-                coverage?.compareFirstAfter(sample.offer.quote) else null
+                coverage?.compareFirstAfter(sample.offer.quote, sample.offer.slot) else null
             val repeated = change != null && change != ShopNameCoverage.FirstLabelChange.INCONCLUSIVE &&
                 previousChange == change
             previousChange = change
@@ -66,9 +66,9 @@ internal class ShopTrial {
             GOLD_CONFLICT("金币变化与价格不一致，结果未知，不重试"),
             CONTEXT_CHANGED("对局阶段或采集状态变化，结果未知，不重试"),
             BENCH_CONFLICT("备战席多格发生变化，结果未知，不重试"),
-            LABEL_VISIBLE("扣款相符但首格原标签仍可见，结果未知，不重试"),
-            LABEL_MISSING("两帧扣款相符，首格未读到、另四格一致，持有未核实"),
-            SAME_ADDITION("两帧扣款相符、首格未读到、备战席同格新增，棋子身份未核实")
+            LABEL_VISIBLE("扣款相符但目标格原标签仍可见，结果未知，不重试"),
+            LABEL_MISSING("两帧扣款相符，目标格未读到、另四格一致，持有未核实"),
+            SAME_ADDITION("两帧扣款相符、目标格未读到、备战席同格新增，棋子身份未核实")
         }
 
         /** Report only. No observation grants permission to dispatch another gesture. */
@@ -123,13 +123,13 @@ internal class ShopTrial {
 
     @Synchronized fun observeUnstableRow(
         expectedGeneration: Long, session: String, calibration: String, stage: String,
-        quote: List<ShopNameCoverage.Key>, token: String, captured: Long, now: Long
+        quote: List<ShopNameCoverage.Key>, token: String, captured: Long, now: Long, slot: Int = 0
     ) {
         if (expectedGeneration != generation || sent || needsFreshFrame(now) ||
             session.isBlank() || calibration.isBlank() || !Regex("[1-9]-[1-7]").matches(stage) ||
             captured <= 0L || now - captured !in 0L..1500L || quote.size != 5 ||
             quote.any { it.championId.isBlank() || it.cost !in 1..7 } ||
-            token.substringBefore('|') != quote.first().championId || token.substringAfter('|', "").isBlank()
+            slot !in 0..4 || token.substringBefore('|') != quote[slot].championId || token.substringAfter('|', "").isBlank()
         ) return
         val key = RowKey(session, calibration, stage, token, quote.toList())
         if (key != rowKey) {
@@ -194,7 +194,7 @@ internal class ShopTrial {
         sample.generation == generation &&
             session.isNotBlank() && calibration.isNotBlank() && name.isNotBlank() &&
             Regex("[1-9]-[1-7]").matches(stage) && quote.size == 5 &&
-            quote.all { it.championId.isNotBlank() && it.cost in 1..7 } && quote.first().cost == cost &&
+            quote.all { it.championId.isNotBlank() && it.cost in 1..7 } && slot in 0..4 && quote[slot].cost == cost &&
             sample.frame.isNotBlank() && sample.captured > 0 && now - sample.captured in 0L..1500L &&
             cost in 1..7 && displayedPrice == cost && gold in cost..200 && x in 0.02f..0.98f && y in 0.02f..0.5f &&
             aspect.isFinite() && aspect > 1f
@@ -211,7 +211,7 @@ internal class ShopTrial {
     fun matchesTarget(offer: Offer, token: String?, target: ChampionCatalogEntry?): Boolean =
         target != null && target.id.isNotBlank() && !token.isNullOrBlank() &&
             token.substringBefore('|') == target.id && token.substringAfter('|', "").isNotBlank() &&
-            offer.quote.firstOrNull()?.championId == target.id &&
+            offer.quote.getOrNull(offer.slot)?.championId == target.id &&
             offer.name == target.name && offer.cost == target.cost
 
     private fun nextPress(sample: Sample, now: Long): Decision {

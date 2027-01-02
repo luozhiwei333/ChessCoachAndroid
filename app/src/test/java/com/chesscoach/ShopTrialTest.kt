@@ -74,6 +74,39 @@ class ShopTrialTest {
         assertEquals(AutoShopOnce.State.STOP,request.feed(first,1000))
     }
 
+    @Test fun everySlotRequiresSameIndependentOfferAndUsesSelectedLabelForReceipt() {
+        for (slot in 0..4) {
+            val request = auto()
+            val row = offer.quote.toMutableList().apply {
+                this[0] = offer.quote[slot]
+                this[slot] = offer.quote[0]
+            }
+            val chosen = offer.copy(slot=slot, quote=row, x=.16f+slot*.16f)
+            assertEquals(slot,request.slotFor(row))
+            assertEquals(AutoShopOnce.State.VERIFY,request.feed(first.copy(offer=chosen),1000))
+            assertEquals(AutoShopOnce.State.SEND,request.feed(next.copy(offer=chosen),1900))
+            val after = ShopNameCoverage.Result(row.mapIndexed { i,key ->
+                if (i == slot) ShopNameCoverage.Slot(i, ShopNameCoverage.State.NO_LABEL)
+                else ShopNameCoverage.Slot(i, ShopNameCoverage.State.EXACT, key)
+            })
+            assertEquals(ShopNameCoverage.FirstLabelChange.ABSENT_WITH_OTHERS_UNCHANGED,
+                after.compareFirstAfter(row,slot))
+            assertEquals(ShopNameCoverage.FirstLabelChange.INCONCLUSIVE,
+                after.compareFirstAfter(row,(slot+1)%5))
+        }
+    }
+
+    @Test fun duplicateTargetsNeverAuthorizeAnotherSlotOrMissingPrice() {
+        val request = auto()
+        val row = List(5) { offer.quote.first() }
+        assertEquals(0,request.slotFor(row))
+        assertEquals(-1,request.slotFor(row.take(4)))
+        assertEquals(-1,request.slotFor(row.map { it.copy(cost=3) }))
+        assertEquals(AutoShopOnce.State.STOP,
+            request.feed(first.copy(offer=offer.copy(quote=row,slot=2)),1000))
+        assertEquals(false, ShopTrial().valid(first.copy(offer=offer.copy(slot=5)),1000))
+    }
+
     @Test fun delayedCallbackMustMeetElapsedDeadlineEvenBeforeTimerRuns() {
         val attempt = ShopTrial.Dispatch(ShopTrial(), next, "unit0|a", 2000)
         assertEquals(false, attempt.withinDeadline(1999))

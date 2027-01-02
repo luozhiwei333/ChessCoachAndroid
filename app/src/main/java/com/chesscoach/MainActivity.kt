@@ -107,18 +107,18 @@ class MainActivity : Activity() {
 
         val candidates = ChampionCatalogLoader.load(assets)?.entries.orEmpty()
             .sortedWith(compareBy({ it.cost }, { it.name }))
-        val chooseTarget = actionButton("选择首格试购目标", false)
+        val chooseTarget = actionButton("选择试购目标", false)
         fun refreshTarget() {
             val id = prefs.getString(ShopTrial.TARGET_KEY, null)?.substringBefore('|')
             val selected = candidates.singleOrNull { it.id == id }
-            chooseTarget.text = selected?.let { "首格试购目标 · ${it.name}（${it.cost} 金币）" }
-                ?: "首格试购已关闭 · 选择目标"
+            chooseTarget.text = selected?.let { "试购目标 · ${it.name}（${it.cost} 金币）" }
+                ?: "试购已关闭 · 选择目标"
         }
         refreshTarget()
         chooseTarget.setOnClickListener {
             val labels = listOf("关闭试购") + candidates.map { "${it.cost} 金币 · ${it.name}" }
             android.app.AlertDialog.Builder(this)
-                .setTitle("仅限第一格，仍需手动二次确认")
+                .setTitle("手动限首格 · 自动模式查五格，仅买一次")
                 .setItems(labels.toTypedArray()) { _, index ->
                     val chosen = candidates.getOrNull(index - 1)
                     prefs.edit().putString(ShopTrial.TARGET_KEY,

@@ -10,6 +10,17 @@ class ShopTrialPriceReaderTest {
     private val first = ShopChampionDiagnostics.Candidate("unit","贾克斯",2,
         327f/1600f,310f/720f,.99f,"贾克斯",70f/1600f,24f/720f)
 
+    @Test fun priceCropFollowsSelectedSlotAndRejectsAnotherCenter() {
+        for (slot in 0..4) {
+            val candidate = first.copy(normalizedCenterX = first.normalizedCenterX + slot * .16f)
+            val box = ShopTrialPriceReader.crop(calibration,candidate,1600,720,slot)!!
+            assertTrue(507 + slot * 256 in box.left until box.right)
+            assertNull(ShopTrialPriceReader.crop(calibration,candidate,1600,720,(slot+1)%5))
+        }
+        assertNull(ShopTrialPriceReader.crop(calibration,first,1600,720,-1))
+        assertNull(ShopTrialPriceReader.crop(calibration,first,1600,720,5))
+    }
+
     @Test fun calibratedCropKeepsActualPriceSeparateFromNameAcrossResolutions() {
         for ((width,height) in listOf(1600 to 720,1280 to 576)) {
             val box=ShopTrialPriceReader.crop(calibration,first,width,height)!!

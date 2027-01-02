@@ -4,16 +4,16 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 
-/** Bounded, same-frame displayed-price corroboration for the manually confirmed first slot. */
+/** Bounded, same-frame displayed-price corroboration for the selected calibrated slot. */
 internal object ShopTrialPriceReader {
     data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int)
     data class Reading(val price: Int?, val conflict: Boolean = false)
 
     fun crop(calibration: ShopRegionCalibration, first: ShopChampionDiagnostics.Candidate,
-             width: Int, height: Int): Box? {
+             width: Int, height: Int, slot: Int = 0): Box? {
         // The 640-wide replay did not reliably recognize the actual price.
         // Require a larger source for the trial, not an upscaled small screenshot.
-        if (width < 1000 || height <= 0 || !calibration.verifiedOnDevice ||
+        if (slot !in 0..4 || width < 1000 || height <= 0 || !calibration.verifiedOnDevice ||
             calibration.slotCentersX.size != 5 || calibration.slotCentersX.any { it !in 0f..1f } ||
             calibration.slotHalfWidth !in .001f.. .2f || calibration.slotHalfHeight !in .001f.. .2f ||
             calibration.slotCenterY !in 0f..1f || first.matchMethod != "exact" ||
@@ -21,7 +21,7 @@ internal object ShopTrialPriceReader {
             !calibration.screenAspectRatio.isFinite() ||
             abs(width.toFloat()/height-calibration.screenAspectRatio) > .04f ||
             first.normalizedCenterX !in 0f..1f || first.normalizedCenterY !in 0f..0.5f ||
-            abs(first.normalizedCenterX-calibration.slotCentersX.first()) > calibration.slotHalfWidth ||
+            abs(first.normalizedCenterX-calibration.slotCentersX[slot]) > calibration.slotHalfWidth ||
             abs(first.normalizedCenterY-calibration.slotCenterY) > calibration.slotHalfHeight
         ) return null
         val gaps = calibration.slotCentersX.zipWithNext { a,b -> b-a }
