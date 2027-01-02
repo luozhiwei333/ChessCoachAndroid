@@ -7,6 +7,34 @@ class ShopTrialTest {
     private val offer = ShopTrial.Offer("s", "cal", "贾克斯", 2, 10, .22f, .3f, 2.2f, "2-1", (0..4).map { ShopNameCoverage.Key("unit$it", 2) }, 2)
     private val first = ShopTrial.Sample(offer, "a", 900L)
     private val next = ShopTrial.Sample(offer, "b", 1800L)
+    private val target = ChampionCatalogEntry("unit0", "贾克斯", 2, emptyList())
+
+    @Test fun chosenTargetRequiresExactIdentityNameAndPrice() {
+        val gate = ShopTrial()
+        for (entry in listOf(null, target.copy(id = "unit1"), target.copy(name = "其他"), target.copy(cost = 3))) {
+            assertEquals(ShopTrial.Decision.BLOCKED, gate.pressTarget(first, 1000, "${entry?.id}|a", entry))
+        }
+        for (token in listOf(null, "", "unit0", "unit0|", "unit1|x")) {
+            assertEquals(ShopTrial.Decision.BLOCKED, gate.pressTarget(first, 1000, token, target))
+        }
+    }
+
+    @Test fun reselectingRequiresNewReviewAndNeverUnlocksSentTrial() {
+        val gate = ShopTrial()
+        assertEquals(ShopTrial.Decision.REVIEW, gate.pressTarget(first, 1000, "unit0|a", target))
+        assertEquals(ShopTrial.Decision.REVIEW, gate.pressTarget(next, 1900, "unit0|b", target))
+        val third = next.copy(frame = "c", captured = 2700L)
+        assertEquals(ShopTrial.Decision.SEND, gate.pressTarget(third, 2800, "unit0|b", target))
+        assertEquals(ShopTrial.Decision.LOCKED, gate.pressTarget(third, 2900, "unit0|c", target))
+    }
+
+    @Test fun wrongTargetCancelsPendingConfirmation() {
+        val gate = ShopTrial()
+        assertEquals(ShopTrial.Decision.REVIEW, gate.pressTarget(first, 1000, "unit0|a", target))
+        assertEquals(ShopTrial.Decision.BLOCKED, gate.pressTarget(next.copy(offer = offer.copy(name = "其他")), 1900, "unit0|a", target))
+        assertEquals(ShopTrial.Decision.REVIEW, gate.pressTarget(next, 2000, "unit0|a", target))
+    }
+
     @Test fun requiresNewCaptureAndLocksAfterOneAttempt() {
         val gate = ShopTrial()
         assertEquals(ShopTrial.Decision.REVIEW, gate.press(first, 1000))

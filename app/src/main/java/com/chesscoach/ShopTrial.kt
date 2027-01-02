@@ -2,6 +2,8 @@ package com.chesscoach
 
 /** Explicit, double-confirmed test purchase. A dispatch attempt locks this recognition run. */
 internal class ShopTrial {
+    companion object { const val TARGET_KEY = "shop_trial_target_v1" }
+
     data class Offer(
         val session: String, val calibration: String, val name: String,
         val cost: Int, val gold: Int, val x: Float, val y: Float, val aspect: Float,
@@ -46,6 +48,7 @@ internal class ShopTrial {
         private set
     private var blocker = "等待新画面"
     private var armed: Sample? = null
+    private var selection: String? = null
     private var armedAt = 0L
     private var sent = false
 
@@ -92,6 +95,20 @@ internal class ShopTrial {
             cost in 1..7 && displayedPrice == cost && gold in cost..200 && x in 0.02f..0.98f && y in 0.02f..0.5f &&
             aspect.isFinite() && aspect > 1f
     }
+
+    // Changing or reselecting the target requires a new review, even for the same offer.
+    @Synchronized fun pressTarget(sample: Sample?, now: Long, token: String?, target: ChampionCatalogEntry?): Decision {
+        if (sent) return Decision.LOCKED
+        if (selection != token) armed = null
+        selection = token
+        return press(sample?.takeIf { matchesTarget(it.offer, token, target) }, now)
+    }
+
+    fun matchesTarget(offer: Offer, token: String?, target: ChampionCatalogEntry?): Boolean =
+        target != null && target.id.isNotBlank() && !token.isNullOrBlank() &&
+            token.substringBefore('|') == target.id && token.substringAfter('|', "").isNotBlank() &&
+            offer.quote.firstOrNull()?.championId == target.id &&
+            offer.name == target.name && offer.cost == target.cost
 
     @Synchronized fun press(sample: Sample?, now: Long): Decision {
         if (sent) return Decision.LOCKED

@@ -421,14 +421,18 @@ class CaptureService : Service() {
         fun notice(message: String, code: String = "shop_trial_feedback") = trialNotice(message, code)
         if (trialDispatchInFlight != null || pendingTrial != null)
             return notice("上一次试购仍在等待结果，禁止重复点击")
-        fun active(): Boolean = sample != null && trial === gate && gate.latestSample === sample &&
+        fun selectedToken() = getSharedPreferences("coach_settings", MODE_PRIVATE)
+            .getString(ShopTrial.TARGET_KEY, null)
+        val token = selectedToken()
+        val target = championCatalog?.entries?.singleOrNull { it.id == token?.substringBefore('|') }
+        fun active(): Boolean = sample != null && token == selectedToken() && trial === gate && gate.latestSample === sample &&
             LatestAgentFrameStore.isCurrent(sample.frame, sample.offer.session) &&
             !serviceDestroyed && recognitionEnabled && overlayEnabled && !overlayCollapsed &&
             !boardCalibrationActive && !shopCalibrationActive && captureSessionId == sample.offer.session &&
             gate.valid(sample, SystemClock.elapsedRealtime()) &&
             ChessCoachAccessibilityService.isTargetGameForeground()
-        when (gate.press(sample?.takeIf { active() }, SystemClock.elapsedRealtime())) {
-            ShopTrial.Decision.BLOCKED -> return notice(shopStatus(gate).takeUnless { it.startsWith("第一格") } ?: "画面或报价失效，未点击", "shop_trial_blocked")
+        when (gate.pressTarget(sample?.takeIf { active() }, SystemClock.elapsedRealtime(), token, target)) {
+            ShopTrial.Decision.BLOCKED -> return notice(if (target == null) "请先在助手主页选择首格试购目标" else if (sample != null && !gate.matchesTarget(sample.offer, token, target)) "首格与所选目标不符，未点击" else shopStatus(gate).takeUnless { it.startsWith("第一格") } ?: "画面或报价失效，未点击", "shop_trial_blocked")
             ShopTrial.Decision.LOCKED -> return notice("本轮试购已锁定，暂停再开启才能重试")
             ShopTrial.Decision.WAIT -> return notice("请等待新画面后再次确认")
             ShopTrial.Decision.REVIEW -> {
