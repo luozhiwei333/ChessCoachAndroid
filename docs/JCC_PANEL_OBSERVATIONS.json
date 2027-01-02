@@ -19,6 +19,11 @@
         "maxMP": 100,
         "criticalStrikeChance": 25,
         "currentMP": 30
+      },
+      "context": {
+        "second": 552,
+        "stage": "2-7",
+        "phase": "preparation"
       }
     },
     {
@@ -37,6 +42,11 @@
         "maxMP": 40,
         "criticalStrikeChance": 25,
         "currentMP": 0
+      },
+      "context": {
+        "second": 569,
+        "stage": "2-7",
+        "phase": "combat"
       }
     },
     {
@@ -55,6 +65,11 @@
         "maxMP": 90,
         "criticalStrikeChance": 25,
         "currentMP": 30
+      },
+      "context": {
+        "second": 1367,
+        "stage": "4-6",
+        "phase": "preparation"
       }
     },
     {
@@ -73,7 +88,17 @@
         "maxMP": 80,
         "criticalStrikeChance": 25,
         "currentMP": 79
+      },
+      "context": {
+        "second": 1745,
+        "stage": "5-5",
+        "phase": "combat"
       }
     }
-  ]
+  ],
+  "contextSource": {
+    "archive": 18160810197,
+    "sha256": "a36bba64ba0172ea3f7df6162a4aa6170f64515044d26996aa306d898893afc2",
+    "method": "manual adjacent full-screen review at 1 Hz; approximate context only"
+  }
 }

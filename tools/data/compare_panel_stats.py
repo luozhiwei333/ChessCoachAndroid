@@ -27,6 +27,21 @@ def differences(groups, panel):
     return [key for key in FIELDS if number(row[key]) != number(values[key])]
 
 
+def reviewed_context(panel, hz):
+    """Stratify manual evidence, never infer current phase or unmodified stats."""
+    tag = panel["context"]
+    if (type(hz) is not int or hz <= 0 or type(panel["tick"]) is not int
+            or type(tag["second"]) is not int or tag["second"] < 1
+            or panel["tick"] // hz != tag["second"]):
+        raise ValueError("Panel outside reviewed second")
+    if tag["phase"] not in ("preparation", "combat", "unknown"):
+        raise ValueError("Unknown phase tag")
+    slots = panel["occupied"]
+    if type(slots) is not int or not 0 <= slots <= 3:
+        raise ValueError("Invalid equipment count")
+    return tag["phase"], "empty" if slots == 0 else "equipped"
+
+
 def main(snapshot):
     from audit_jcc_official_schema import SOURCES, group_stars
     raw = snapshot.read_bytes()
@@ -37,7 +52,8 @@ def main(snapshot):
                       .read_text(encoding="utf8"))
     for panel in data["panels"]:
         diff = differences(groups, panel)
-        print(panel["tick"], "occupied", panel["occupied"], "equal",
+        phase, gear = reviewed_context(panel, data["hz"])
+        print(panel["tick"], panel["context"]["stage"], phase, gear, "equal",
               len(FIELDS) - len(diff), "different", diff)
 
 

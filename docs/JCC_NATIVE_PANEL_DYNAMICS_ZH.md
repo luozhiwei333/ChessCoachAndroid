@@ -29,3 +29,18 @@
 - 归档 18442133209，ZIP SHA256 `4c0a3bb319ac5251dc9a92797f7020ab3ebaca192cde25546dc9e78c503f8f7b`，保留两天。运行 `python tools/board/replay_panel_dynamics.py archive.zip`。脚本锁定 index.json SHA256 和其中每张裁切摘要。
 - 到期后在相同解码环境运行 `python tools/board/scan_native_panels.py 原录像.mp4 新目录`，将目录内容打包，确保 index.json 在 ZIP 根目录。可参照 .github/workflows/video-native-panels.yml。解码器变化可能产生不同像素或索引。若摘要不符需另做审计，不混同本批。
 - `python -m unittest tools.tests.test_panel_dynamics tools.tests.test_native_panels tools.tests.test_stat_panels`。不提交图像，不接入 OCR 运行时、模拟训练、自动购买或移动。
+
+## 全屏上下文复核
+
+人工复看 1 Hz 归档 18160810197（已核固定 SHA）中每个面板所在秒及前后各一张。结合阶段栏、人口格提示、双方单位移动与战斗特效标注下表。使用相邻全屏图是为了区分阶段，不能对齐单次攻击或确认某棋子正在参战。这里只标记画面上下文，没有新增自动分期模型。
+
+| 全屏参考秒 | 回合 | 面板 | 画面阶段 | 装备格 |
+|---|---|---|---|---|
+| 551–553 | 2-7 | 盖伦 | 准备 | 1 |
+| 568–570 | 2-7 | 卡特琳娜 | 战斗 | 0 |
+| 1366–1368 | 4-6 | 瑟提 | 准备 | 0 |
+| 1744–1746 | 5-5 | 蒙多医生 | 战斗 | 3 |
+
+同一局内，两个空装备栏样本只有瑟提符合准备阶段条件。不能把卡特琳娜 0/40 当作开战初始法力。蒙多两次法力变化处在战斗画面中，仍缺同实例独立事件链。以后按阶段、占用情况分别比较，缺失或未知阶段不并入准备组。准备阶段也可能有羁绊或强化修正。
+
+`python tools/data/compare_panel_stats.py chess.js` 使用 JCC_PANEL_OBSERVATIONS.json 的人工标记，检查 4 Hz 采样所在秒与标注中心秒一致，报告回合、阶段、空槽与否及同星字段差异。该检查只核验索引关系，不从一秒一帧的时间轴推断帧级同步。
