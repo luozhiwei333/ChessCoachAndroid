@@ -9,6 +9,71 @@ class ShopTrialTest {
     private val next = ShopTrial.Sample(offer, "b", 1800L)
     private val target = ChampionCatalogEntry("unit0", "贾克斯", 2, emptyList())
 
+    private fun auto(gate: ShopTrial = ShopTrial()) =
+        AutoShopOnce.start(gate, "s", "unit0|a", target, 500L)!!
+
+    private fun AutoShopOnce.feed(input: ShopTrial.Sample?, now: Long, clear: Boolean = true): AutoShopOnce.State {
+        val sample = input?.copy(generation = gate.generation())
+        gate.publish(sample, gate.generation())
+        return evaluate(gate, "s", token, now, sample, clear)
+    }
+
+    @Test fun autoRequiresIndependentPublishedQuotesAndLocksExactlyOnce() {
+        val request = auto()
+        assertEquals(AutoShopOnce.State.SEARCH, request.feed(null, 700))
+        assertEquals(AutoShopOnce.State.VERIFY, request.feed(first, 1000))
+        assertEquals(AutoShopOnce.State.VERIFY, request.feed(first, 1800))
+        assertEquals(AutoShopOnce.State.SEND, request.feed(next, 1900))
+        assertEquals(AutoShopOnce.State.STOP, request.feed(next, 2000))
+        assertEquals(null, AutoShopOnce.start(request.gate, "s", request.token, target, 2100))
+    }
+
+    @Test fun autoDoesNotInheritManualReviewOrAuthorizeManualSecondPress() {
+        val gate = ShopTrial()
+        gate.pressTarget(first, 1000, "unit0|a", target)
+        val request = AutoShopOnce.start(gate, "s", "unit0|a", target, 1100)!!
+        assertEquals(AutoShopOnce.State.VERIFY, request.feed(next, 1900))
+        request.cancel()
+        val third = next.copy(frame="c", captured=2700, generation=gate.generation())
+        assertEquals(ShopTrial.Decision.REVIEW,gate.pressTarget(third, 2800, "unit0|a", target))
+        assertEquals(AutoShopOnce.State.STOP,request.feed(third,2800))
+    }
+
+    @Test fun autoAbortsOnBalanceChangePriceLossOcclusionOrMissingFrame() {
+        for (mode in 0..5) {
+            val request = auto()
+            assertEquals(AutoShopOnce.State.VERIFY, request.feed(first, 1000))
+            val changed = when (mode) {
+                0 -> next.copy(offer=offer.copy(gold=1))
+                1 -> next.copy(offer=offer.copy(displayedPrice=null))
+                2 -> next.copy(offer=offer.copy(stage="2-2"))
+                3 -> null
+                4 -> next.copy(offer=offer.copy(gold=9))
+                else -> next
+            }
+            assertEquals(AutoShopOnce.State.STOP,request.feed(changed,1900,mode != 5))
+            assertEquals(AutoShopOnce.State.STOP,request.feed(next,2000))
+        }
+    }
+
+    @Test fun autoRejectsExpiredFramesAndPreAuthorizationCaptures() {
+        assertEquals(AutoShopOnce.State.STOP,auto().feed(first.copy(captured=500),1000))
+        assertEquals(AutoShopOnce.State.STOP,auto().feed(first,2401))
+        assertEquals(AutoShopOnce.State.STOP,auto().feed(first.copy(captured=30400),30500))
+        val request = auto()
+        request.feed(first,1000)
+        assertEquals(AutoShopOnce.State.STOP,request.feed(next.copy(captured=6900),7001))
+    }
+
+    @Test fun autoRejectsChangedOwnerTokenSessionAndCalibration() {
+        val request = auto()
+        assertEquals(false, request.current(ShopTrial(),"s",request.token,800))
+        assertEquals(false, request.current(request.gate,"other",request.token,800))
+        assertEquals(false, request.current(request.gate,"s","unit0|b",800))
+        request.gate.invalidate()
+        assertEquals(AutoShopOnce.State.STOP,request.feed(first,1000))
+    }
+
     @Test fun delayedCallbackMustMeetElapsedDeadlineEvenBeforeTimerRuns() {
         val attempt = ShopTrial.Dispatch(ShopTrial(), next, "unit0|a", 2000)
         assertEquals(false, attempt.withinDeadline(1999))

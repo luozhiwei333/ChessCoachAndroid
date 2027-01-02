@@ -88,6 +88,7 @@ class CaptureService : Service() {
     private val refreshQuoteHint = Runnable { if (!serviceDestroyed) showTrialStatus() }
 
     private fun liveQuoteHint(gate: ShopTrial): ShopTrial.Hint? {
+        if (autoOnce != null) return null
         val sample = gate.latestSample ?: return null
         val token = selectedToken() ?: return null
         if (serviceDestroyed || !recognitionEnabled || !overlayEnabled || overlayCollapsed ||
@@ -205,6 +206,7 @@ class CaptureService : Service() {
     }
 
     private fun checkShopOnly(continuous: Boolean = false) {
+        stopAuto("仅检查，已取消自动试购")
         recordAgentDiagnostic(AgentDiagnosticEvent.Category.CAPTURE, AgentDiagnosticEvent.Outcome.STARTED,
             if (continuous) "shop_series_pressed" else "shop_check_pressed")
         val gate = trial
@@ -454,7 +456,71 @@ class CaptureService : Service() {
             ChessCoachAccessibilityService.isTargetPointClear(item.x, item.y)
     }
 
+    @Volatile private var autoOnce: AutoShopOnce? = null
+    private var autoButton: Button? = null
+
+    private fun autoReady(): Boolean =
+        !serviceDestroyed && recognitionEnabled && overlayEnabled && !overlayCollapsed &&
+            !shopDocked && probeRequest == null && !boardCalibrationActive && !shopCalibrationActive &&
+            trialDispatchInFlight == null && pendingTrial == null &&
+            ChessCoachAccessibilityService.isConnected() &&
+            ChessCoachAccessibilityService.isTargetGameForeground() &&
+            !ChessCoachAccessibilityService.isAutomationEnabled()
+
+    private fun stopAuto(message: String) {
+        val request = autoOnce ?: return
+        autoOnce = null
+        request.cancel()
+        mainHandler.removeCallbacks(autoWatch)
+        autoButton?.text = "长按开启 · 首格自动买一次（30 秒）"
+        if (trial === request.gate && !serviceDestroyed) trialNotice(message, "shop_auto_stop")
+    }
+
+    private val autoWatch: Runnable = object : Runnable {
+        override fun run() {
+            val request = autoOnce ?: return
+            if (!request.current(trial, captureSessionId, selectedToken(), SystemClock.elapsedRealtime()) ||
+                !autoReady()) return stopAuto("自动试购已停止，未点击")
+            autoButton?.text = "停止自动试购 · ${request.target.name} · ${request.target.cost} 金币"
+            mainHandler.postDelayed(this, 350L)
+        }
+    }
+
+    private fun startAuto() {
+        if (autoOnce != null) return stopAuto("已取消自动试购")
+        val token = selectedToken()
+        val target = championCatalog?.entries?.singleOrNull { it.id == token?.substringBefore('|') }
+        val session = captureSessionId
+        if (token == null || target == null || session == null || !autoReady())
+            return trialNotice("请先选择目标，开启识别并保持游戏前台", "shop_auto_blocked")
+        autoOnce = AutoShopOnce.start(trial, session, token, target, SystemClock.elapsedRealtime())
+            ?: return trialNotice("本轮已锁定或目标无效", "shop_auto_blocked")
+        trialNotice("30 秒内仅买首格 ${target.name}，最多 ${target.cost} 金币。点停止可取消", "shop_auto_start")
+        autoWatch.run()
+    }
+
+    private fun onAutoFrame(request: AutoShopOnce) {
+        if (autoOnce !== request) return
+        if (!autoReady()) return stopAuto("自动试购条件变化，已停止")
+        val gate = request.gate
+        val sample = gate.latestSample
+        val clear = sample != null && gate.matchesTarget(sample.offer, request.token, request.target) &&
+            visibleTarget(sample.offer) && LatestAgentFrameStore.isCurrent(sample.frame, request.session)
+        when (request.evaluate(trial, captureSessionId, selectedToken(), SystemClock.elapsedRealtime(), sample, clear)) {
+            AutoShopOnce.State.SEARCH -> Unit
+            AutoShopOnce.State.VERIFY -> trialNotice("正在等待独立新画面复核，点停止可取消", "shop_auto_verify")
+            AutoShopOnce.State.STOP -> stopAuto("报价失效、余额不足或目标被遮挡，已停止")
+            AutoShopOnce.State.SEND -> {
+                autoOnce = null
+                mainHandler.removeCallbacks(autoWatch)
+                autoButton?.text = "首格自动试购已锁定"
+                dispatchTrial(gate, sample ?: return, request.token, request)
+            }
+        }
+    }
+
     private fun tryShopOnce() {
+        if (autoOnce != null) return stopAuto("自动已取消，请重新手动核对")
         probeRequest = null
         val gate = trial
         val sample = gate.latestSample
@@ -480,10 +546,21 @@ class CaptureService : Service() {
             }
             ShopTrial.Decision.SEND -> showTrialStatus()
         }
-        val item = sample?.offer ?: return
+        dispatchTrial(gate, sample ?: return, token ?: return, null)
+    }
+
+    private fun dispatchTrial(gate: ShopTrial, sample: ShopTrial.Sample, token: String, auto: AutoShopOnce?) {
+        val item = sample.offer
+        fun notice(message: String) = trialNotice(message, "shop_trial_feedback")
+        fun active(): Boolean = token == selectedToken() && trial === gate && gate.latestSample === sample &&
+            LatestAgentFrameStore.isCurrent(sample.frame, item.session) &&
+            !serviceDestroyed && recognitionEnabled && overlayEnabled && !overlayCollapsed &&
+            !boardCalibrationActive && !shopCalibrationActive && captureSessionId == item.session &&
+            gate.valid(sample, SystemClock.elapsedRealtime()) &&
+            ChessCoachAccessibilityService.isTargetGameForeground()
         if (!active() || !visibleTarget(item) || ChessCoachAccessibilityService.isAutomationEnabled())
             return notice("目标被遮挡、画面变化或执行器忙，已停止")
-        val dispatch = ShopTrial.Dispatch(gate, sample, token ?: return, SystemClock.elapsedRealtime())
+        val dispatch = ShopTrial.Dispatch(gate, sample, token, SystemClock.elapsedRealtime())
         fun sameContext() = dispatch.current(trial, captureSessionId, selectedToken()) &&
             !serviceDestroyed && recognitionEnabled
         trialDispatchInFlight = dispatch
@@ -499,6 +576,7 @@ class CaptureService : Service() {
         ChessCoachAccessibilityService.tap(item.x, item.y,
             canDispatch = { trialDispatchInFlight === dispatch && active() && visibleTarget(item) &&
                 dispatch.withinDeadline(SystemClock.elapsedRealtime()) &&
+                (auto == null || auto.current(trial, captureSessionId, selectedToken(), SystemClock.elapsedRealtime())) &&
                 gate.valid(sample, SystemClock.elapsedRealtime()) && gate.latestSample === sample }) { result ->
             if (trialDispatchInFlight !== dispatch) return@tap
             trialDispatchInFlight = null
@@ -1086,6 +1164,12 @@ class CaptureService : Service() {
                                 trialNotice("未确认游戏前台，复核中止", "shop_pair_background", true)
                             }
                         }
+                    }
+                }
+                if (initialForegroundStatus != "target_game_foreground") {
+                    autoOnce?.let { request ->
+                        if (request.gate === frameTrialGate && frameTrialGate.generation() == frameTrialGeneration)
+                            mainHandler.post { if (autoOnce === request) stopAuto("游戏前台未确认，已停止") }
                     }
                 }
                 if (!RecognitionForegroundPolicy.shouldRunLocalOcr(initialForegroundStatus)) {
@@ -1757,6 +1841,10 @@ class CaptureService : Service() {
                 }
                 val hadQuote = frameTrialGate.latestSample != null
                 frameTrialGate.publish(trialCandidate, frameTrialGeneration, trialBlocker)
+                autoOnce?.let { request ->
+                    if (request.gate === frameTrialGate && frameTrialGeneration == frameTrialGate.generation())
+                        mainHandler.post { onAutoFrame(request) }
+                }
                 if (trialCandidate != null && frameTrialGate.latestSample === trialCandidate)
                     trialQuoteMetrics.quote(capturedAtElapsedMs)
                 if (hadQuote || trialCandidate != null) mainHandler.post(refreshQuoteHint)
@@ -2419,6 +2507,13 @@ class CaptureService : Service() {
                         addView(overlayButton("试购第一格 · 二次确认") { tryShopOnce() },
                             LinearLayout.LayoutParams(0, dp(38), 2f))
                     })
+                    val once = overlayButton("长按开启 · 首格自动买一次（30 秒）") {
+                        if (autoOnce != null) stopAuto("已取消自动试购")
+                        else trialNotice("长按授权首格自动购买一次，会消耗游戏金币", "shop_auto_help")
+                    }
+                    once.setOnLongClickListener { startAuto(); true }
+                    autoButton = once
+                    panel.addView(once, LinearLayout.LayoutParams(-1, dp(38)))
                     val boardCalibrationRow = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
@@ -2912,6 +3007,8 @@ class CaptureService : Service() {
     private fun setRecognitionEnabled(enabled: Boolean, source: String) {
         if (!enabled) {
             trial = ShopTrial()
+            mainHandler.post { if (autoOnce?.gate !== trial) stopAuto("识别已暂停")
+                if (autoOnce == null) autoButton?.text = "长按开启 · 首格自动买一次（30 秒）" }
             probeRequest = null
             mainHandler.post { if (!recognitionEnabled && shopDocked) setShopDocked(false) }
             pendingTrial = null
@@ -3017,6 +3114,8 @@ class CaptureService : Service() {
 
     override fun onDestroy() {
         serviceDestroyed = true
+        stopAuto("服务已关闭")
+        autoButton = null
         mainHandler.removeCallbacks(refreshQuoteHint)
         // Old callbacks must not disable a gesture from a replacement service.
         trialDispatchInFlight = null
