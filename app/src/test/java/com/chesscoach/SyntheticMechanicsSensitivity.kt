@@ -31,9 +31,13 @@ internal class SyntheticMechanicsSensitivity private constructor(
     enum class Comparison { NONWORSENING_IMPROVEMENT, CONFLICT, NO_IMPROVEMENT, UNKNOWN }
 
     /** Preserve each rule's two tie orders. Models are frozen in sorted profile order. */
-    fun ordered(units: List<Placement>): List<SyntheticVolleyEvaluator.End>? {
+    fun ordered(units: List<Placement>, independentPriorities: Boolean = false): List<SyntheticVolleyEvaluator.End>? {
         val result = mutableListOf<SyntheticVolleyEvaluator.End>()
-        for (model in models.values) result.addAll(model.outcomes(units) ?: return null)
+        for (model in models.values) {
+            val outcomes = if (independentPriorities) model.priorityOutcomes(units)
+                           else model.outcomes(units)
+            result.addAll(outcomes ?: return null)
+        }
         return result
     }
 

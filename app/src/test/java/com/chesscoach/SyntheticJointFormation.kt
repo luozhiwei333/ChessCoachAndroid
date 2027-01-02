@@ -13,7 +13,8 @@ import com.chesscoach.SyntheticVolleyEvaluator.Stats
  */
 internal class SyntheticJointFormation private constructor(
     private val models: List<SyntheticMechanicsSensitivity>,
-    private val count: Int
+    private val count: Int,
+    private val independentPriorities: Boolean
 ) : OfflinePositioningSearch.Evaluator {
     data class Audit(val before: Double, val after: Double,
                      val improved: Int, val tied: Int, val worsened: Int) {
@@ -23,7 +24,7 @@ internal class SyntheticJointFormation private constructor(
     private fun grades(units: List<Placement>): List<Int>? {
         val result = ArrayList<Int>(count)
         for (model in models) {
-            val outcomes = model.ordered(units) ?: return null
+            val outcomes = model.ordered(units, independentPriorities) ?: return null
             for (end in outcomes) result.add(when (end) {
                 End.WIN -> 1
                 End.MUTUAL -> 0
@@ -85,14 +86,21 @@ internal class SyntheticJointFormation private constructor(
     companion object {
         fun build(own: Map<String, Stats>, enemy: Map<String, Stats>,
                   domains: Map<String, Set<BoardPosition>>, ticks: Int,
-                  required: Set<String>, profiles: List<Profile>): SyntheticJointFormation? {
+                  required: Set<String>, profiles: List<Profile>,
+                  independentPriorities: Boolean = false): SyntheticJointFormation? {
             if (domains.keys != enemy.keys) return null
             val boards = SyntheticFormationCompletions.enumerate(domains) ?: return null
+            // Never silently fall back to the coupled two-order benchmark.
+            val orders = if (independentPriorities) {
+                if (own.size !in 1..4 || enemy.size !in 1..4) return null
+                val factorial = intArrayOf(1, 1, 2, 6, 24)
+                factorial[own.size] * factorial[enemy.size]
+            } else 2
             val models = boards.map {
                 SyntheticMechanicsSensitivity.build(own, Opponent(it, enemy), ticks, required, profiles)
                     ?: return null
             }
-            return SyntheticJointFormation(models, boards.size * profiles.size * 2)
+            return SyntheticJointFormation(models, boards.size * profiles.size * orders, independentPriorities)
         }
     }
 }

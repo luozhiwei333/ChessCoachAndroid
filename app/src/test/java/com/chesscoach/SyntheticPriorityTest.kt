@@ -58,4 +58,43 @@ class SyntheticPriorityTest {
         assertNull(SyntheticVolleyEvaluator(team(5),listOf(opponent(1)),1)
             .priorityOutcomes(units(5)))
     }
+
+    private fun joint(independent: Boolean, ticks: Int = 25, reverse: Boolean = false,
+                      team: Map<String, Stats> = own): SyntheticJointFormation? {
+        val profiles = listOf(
+            SyntheticMechanicsSensitivity.Profile("near", SyntheticVolleyEvaluator.Rules()),
+            SyntheticMechanicsSensitivity.Profile("far", SyntheticVolleyEvaluator.Rules(
+                targeting = SyntheticVolleyEvaluator.TargetPolicy.FARTHEST_IN_REACH)))
+        val domains = mapOf("x" to setOf(BoardPosition(0,2)),
+                            "y" to setOf(BoardPosition(0,0), BoardPosition(0,1)))
+        return SyntheticJointFormation.build(team, enemy.stats, domains, ticks,
+            setOf("near","far"), if (reverse) profiles.reversed() else profiles,
+            independentPriorities = independent)
+    }
+
+    @Test fun previouslyDominantMoveLosesOneMixedOrderFight() {
+        val start = lineup(0,0)
+        val trial = lineup(0,3)
+        val coupled = joint(false)!!.against(start)!!.compare(trial)!!
+        assertTrue(coupled.dominates)
+        assertEquals(2, coupled.improved)
+        assertEquals(6, coupled.tied)
+        val model = joint(true)!!
+        val policy = model.against(start)!!
+        val change = policy.compare(trial)!!
+        assertEquals(4, change.improved)
+        assertEquals(11, change.tied)
+        assertEquals(1, change.worsened)
+        assertFalse(change.dominates)
+        assertEquals(-2.0, policy.score(trial)!!, 0.0)
+        assertEquals(2, model.frontier(start, listOf(trial))!!.size)
+        assertEquals(change, joint(true, reverse=true)!!.against(start.reversed())!!
+            .compare(trial.reversed()))
+    }
+
+    @Test fun independentJointAuditAbstainsOnMissingEvidence() {
+        val extended = own + listOf("c","d","e").associateWith { own.getValue("a") }
+        assertNull(joint(true, team=extended))
+        assertNull(joint(true, ticks=1)!!.against(lineup(0,0)))
+    }
 }
