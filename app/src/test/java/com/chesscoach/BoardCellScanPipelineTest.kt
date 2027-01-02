@@ -111,6 +111,45 @@ class BoardCellScanPipelineTest {
         assertFalse(result.coverage.complete)
     }
 
+    @Test fun sameIdButSwappedGeometryCannotReuseOldEmptyProfile() {
+        val original = geometry()
+        val swapped = original.boardCellCenters.toMutableList().apply {
+            val first = this[0]; this[0] = this[1]; this[1] = first
+        }
+        val result = scan(g = original.copy(boardCellCenters = swapped), p = profile(original))
+        assertFalse(result.accepted)
+        assertEquals("empty_profile_geometry_mismatch", result.reason)
+        assertTrue(result.cells.all { it.state == BoardScanState.UNKNOWN })
+    }
+
+    @Test fun closeAnchorSwappedEmptyRoisCannotBeCalibrated() {
+        val g = geometry().copy(boardCellCenters = geometry().boardCellCenters.toMutableList().apply {
+            this[0] = NormalizedPoint(0.07f, 0.08f)
+            this[1] = NormalizedPoint(0.13f, 0.08f)
+        })
+        val rois = (0 until 37).map(::roi).toMutableList().apply {
+            this[0] = BoardCellPixelRoi(0.105f, 0.055f, 0.155f, 0.105f)
+            this[1] = BoardCellPixelRoi(0.045f, 0.055f, 0.095f, 0.105f)
+        }
+        val correctRois = rois.toMutableList().apply {
+            val first = this[0]; this[0] = this[1]; this[1] = first
+        }
+        assertTrue(BoardCellEmptyAppearanceProfile.fromExplicitlyLabeledEmptyFrame(
+            "empty", width, height, "cn-s19-build", pixels(), g, correctRois, true
+        ) != null)
+        val labeled = BoardCellEmptyAppearanceProfile.fromExplicitlyLabeledEmptyFrame(
+            "empty", width, height, "cn-s19-build", pixels(), g, rois, true
+        )
+        assertEquals(null, labeled)
+        val samples = (0 until 3).map { i -> BoardCellEmptyFrameSample(
+            "sample-$i", "a".repeat(64), 1000L + 700L*i, width, height, "cn-s19-build", pixels()
+        ) }
+        val stable = BoardCellEmptyAppearanceProfile.fromStableExplicitlyLabeledEmptyFrames(
+            samples, width, height, "cn-s19-build", g, rois, true
+        )
+        assertEquals(null, stable)
+    }
+
     @Test fun untrustedGeometryProducesNoAddressableCellResults() {
         val result = scan(g = geometry().copy(verifiedOnDevice = false), p = profile())
         assertFalse(result.accepted)

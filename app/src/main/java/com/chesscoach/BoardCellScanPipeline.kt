@@ -29,6 +29,7 @@ object BoardCellScanPipeline {
             candidate.isValid() && trustedGeometry != null &&
                 candidate.calibrationId == trustedGeometry.calibrationId &&
                 candidate.gameBuild == trustedGeometry.gameBuild &&
+                candidate.matchesGeometry(trustedGeometry) &&
                 abs(candidate.frameAspectRatio - trustedGeometry.frameAspectRatio) <= 0.001f &&
                 abs(width.toFloat() / height - candidate.frameAspectRatio) <= 0.025f
         }

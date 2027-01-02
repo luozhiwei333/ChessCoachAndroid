@@ -20,6 +20,27 @@ data class BoardCellPixelRoi(
             right - left >= 0.005f && bottom - top >= 0.005f
 }
 
+/** Reject ambiguous/misindexed empty-cell crops even inside overlapping tolerances. */
+private fun roiMatchesIndexedAnchor(
+    roi: BoardCellPixelRoi, index: Int, geometry: BoardGridGeometryCalibration
+): Boolean {
+    val anchors = geometry.boardCellCenters + geometry.benchSlotCenters
+    val anchor = anchors.getOrNull(index) ?: return false
+    val cx = (roi.left + roi.right) / 2f
+    val cy = (roi.top + roi.bottom) / 2f
+    val tx = geometry.detectionToleranceX
+    val ty = geometry.detectionToleranceY
+    fun eligible(point: com.chesscoach.automation.agent.NormalizedPoint) =
+        kotlin.math.abs(cx - point.x) <= tx && kotlin.math.abs(cy - point.y) <= ty
+    fun score(point: com.chesscoach.automation.agent.NormalizedPoint) =
+        kotlin.math.abs(cx - point.x) / tx + kotlin.math.abs(cy - point.y) / ty
+    if (!roi.isValid() || !eligible(anchor)) return false
+    val intended = score(anchor)
+    return anchors.indices.none { other ->
+        other != index && eligible(anchors[other]) && score(anchors[other]) <= intended + 0.000001f
+    }
+}
+
 /** Per-cell known-empty appearance sampled from an explicitly labeled calibration frame. */
 data class BoardCellEmptyReference(
     val region: BoardScanRegion,
@@ -98,6 +119,13 @@ class BoardCellEmptyAppearanceProfile private constructor(
         return true
     }
 
+    /** Recheck semantic index binding when pairing a stored profile with geometry. */
+    internal fun matchesGeometry(geometry: BoardGridGeometryCalibration): Boolean =
+        references.all { reference ->
+            val index = if (reference.region == BoardScanRegion.BOARD) reference.index else 28 + reference.index
+            roiMatchesIndexedAnchor(reference.roi, index, geometry)
+        }
+
     companion object {
         /**
          * Creates a trusted profile only from a frame explicitly confirmed empty by
@@ -126,15 +154,9 @@ class BoardCellEmptyAppearanceProfile private constructor(
             if (cellRois.size != 37 || cellRois.any { !it.isValid() } ||
                 cellRois.distinct().size != 37
             ) return null
-            val centers = trustedGeometry.boardCellCenters + trustedGeometry.benchSlotCenters
             if (cellRois.indices.any { index ->
-                    val roi = cellRois[index]
-                    val centerX = (roi.left + roi.right) / 2f
-                    val centerY = (roi.top + roi.bottom) / 2f
-                    kotlin.math.abs(centerX - centers[index].x) > trustedGeometry.detectionToleranceX ||
-                        kotlin.math.abs(centerY - centers[index].y) > trustedGeometry.detectionToleranceY
-                }
-            ) return null
+                    !roiMatchesIndexedAnchor(cellRois[index], index, trustedGeometry)
+                }) return null
 
             val references = ArrayList<BoardCellEmptyReference>(37)
             for (index in 0 until 37) {
@@ -197,15 +219,9 @@ class BoardCellEmptyAppearanceProfile private constructor(
                 last.capturedAtElapsedRealtimeMs - first.capturedAtElapsedRealtimeMs < minimumStableDurationMs
             ) return null
 
-            val centers = trustedGeometry.boardCellCenters + trustedGeometry.benchSlotCenters
             if (cellRois.indices.any { index ->
-                    val roi = cellRois[index]
-                    val centerX = (roi.left + roi.right) / 2f
-                    val centerY = (roi.top + roi.bottom) / 2f
-                    kotlin.math.abs(centerX - centers[index].x) > trustedGeometry.detectionToleranceX ||
-                        kotlin.math.abs(centerY - centers[index].y) > trustedGeometry.detectionToleranceY
-                }
-            ) return null
+                    !roiMatchesIndexedAnchor(cellRois[index], index, trustedGeometry)
+                }) return null
 
             val references = ArrayList<BoardCellEmptyReference>(37)
             for (index in 0 until 37) {
