@@ -1684,35 +1684,13 @@ class CaptureService : Service() {
                                 LatestAgentFrameStore.isCurrent(captureFrameId, frameCaptureSessionId)) {
                                 val result = frameTrialGate.observeGold(pending, frameCaptureSessionId,
                                     captureFrameId, capturedAtElapsedMs, stage, balance, SystemClock.elapsedRealtime())
-                                val repeated = pending.repeatedChange(captureFrameId, capturedAtElapsedMs,
-                                    result, calibration?.calibrationId, shopAnalysis.coverage, retryFoundFirst)
-                                val benchChange = if (result == ShopTrial.GoldEvidence.EXPECTED_COST) {
-                                    TrialBenchEvidence.compare(pending.sample.bench, trialBench)
-                                } else TrialBenchEvidence.Change.INCONCLUSIVE
+                                val report = pending.observePost(captureFrameId, capturedAtElapsedMs,
+                                    result, calibration?.calibrationId, shopAnalysis.coverage, retryFoundFirst, trialBench)
+                                val benchChange = pending.lastBenchChange
                                 if (result == ShopTrial.GoldEvidence.EXPECTED_COST) {
-                                    pending.lastBenchChange = benchChange
-                                    log("SHOP_TRIAL_POST debit=expected repeated=${repeated?.name ?: "NONE"} retryFirst=$retryFoundFirst bench=${benchChange.name}")
-                                    if (repeated == null) return@post
-                                    if (pending.sample.bench != null &&
-                                        (benchChange == TrialBenchEvidence.Change.UNCHANGED ||
-                                            benchChange == TrialBenchEvidence.Change.INCONCLUSIVE)) {
-                                        // Give the existing bounded five-second observation window
-                                        // time to see the occupancy change; do not send another tap.
-                                        return@post
-                                    }
+                                    log("SHOP_TRIAL_POST debit=expected repeated=${pending.repeatedLabel?.name ?: "NONE"} retryFirst=$retryFoundFirst bench=${benchChange.name} report=${report.name}")
                                 }
-                                val message = when (result) {
-                                    ShopTrial.GoldEvidence.WAIT -> null
-                                    ShopTrial.GoldEvidence.EXPECTED_COST -> when (repeated) {
-                                        ShopNameCoverage.FirstLabelChange.ABSENT_WITH_OTHERS_UNCHANGED ->
-                                            "连续两帧扣款相符，第一格未读到、另四格一致，持有未核实"
-                                        ShopNameCoverage.FirstLabelChange.UNCHANGED ->
-                                            "金币扣减与价格一致，但第一格原标签仍可见，结果未知"
-                                        else -> "金币扣减与价格一致，商店变化或持有棋子仍待核实"
-                                    }
-                                    ShopTrial.GoldEvidence.DIFFERENT_CHANGE -> "金币变化与价格不一致，购买结果未知"
-                                    ShopTrial.GoldEvidence.CONTEXT_CHANGED -> "对局阶段或采集状态变化，购买结果未知"
-                                }
+                                val message = report.message
                                 if (message != null) {
                                     pendingTrial = null
                                     log("SHOP_TRIAL_BENCH state=${benchChange.name}; diagnostic_only=true; identity_unverified=true")

@@ -3,6 +3,7 @@ package com.chesscoach
 import com.chesscoach.automation.agent.NormalizedPoint
 import org.junit.Assert.*
 import org.junit.Test
+import com.chesscoach.ShopTrial.Pending.Report
 
 class TrialBenchEvidenceTest {
     private val geometry = BoardGridGeometryCalibration(
@@ -56,5 +57,65 @@ class TrialBenchEvidenceTest {
             TrialBenchEvidence.compare(before,snapshot("b",2000,setOf(1,2),context.copy(emptyReferenceFrame="new"))))
         assertNull(TrialBenchEvidence.Snapshot.fromScan(context.copy(groundProfile=
             context.groundProfile.copy(verifiedOnDevice=false)),"b",2000,cells("b",setOf(1))))
+    }
+
+    private val quote = List(5) { ShopNameCoverage.Key("unit$it", 2) }
+    private fun pending(hasBench: Boolean = true): ShopTrial.Pending {
+        val offer = ShopTrial.Offer("s","cal","贾克斯",2,10,.22f,.3f,2f,"2-1",quote,2)
+        return ShopTrial.Pending(ShopTrial.Sample(offer, "a", 1000L,
+            bench = if (hasBench) snapshot("a",1000,setOf(1)) else null), 1200L)
+    }
+
+    private fun ShopTrial.Pending.read(t: Long, occupied: Set<Int> = setOf(1,2),
+        id: String = "f$t", scan: TrialBenchEvidence.Snapshot? = snapshot(id,t,occupied),
+        missing: Boolean = true, retry: Boolean = false,
+        gold: ShopTrial.GoldEvidence = ShopTrial.GoldEvidence.EXPECTED_COST
+    ): ShopTrial.Pending.Report {
+        val row = ShopNameCoverage.Result(quote.mapIndexed { i, key ->
+            if (missing && i == 0) ShopNameCoverage.Slot(i, ShopNameCoverage.State.NO_LABEL)
+            else ShopNameCoverage.Slot(i, ShopNameCoverage.State.EXACT, key)
+        })
+        return observePost(id,t,gold,"cal",row,retry,scan)
+    }
+
+    @Test fun twoDebitsNeedTheSameAddedSlotOnIndependentFrames() {
+        val p = pending()
+        assertEquals(Report.WAIT,p.read(1300))
+        assertEquals(Report.WAIT,p.read(1400,id="f1300"))
+        assertEquals(Report.WAIT,p.read(1500,setOf(1,3)))
+        assertEquals(Report.SAME_ADDITION,p.read(1600,setOf(1,3)))
+    }
+
+    @Test fun interruptedEvidenceCannotBridgeTwoFrames() {
+        for (mode in 0..5) {
+            val p = pending()
+            assertEquals(Report.WAIT,p.read(1300))
+            val interrupted = when (mode) {
+                0 -> p.read(1400,scan=null)
+                1 -> p.read(1400,scan=snapshot("wrong",1400,setOf(1,2)))
+                2 -> p.read(1400,scan=snapshot("f1400",1399,setOf(1,2)))
+                3 -> p.read(1400,retry=true)
+                4 -> p.read(1400,gold=ShopTrial.GoldEvidence.WAIT)
+                else -> p.read(1400,setOf(1))
+            }
+            assertEquals(Report.WAIT,interrupted)
+            assertEquals(Report.WAIT,p.read(1500))
+            assertEquals(Report.SAME_ADDITION,p.read(1600))
+        }
+    }
+
+    @Test fun conflictsReportUnknownAndStopObservation() {
+        assertEquals(Report.BENCH_CONFLICT,pending().read(1300,setOf(2)))
+        assertEquals(Report.GOLD_CONFLICT,pending().read(1300,gold=ShopTrial.GoldEvidence.DIFFERENT_CHANGE))
+        assertEquals(Report.CONTEXT_CHANGED,pending().read(1300,gold=ShopTrial.GoldEvidence.CONTEXT_CHANGED))
+        val p = pending()
+        assertEquals(Report.WAIT,p.read(1300,missing=false))
+        assertEquals(Report.LABEL_VISIBLE,p.read(1400,missing=false))
+    }
+
+    @Test fun noBaselineOnlyReportsMissingLabel() {
+        val p = pending(false)
+        assertEquals(Report.WAIT,p.read(1300))
+        assertEquals(Report.LABEL_MISSING,p.read(1400))
     }
 }

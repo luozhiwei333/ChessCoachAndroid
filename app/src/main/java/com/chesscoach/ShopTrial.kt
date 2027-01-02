@@ -40,6 +40,51 @@ internal class ShopTrial {
             return if (repeated) change else null
         }
         var lastBenchChange = TrialBenchEvidence.Change.INCONCLUSIVE
+            private set
+        var repeatedLabel: ShopNameCoverage.FirstLabelChange? = null
+            private set
+        private var previousAddition: Int? = null
+
+        enum class Report(val message: String?) {
+            WAIT(null),
+            GOLD_CONFLICT("金币变化与价格不一致，结果未知，不重试"),
+            CONTEXT_CHANGED("对局阶段或采集状态变化，结果未知，不重试"),
+            BENCH_CONFLICT("备战席多格发生变化，结果未知，不重试"),
+            LABEL_VISIBLE("扣款相符但首格原标签仍可见，结果未知，不重试"),
+            LABEL_MISSING("两帧扣款相符，首格未读到、另四格一致，持有未核实"),
+            SAME_ADDITION("两帧扣款相符、首格未读到、备战席同格新增，棋子身份未核实")
+        }
+
+        /** Report only. No observation grants permission to dispatch another gesture. */
+        fun observePost(
+            frame: String, captured: Long, result: GoldEvidence,
+            calibrationId: String?, coverage: ShopNameCoverage.Result?, retryFoundFirst: Boolean,
+            bench: TrialBenchEvidence.Snapshot?
+        ): Report {
+            repeatedLabel = null
+            lastBenchChange = TrialBenchEvidence.Change.INCONCLUSIVE
+            if (result == GoldEvidence.CONTEXT_CHANGED) return Report.CONTEXT_CHANGED
+            if (result == GoldEvidence.DIFFERENT_CHANGE) return Report.GOLD_CONFLICT
+            if (frame.isBlank() || frame in frames || captured <= lastCapture) return Report.WAIT
+            val repeated = repeatedChange(frame, captured, result, calibrationId, coverage, retryFoundFirst)
+            repeatedLabel = repeated
+            val prior = previousAddition
+            previousAddition = null
+            if (result != GoldEvidence.EXPECTED_COST) return Report.WAIT
+            val before = sample.bench?.takeIf { it.frameId == sample.frame && it.capturedAt == sample.captured }
+            val after = bench?.takeIf { it.frameId == frame && it.capturedAt == captured }
+            lastBenchChange = TrialBenchEvidence.compare(before, after)
+            if (lastBenchChange == TrialBenchEvidence.Change.OTHER_CHANGE) return Report.BENCH_CONFLICT
+            if (repeated == ShopNameCoverage.FirstLabelChange.UNCHANGED) return Report.LABEL_VISIBLE
+            if (previousChange != ShopNameCoverage.FirstLabelChange.ABSENT_WITH_OTHERS_UNCHANGED)
+                return Report.WAIT
+            if (before != null && after != null && lastBenchChange == TrialBenchEvidence.Change.ONE_ADDITION) {
+                previousAddition = after.occupied.indices.single { after.occupied[it] && !before.occupied[it] }
+            }
+            if (repeated == null) return Report.WAIT
+            if (sample.bench == null) return Report.LABEL_MISSING
+            return if (prior != null && prior == previousAddition) Report.SAME_ADDITION else Report.WAIT
+        }
     }
     enum class Decision { BLOCKED, REVIEW, WAIT, SEND, LOCKED }
     enum class GoldEvidence { WAIT, EXPECTED_COST, DIFFERENT_CHANGE, CONTEXT_CHANGED }
