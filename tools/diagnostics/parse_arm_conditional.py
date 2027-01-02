@@ -24,6 +24,10 @@ def parse(line):
         raise ValueError("Invalid counts or SDK")
     if neg+high>size or valid>size-neg-high or unchanged>neg+high or changed!=valid+neg+high-unchanged:
         raise ValueError("Inconsistent counts")
+    # An unchanged invalid float remains invalid; every other candidate
+    # invalid float or classification change requires a changed raw bit pattern.
+    if not unchanged<=out<=unchanged+changed or mask>changed or num>changed:
+        raise ValueError("Impossible candidate or threshold counts")
     bad=any((out,split,candsplit,valid,unchanged,mask,num))
     if m[12]!=("HYPOTHESIS_REJECTED" if bad else "SYNTHETIC_CONDITIONAL_PARITY_ONLY"):
         raise ValueError("Contradictory candidate verdict")

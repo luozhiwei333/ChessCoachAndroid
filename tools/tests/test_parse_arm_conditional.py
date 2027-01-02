@@ -24,3 +24,24 @@ class ArmConditionalReportTest(unittest.TestCase):
             GOOD.replace("ORIGINAL_RANGE_REJECTED","ORIGINAL_SAMPLE_IN_RANGE"),GOOD+"\n"+GOOD,"RUNNING"):
             with self.assertRaises(ValueError):
                 parse(line)
+
+    def test_completed_rejected_report_is_not_success(self):
+        line=GOOD.replace("candidate_out=0","candidate_out=1").replace(
+            "SYNTHETIC_CONDITIONAL_PARITY_ONLY","HYPOTHESIS_REJECTED")
+        self.assertTrue(parse(line)["hypothesis_rejected"])
+        line=line.replace("invalid_unchanged=0 changed=3","invalid_unchanged=1 changed=2")
+        self.assertTrue(parse(line)["hypothesis_rejected"])
+
+    def test_impossible_invalid_count_rejected_even_with_rejected_verdict(self):
+        base=GOOD.replace("SYNTHETIC_CONDITIONAL_PARITY_ONLY","HYPOTHESIS_REJECTED")
+        for line in (base.replace("candidate_out=0","candidate_out=4"),
+                     base.replace("invalid_unchanged=0 changed=3","invalid_unchanged=1 changed=2")):
+            with self.assertRaises(ValueError):
+                parse(line)
+
+    def test_threshold_counts_cannot_exceed_changed_bits(self):
+        base=GOOD.replace("SYNTHETIC_CONDITIONAL_PARITY_ONLY","HYPOTHESIS_REJECTED")
+        for field in ("mask020_diff","numeric045_diff"):
+            with self.assertRaises(ValueError):
+                parse(base.replace(field+"=0",field+"=4"))
+        self.assertTrue(parse(base.replace("mask020_diff=0","mask020_diff=3"))["hypothesis_rejected"])
