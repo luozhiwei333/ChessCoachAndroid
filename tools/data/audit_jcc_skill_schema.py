@@ -186,7 +186,15 @@ def literal_context(split, column, series):
     return labels[split[0]]+"_"+bonuses[split[2]]
 
 
-def prefix_shape_evidence(rows, contexts=None):
+def rewrite_positions(series):
+    """One-based literal differences only when the shorter vectors agree."""
+    if len(series)!=4 or [len(v) for v in series]!=[3,3,3,4] or series[:3]!=[series[0]]*3:
+        return "uncomparable"
+    changed=[str(i+1) for i in range(3) if series[0][i]!=series[3][i]]
+    return "positions_"+"_".join(changed) if changed else "unchanged"
+
+
+def prefix_shape_evidence(rows, contexts=None, rewrites=None):
     """Characterize numeric text drift without changing the strict association.
 
     Non-digit characters, signs, units, punctuation and spacing are kept exact.
@@ -222,7 +230,11 @@ def prefix_shape_evidence(rows, contexts=None):
                    if len(set(tokens))>1 and list(tokens)==current]
         matches=len(positions)
         if matches==1 and contexts is not None:
-            contexts[literal_context(split[0],positions[0],[v[i] for v in vectors_by_star])]+=1
+            series=[v[i] for v in vectors_by_star]
+            context=literal_context(split[0],positions[0],series)
+            contexts[context]+=1
+            if context=="vector_not_three_to_four" and rewrites is not None:
+                rewrites[rewrite_positions(series)]+=1
         counts["numeric_token_exact_current_star_match" if matches==1 else
                "numeric_token_multiple_matches" if matches>1 else "numeric_token_no_match"]+=1
     coverage=sum(counts[k] for k in ("later_link_missing_or_changed","exact_prefix_all_four",
@@ -256,6 +268,52 @@ def cues(desc):
     return flags
 
 
+# Count literal enemy-distance phrases, not basic attack or target rules.
+# A single description can mention an upgrade or the same phrase twice.
+DISTANCE_PHRASE=re.compile(
+    r"(?<![0-9.格内个名])(?:(?P<radius>[0-9]+)格内)?(?:(?P<before>[0-9]+)[个名])?"
+    r"(?:相距|距离)?(?P<direction>最近|最远)(?:距离)?"
+    r"(?P<exclude>且暂未沉醉)?的(?:(?P<after>[0-9]+)[个名])?敌人")
+
+
+def distance_scope(rows):
+    if set(rows)!={1,2,3,4}:
+        raise ValueError("Incomplete star group")
+    signatures=[]
+    for star in range(1,5):
+        text=rows[star].get("skillDesc")
+        if not isinstance(text,str) or not text.strip():
+            raise ValueError("Missing skill description")
+        matches=list(DISTANCE_PHRASE.finditer(text))
+        if len(matches)!=len(re.findall("最近|最远",text)):
+            return "unresolved_phrase"
+        signatures.append(tuple(m.group() for m in matches))
+    if any(s!=signatures[0] for s in signatures[1:]):
+        if all(len(s)==1 for s in signatures):
+            raw=[s[0] for s in signatures]
+            if len({re.sub("[0-9]+","",p) for p in raw})==1:
+                links=[DISTANCE_PHRASE.fullmatch(p) for p in raw]
+                if all(m["direction"]=="最近" and m["before"] and not m["after"]
+                       and not m["radius"] and not m["exclude"] for m in links):
+                    return "nearest_count_drift_"+"_".join(m["before"] for m in links)
+        return "changed_across_stars"
+    if not signatures[0]:
+        return "no_distance_word"
+    if len(set(signatures[0]))!=1:
+        return "multiple_distinct_phrases"
+    m=DISTANCE_PHRASE.fullmatch(signatures[0][0])
+    if m["before"] and m["after"]:
+        return "unresolved_phrase"
+    parts=["nearest" if m["direction"]=="最近" else "farthest"]
+    if m["radius"]:
+        parts.append("within_"+m["radius"])
+    if m["exclude"]:
+        parts.append("explicit_exclusion")
+    count=m["before"] or m["after"]
+    parts.append("count_"+count if count else "count_unspecified")
+    return "_".join(parts)
+
+
 def audit(groups):
     if len(groups)!=94:
         raise ValueError("Wrong pinned roster scope")
@@ -266,13 +324,16 @@ def audit(groups):
     blocker_counts=Counter()
     prefix_counts=Counter()
     contexts=Counter()
+    rewrites=Counter()
+    scopes=Counter()
     for rows in groups.values():
         if set(rows)!={1,2,3,4}:
             raise ValueError("Incomplete star group")
         shapes.update(star_vector_shape(rows))
         literal_counts.update(cross_star_literal_evidence(rows))
         blocker_counts.update(cross_star_literal_blockers(rows))
-        prefix_counts.update(prefix_shape_evidence(rows,contexts))
+        prefix_counts.update(prefix_shape_evidence(rows,contexts,rewrites))
+        scopes[distance_scope(rows)]+=1
         for s,r in rows.items():
             per_star[s].update(detail_association(r.get("skillBriefValue"),r.get("skillValueDesc")))
         cue_counts.update(cues(rows[1].get("skillDesc")))
@@ -291,6 +352,10 @@ def audit(groups):
     if sum(contexts.values())!=prefix_counts["numeric_token_exact_current_star_match"]:
         raise ValueError("Literal context coverage mismatch")
     print("DISPLAY_LABEL_BONUS_ONLY",dict(sorted(contexts.items())))
+    if sum(rewrites.values())!=contexts["vector_not_three_to_four"] or sum(scopes.values())!=len(groups):
+        raise ValueError("Distance or rewrite coverage mismatch")
+    print("DISPLAY_VECTOR_REWRITE_ONLY",dict(sorted(rewrites.items())))
+    print("DISTANCE_PHRASE_ONLY",dict(sorted(scopes.items())))
     print("ENGINE_READY",0,"PATCH_MAPPING_UNVERIFIED", "NO_TRAINING_OR_ACTION")
 
 

@@ -148,3 +148,32 @@ class LiteralContextTest(TestCase):
     def test_fourth_star_rewrite_rejected_even_if_current_matches(self):
         self.assertEqual({"vector_not_three_to_four":1},
                          self.classify("伤害：{}(【法术加成】)","1/9/3/4"))
+
+
+class DistanceScopeTest(TestCase):
+    def scope(self,*descriptions):
+        return audit.distance_scope({i:{"skillDesc":d} for i,d in
+                                     enumerate(descriptions*4 if len(descriptions)==1 else descriptions,1)})
+
+    def test_radius_and_filter_do_not_become_global_farthest(self):
+        self.assertEqual("farthest_within_4_count_unspecified",self.scope("向4格内最远距离的敌人投掷"))
+        self.assertEqual("farthest_explicit_exclusion_count_unspecified",self.scope("相距最远且暂未沉醉的敌人"))
+
+    def test_counts_on_both_sides_and_repeat(self):
+        self.assertEqual("nearest_count_2",self.scope("距离最近的2个敌人。距离最近的2个敌人"))
+        self.assertEqual("nearest_count_3",self.scope("3名相距最近的敌人"))
+
+    def test_star_change_preserved(self):
+        self.assertEqual("nearest_count_drift_3_3_10_10",
+                         self.scope(*(f"{n}个相距最近的敌人" for n in (3,3,10,10))))
+        self.assertEqual("changed_across_stars",self.scope("最近的敌人","最近的敌人","最近的敌人","最远的敌人"))
+
+    def test_unparsed_or_multiple_targets(self):
+        for text in ("最近的友军","最远的敌人和最近的友军","1.5格内最远的敌人","2个最近的3名敌人"):
+            self.assertEqual("unresolved_phrase",self.scope(text))
+        self.assertEqual("multiple_distinct_phrases",self.scope("最近的敌人和最远的敌人"))
+
+    def test_rewrite_positions_are_one_based_and_literal(self):
+        v=("1","2","3")
+        self.assertEqual("positions_1_3",audit.rewrite_positions([v,v,v,("1.0","2","4","5")]))
+        self.assertEqual("uncomparable",audit.rewrite_positions([v,v,v,v]))
