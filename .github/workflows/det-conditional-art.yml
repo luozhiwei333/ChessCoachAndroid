@@ -72,7 +72,21 @@ jobs:
           D="$RUNNER_TEMP/det-conditional-art"
           cp -a tools/android-full-ocr-probe "$D"
           rm "$D/src/main/java/com/paddle/ocr/engine/FullOcrArtReplay.kt" "$D/src/main/java/com/chesscoach/fullocrdiagnostic/ProbeInstrumentation.kt"
-          sed -i 's/com.chesscoach.armspin.DetectorConditionalInstrumentation/com.chesscoach.armspin.DetectorConditionalInstrumentation/' "$D/src/main/AndroidManifest.xml"
+          cat > "$D/src/main/AndroidManifest.xml" <<'XML'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:allowBackup="false" android:label="Detector conditional CI diagnostic" />
+              <instrumentation android:name="com.chesscoach.armspin.DetectorConditionalInstrumentation"
+                  android:targetPackage="com.chesscoach.fullocrdiagnostic.art" android:functionalTest="true" />
+          </manifest>
+          XML
+          python3 - "$D/src/main/AndroidManifest.xml" <<'PY_MANIFEST'
+          import sys,xml.etree.ElementTree as ET
+          root=ET.parse(sys.argv[1]).getroot()
+          android="{http://schemas.android.com/apk/res/android}"
+          assert [e.tag for e in root]==["application","instrumentation"]
+          assert root[1].get(android+"name")=="com.chesscoach.armspin.DetectorConditionalInstrumentation"
+          assert root[1].get(android+"targetPackage")=="com.chesscoach.fullocrdiagnostic.art"
+          PY_MANIFEST
           SRC="$D/src/main/java/com/paddle/ocr"
           mkdir -p "$SRC" "$D/libs" "$D/src/main/assets/models"
           for relative in preprocess/DetPreprocessor.kt util/BitmapUtils.kt util/ImageUtils.kt util/MathUtils.kt util/OpenCVUtils.kt; do

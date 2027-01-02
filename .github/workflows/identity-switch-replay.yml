@@ -1,0 +1,43 @@
+name: Offline identity switch substitution audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/identity-switch-replay.yml'
+      - 'tools/board/audit_identity_switch.py'
+      - 'tools/board/identity_switch_contract.py'
+      - 'tools/tests/test_identity_switch_contract.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/board
+            tools/tests
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.3.5 Pillow==13.0.0
+      - run: python -m unittest tools.tests.test_identity_switch_contract tools.tests.test_temporal_identity tools.tests.test_paired_scale
+      - name: Replay fixed source crops without exporting images or labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$(mktemp -d "$RUNNER_TEMP/switch-replay.XXXXXX")"
+          trap 'rm -rf "$D"' EXIT
+          for id in 18359981046 18205172072; do
+            curl -fsSL --retry 2 --connect-timeout 30 --max-time 180 \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/$id/zip" -o "$D/$id.zip"
+          done
+          python tools/board/audit_identity_switch.py "$D/18359981046.zip" "$D/18205172072.zip"

@@ -112,3 +112,7 @@ f5a95a3 的 53247428876 / Linux x64 job 164896643218 / ARM64 job 164896643380 �
 合计986有限越界位置全部出现候选范围内数值，其他1,565,734个正常输出位模式不变；原信号仍严格拒绝，未测盒均值、轮廓坐标、识字、真实ARM Android或生产延迟。注意 Linux ARM64 与 Android x86_64 合成指纹匹配不是实际图像预处理或真实 ARM 手机等价。
 
 新增 det-conditional-art 独立 Android x86_64 API35 数值测量工作流，复用经过审查的 headless 原画测试工程、原3帧固定SHA、生产 DetPreprocessor/BitmapUtils/ImageUtils/MathUtils/OpenCVUtils 原文件及原4线程合成 SpinInputs(4)。仅在临时目录编入原 det、pre 和条件假设三个固定SHA图，清空旧完整OCR执行入口。无权限、活动、服务、网络或游戏/动作接口，不输出图像、概率数组、文字、坐标、耗时或APK。逐输入重复运行完整原图、前缀、双输出，要求全部有限、形状相同，检查原图/拆分位差、正常值位差、越界未改变及.20/.45逐点比较。CI严格核保原合成反例3负0高；成功仅表示测量完成，不管候选判定，原越界始终独立标 RANGE_REJECTED。已本地验证三图生成固定哈希、YAML、所有bash/嵌入Python语法、3份报告格式正负样例。Kotlin/实际模拟器留同SHA CI核验；未启用生产候选，无新真机包。
+
+### 8f2ba978 独立 Android 构建首轮阻塞
+
+主CI 53248466737 / 164899967123 通过，586 JVM、176 Python、固定签名，artifact18445801636未过期。独立 53248466821 / 164899967194 已编译 APK，但在验包步骤退出1，尚未启动模拟器或推理；检查工作流发现临时 Manifest 中的 sed 替换被模板全局替换后变成同名替换，旧 ProbeInstrumentation 未被换成新入口，因此验包守门阻止运行。现明确生成临时最小 Manifest，只有 application 与唯一 detector instrumentation，解析 XML 预查类全名、目标包后才构建；保持原验包、精确资产、无权限/组件等条件。YAML、全部shell、内嵌Python和XML预查本地通过。再次运行需核独立新SHA（不能把本轮编译成功算作候选数值或ARM结果）。
