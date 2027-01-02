@@ -1,0 +1,138 @@
+name: Build isolated ARM64 local-image full OCR benchmark (no deployment)
+on:
+  workflow_dispatch:
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/arm-full-ocr-benchmark.yml'
+      - 'tools/arm-full-ocr-benchmark/**'
+      - 'tools/diagnostics/parse_arm_full_ocr.py'
+      - 'tools/tests/test_arm_full_ocr_report.py'
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: true
+      - run: python3 -m unittest tools.tests.test_arm_full_ocr_report
+      - name: Stage isolated source and pinned public models only
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/arm-full-ocr-benchmark"
+          cp -a tools/arm-full-ocr-benchmark/project "$D"
+          SRC="$D/src/main/java/com/paddle/ocr"
+          mkdir -p "$D/libs" "$D/src/main/assets/models/det" "$D/src/main/assets/models/rec"
+          count=0
+          while IFS= read -r relative; do
+            [[ "$relative" =~ ^[A-Za-z0-9_/]+[.](kt|java)$ ]]
+            test -f "app/src/main/java/com/paddle/ocr/$relative"
+            mkdir -p "$(dirname "$SRC/$relative")"
+            cp "app/src/main/java/com/paddle/ocr/$relative" "$SRC/$relative"
+            count=$((count+1))
+          done < tools/android-full-ocr-probe/sources.txt
+          test "$count" = 29
+          test "$(git hash-object "$SRC/engine/OCREngine.kt")" = cc705eb0a5e9236460648193a9e179b47f4b3424
+          test "$(git hash-object "$SRC/preprocess/RecognitionWidthPlan.kt")" = 83ef06b58d8827175dc1bf987ea0b473d38a6e9f
+          test "$(git hash-object "$SRC/postprocess/CTCDecoder.kt")" = feb56d005c20562e101246b642c43453e4102ecf
+          python3 tools/arm-full-ocr-benchmark/inject_options.py "$SRC/engine/ORTSessionManager.kt"
+          ADAPTER=app/src/main/java/com/chesscoach/PaddleOcrEngine.kt
+          BUDGET=app/src/main/java/com/chesscoach/LiveOcrBudget.kt
+          CFG=app/src/main/java/com/paddle/ocr/PaddleOCRConfig.kt
+          for needle in 'detLimitSideLen = LiveOcrBudget.DETECTOR_LONG_EDGE' 'detLimitType = "max"' 'detMaxSideLimit = 4000' 'detThresh = 0.20f' 'detBoxThresh = 0.45f' 'detUnclipRatio = 1.4f' 'recScoreThresh = 0.0f' 'recBatchSize = 1' 'EngineConfig(numThreads = 4)'; do
+            grep -Fq "$needle" "$ADAPTER"
+          done
+          grep -Fq 'const val DETECTOR_LONG_EDGE = 1088' "$BUDGET"
+          for needle in 'detImgMode: String = "BGR"' 'detMaxCandidates: Int = 3000' 'detUseDilation: Boolean = false' 'detScoreMode: String = "fast"' 'detBoxType: String = "quad"'; do
+            grep -Fq "$needle" "$CFG"
+          done
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 240 https://repo.maven.apache.org/maven2/com/quickbirdstudios/opencv/4.5.3.0/opencv-4.5.3.0.aar -o "$D/libs/opencv-4.5.3.0.aar"
+          echo "5736e3c7a23153478b62c60937fd5224eee267c59e077c053957d90c6736469e  $D/libs/opencv-4.5.3.0.aar" | sha256sum -c -
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 240 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.21.1/onnxruntime-android-1.21.1.aar -o "$D/libs/onnxruntime-android-1.21.1.aar"
+          echo "30e594a4b9246fe3ca25768570e90f71e6d33ceb7b7dd72f92dcd7c267611d3f  $D/libs/onnxruntime-android-1.21.1.aar" | sha256sum -c -
+          M="$D/src/main/assets/models"
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 180 https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx/resolve/28fe5895c24fd108c19eb3e8479f4ab385fbfc62/inference.onnx -o "$M/det/inference.onnx"
+          REC=https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/b8f84f0b80c529de40b4fbb3544b84fa7233a513
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 180 "$REC/inference.onnx" -o "$M/rec/inference.onnx"
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 120 "$REC/inference.yml" -o "$M/rec/inference.yml"
+          echo "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634  $M/rec/inference.onnx" | sha256sum -c -
+          echo "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1  $M/rec/inference.yml" | sha256sum -c -
+          python3 -m pip install --only-binary=:all: numpy==2.2.6 onnx==1.17.0 onnxruntime==1.21.1 opencv-python-headless==4.11.0.86 Pillow==13.0.0
+          PYTHONPATH="$GITHUB_WORKSPACE" python3 tools/android-full-det-parity/full_candidate_graph.py "$M/det"
+          mv "$M/det/candidate.onnx" "$M/det/inference.onnx"
+          rm "$M/det/pre.onnx" "$M/det/conditional-tail.onnx"
+          echo "929c56a377baf3c1980a6bdcbf6d5ac0beece38cde287e2823543237e830d4f3  $M/det/inference.onnx" | sha256sum -c -
+      - name: Compile and verify ARM64-only APK with no private fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/arm-full-ocr-benchmark"
+          gradle --no-daemon --no-build-cache -p "$D" assembleDebug
+          APK="$(find "$D/build/outputs/apk/debug" -maxdepth 1 -name '*.apk' -type f)"
+          test -f "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          SIGN="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          "$SIGN" verify "$APK"
+          "$AAPT" dump badging "$APK" > "$D/pkg"
+          grep -F "package: name='com.chesscoach.armocrbench' versionCode='1' versionName='1.0-diagnostic'" "$D/pkg"
+          grep -F "launchable-activity: name='com.chesscoach.armocrbench.ArmOcrBenchActivity'" "$D/pkg"
+          "$AAPT" dump permissions "$APK" > "$D/permissions"
+          ! grep -Eq '(^|[[:space:]])uses-permission' "$D/permissions" || exit 1
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$D/xml"
+          ! grep -Eq 'E: (uses-permission|permission|queries|activity-alias|receiver|service|instrumentation|provider)' "$D/xml" || exit 1
+          test "$(grep -c 'E: activity (' "$D/xml")" = 1
+          python3 - "$APK" "$D/libs" <<'PY'
+          import hashlib,sys,zipfile,struct
+          from pathlib import Path
+          assets={"assets/models/det/inference.onnx":"929c56a377baf3c1980a6bdcbf6d5ac0beece38cde287e2823543237e830d4f3",
+                  "assets/models/rec/inference.onnx":"5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
+                  "assets/models/rec/inference.yml":"ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1"}
+          expected={}
+          for aar in sorted(Path(sys.argv[2]).glob("*.aar")):
+              with zipfile.ZipFile(aar) as z:
+                  for n in z.namelist():
+                      if n.startswith("jni/arm64-v8a/") and n.endswith(".so"):
+                          key="lib/"+n.removeprefix("jni/")
+                          assert key not in expected
+                          expected[key]=hashlib.sha256(z.read(n)).hexdigest()
+          assert set(expected)=={"lib/arm64-v8a/"+n for n in ("libopencv_java4.so","libc++_shared.so","libonnxruntime.so","libonnxruntime4j_jni.so")}
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names=z.namelist()
+              assert len(names)==len(set(names))
+              assert {n for n in names if n.startswith("lib/") and n.endswith(".so")}==set(expected)
+              assert {n for n in names if n.startswith("assets/") and not n.endswith("/")}==set(assets)
+              for n,sha in expected.items():
+                  raw=z.read(n)
+                  assert raw[:6]==bytes((127,69,76,70,2,1)) and struct.unpack_from("<H",raw,18)[0]==183
+                  assert hashlib.sha256(raw).hexdigest()==sha
+              for n,sha in assets.items():
+                  assert hashlib.sha256(z.read(n)).hexdigest()==sha
+          print("ARM_LOCAL_IMAGE_FULL_OCR_COMPILE_ONLY_VERIFIED permissions=0 assets=3 native=4")
+          PY
+          mkdir -p "$D/output"
+          cp "$APK" "$D/output/ARM64-local-image-full-ocr-benchmark.apk"
+          sha256sum "$D/output/ARM64-local-image-full-ocr-benchmark.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ARM64-local-image-full-ocr-benchmark
+          path: ${{ runner.temp }}/arm-full-ocr-benchmark/output/ARM64-local-image-full-ocr-benchmark.apk
+          retention-days: 21
+      - name: Remove temporary project
+        if: always()
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/arm-full-ocr-benchmark"
