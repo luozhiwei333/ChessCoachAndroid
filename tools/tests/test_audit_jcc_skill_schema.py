@@ -177,3 +177,30 @@ class DistanceScopeTest(TestCase):
         v=("1","2","3")
         self.assertEqual("positions_1_3",audit.rewrite_positions([v,v,v,("1.0","2","4","5")]))
         self.assertEqual("uncomparable",audit.rewrite_positions([v,v,v,v]))
+
+
+class DistanceRoleTest(TestCase):
+    def role(self,*texts):
+        return audit.distance_roles({s:{"skillDesc":text} for s,text in
+                                     enumerate(texts*4 if len(texts)==1 else texts,1)})
+
+    def test_aim_is_not_first_victim(self):
+        self.assertEqual("farthest_aim_then_first_hit",
+                         self.role("引导向相距最远的敌人，对第一个命中的敌人造成伤害"))
+        self.assertEqual("unresolved",self.role("引导向最远的敌人。对第一个命中的敌人造成伤害"))
+
+    def test_split_forms_and_modifiers(self):
+        for text in ("分摊给2个最近的敌人","由最近的3名敌人分摊"):
+            self.assertEqual("nearest_shared",self.role(text))
+        self.assertEqual("nearest_damage_taken_modifier",self.role("最近的敌人受到的伤害提升"))
+
+    def test_star_drift_and_repeated_roles(self):
+        a="向最近的敌人发射光束"
+        b="对最近的敌人造成伤害"
+        self.assertEqual("nearest_launch_direction",self.role(a+"。"+a))
+        self.assertEqual("multiple_roles",self.role(a+"。"+b))
+        self.assertEqual("changed_roles",self.role(a,a,b,b))
+
+    def test_unmatched_keyword_blocks_classification(self):
+        self.assertEqual("unresolved",self.role("使最远的敌人沉醉，治疗最近的友军"))
+        self.assertEqual("farthest_status_wording",self.role("使最远且暂未沉醉的敌人沉醉"))

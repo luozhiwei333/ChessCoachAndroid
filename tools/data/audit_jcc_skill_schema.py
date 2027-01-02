@@ -314,6 +314,49 @@ def distance_scope(rows):
     return "_".join(parts)
 
 
+def distance_role(text, match):
+    """Local wording adjacent to one enemy phrase. No inference across clauses."""
+    before,after=text[:match.start()],text[match.end():]
+    if before.endswith("引导向") and after.startswith("，对第一个命中的敌人"):
+        return "aim_then_first_hit"
+    if before.endswith("分摊给") or (before.endswith("由") and after.startswith("分摊")):
+        return "shared"
+    if before.endswith("向") and after.startswith(("发射","投掷","掷出","踢出")):
+        return "launch_direction"
+    if before.endswith("对") and after.startswith("造成"):
+        return "effect_wording"
+    if after.startswith("受到的伤害提升"):
+        return "damage_taken_modifier"
+    if before.endswith("使") and after.startswith("沉醉"):
+        return "status_wording"
+    return "unresolved"
+
+
+def distance_roles(rows):
+    """One category per group. Role stability does not imply stable counts."""
+    if set(rows)!={1,2,3,4}:
+        raise ValueError("Incomplete star group")
+    signatures=[]
+    for star in range(1,5):
+        text=rows[star].get("skillDesc")
+        if not isinstance(text,str) or not text.strip():
+            raise ValueError("Missing skill description")
+        roles=tuple((m["direction"],distance_role(text,m)) for m in DISTANCE_PHRASE.finditer(text))
+        if len(roles)!=len(re.findall("最近|最远",text)):
+            return "unresolved"
+        signatures.append(roles)
+    if any(s!=signatures[0] for s in signatures[1:]):
+        return "changed_roles"
+    if not signatures[0]:
+        return "no_distance_word"
+    if len(set(signatures[0]))!=1:
+        return "multiple_roles"
+    direction,role=signatures[0][0]
+    if role=="unresolved":
+        return role
+    return ("nearest_" if direction=="最近" else "farthest_")+role
+
+
 def audit(groups):
     if len(groups)!=94:
         raise ValueError("Wrong pinned roster scope")
@@ -326,6 +369,7 @@ def audit(groups):
     contexts=Counter()
     rewrites=Counter()
     scopes=Counter()
+    roles=Counter()
     for rows in groups.values():
         if set(rows)!={1,2,3,4}:
             raise ValueError("Incomplete star group")
@@ -334,6 +378,7 @@ def audit(groups):
         blocker_counts.update(cross_star_literal_blockers(rows))
         prefix_counts.update(prefix_shape_evidence(rows,contexts,rewrites))
         scopes[distance_scope(rows)]+=1
+        roles[distance_roles(rows)]+=1
         for s,r in rows.items():
             per_star[s].update(detail_association(r.get("skillBriefValue"),r.get("skillValueDesc")))
         cue_counts.update(cues(rows[1].get("skillDesc")))
@@ -356,6 +401,9 @@ def audit(groups):
         raise ValueError("Distance or rewrite coverage mismatch")
     print("DISPLAY_VECTOR_REWRITE_ONLY",dict(sorted(rewrites.items())))
     print("DISTANCE_PHRASE_ONLY",dict(sorted(scopes.items())))
+    if sum(roles.values())!=len(groups) or roles["no_distance_word"]!=scopes["no_distance_word"]:
+        raise ValueError("Distance role coverage mismatch")
+    print("DISTANCE_ROLE_WORDING_ONLY",dict(sorted(roles.items())))
     print("ENGINE_READY",0,"PATCH_MAPPING_UNVERIFIED", "NO_TRAINING_OR_ACTION")
 
 
