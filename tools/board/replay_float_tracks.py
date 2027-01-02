@@ -9,12 +9,12 @@ else:
     from replay_impact_timing import CROPS, SIZE, audit
 
 
-def components(frame):
+def components(frame, *, red=165, gap=48):
     if len(frame) != SIZE:
         raise ValueError("Expected 300x200 RGB")
     points = {(i % 300, i // 300) for i, (r, g, b) in
               enumerate(zip(frame[::3], frame[1::3], frame[2::3]))
-              if r > 165 and r - g > 48 and g - b > 25 and 60 < g < 175}
+              if r > red and r - g > gap and g - b > 25 and 60 < g < 175}
     boxes = []
     while points:
         stack = [points.pop()]
@@ -73,9 +73,9 @@ def nearest(point, bars):
                  for i in (0, 1))
 
 
-def review(window, data):
+def review(window, data, *, red=165, gap=48):
     onsets = {t for _, _, events in audit(window, data) for t in events}
-    frames = (pairs(components(data[k:k+SIZE])) for k in range(0, len(data), SIZE))
+    frames = (pairs(components(data[k:k+SIZE], red=red, gap=gap)) for k in range(0, len(data), SIZE))
     for path in tracks(frames):
         yield path, path[0][0] in onsets, [nearest(p, CROPS[window][1]) for p in path]
 
