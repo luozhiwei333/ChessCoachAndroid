@@ -80,4 +80,24 @@ class UnitGroundPointMapperTest {
         )
         assertEquals("calibration_not_valid_for_frame", mismatch.reason)
     }
+
+    @Test fun benchMappingSurvivesOutOfBoundsBoardProjection() {
+        // Board offset produces 1.05, while the independent bench offset gives 0.92.
+        val result = UnitGroundPointMapper.map(
+            UnitGroundPointMapper.Candidate(NormalizedPoint(0.5f, 0.90f), 0.9f),
+            1600, 720, "jcc-build-test", profile.copy(boardOffsetY = 0.15f), geometry
+        )
+        assertEquals("matched", result.reason)
+        assertEquals(UnitGroundPointMapper.Region.BENCH, result.match?.region)
+        assertEquals(4, result.match?.index)
+    }
+
+    @Test fun bothOutOfBoundsProjectionsProduceNoEvidenceInsteadOfThrowing() {
+        val result = UnitGroundPointMapper.map(
+            UnitGroundPointMapper.Candidate(NormalizedPoint(0.5f, 0.99f), 0.9f),
+            1600, 720, "jcc-build-test", profile, geometry
+        )
+        assertEquals("no_cell_within_ground_point_tolerance", result.reason)
+        assertNull(result.match)
+    }
 }

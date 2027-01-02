@@ -152,4 +152,18 @@ class BoardUnitPositiveEvidenceAssemblerTest {
         assertEquals(1, confirmed.cells.count { it.state == BoardScanState.OCCUPIED })
         assertEquals(36, confirmed.cells.count { it.state == BoardScanState.EMPTY })
     }
+
+    @Test fun oneUnmappableLowerBarDoesNotInvalidateIndependentCalibratedEvidence() {
+        val result = BoardUnitPositiveEvidenceAssembler.assemble(
+            "frame-live", width, height, build,
+            listOf(
+                stableAt(NormalizedPoint(0.50f, 0.90f)),
+                stableAt(NormalizedPoint(0.70f, 0.99f))
+            ), profile.copy(boardOffsetY = 0.15f), geometry
+        )
+        assertEquals(1, result.evidence.size)
+        assertEquals(BoardScanRegion.BENCH, result.evidence.single().region)
+        assertEquals(4, result.evidence.single().index)
+        assertEquals(1, result.rejectedCandidates)
+    }
 }

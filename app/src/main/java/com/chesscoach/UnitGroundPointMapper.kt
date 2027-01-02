@@ -78,7 +78,12 @@ object UnitGroundPointMapper {
         data class Option(val region: Region, val index: Int, val point: NormalizedPoint, val score: Float)
         val options = ArrayList<Option>()
         fun collect(region: Region, centers: List<NormalizedPoint>, offsetY: Float) {
-            val ground = NormalizedPoint(p.x, p.y + offsetY)
+            val groundY = p.y + offsetY
+            // A lower-screen bar can be outside the board's projected ground
+            // coordinate while still valid for the bench. Never construct an
+            // invalid NormalizedPoint, clamp it, or suppress the other region.
+            if (groundY !in 0f..1f) return
+            val ground = NormalizedPoint(p.x, groundY)
             centers.forEachIndexed { index, center ->
                 val dx = abs(ground.x - center.x)
                 val dy = abs(ground.y - center.y)
