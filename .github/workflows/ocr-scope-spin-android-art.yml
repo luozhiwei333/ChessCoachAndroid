@@ -1,0 +1,306 @@
+name: Isolated Android fixed-scope OCR spin A/B with conditional detector (no deployment)
+
+on:
+  workflow_dispatch:
+  # Only this workflow's reviewed initial/change commit triggers execution.
+  # No repeated emulator download for unrelated branch pushes.
+  push:
+    branches: [ppocrv6-android-experiment]
+    paths:
+      - '.github/workflows/ocr-scope-spin-android-art.yml'
+      - 'tools/android-full-det-parity/full_candidate_graph.py'
+      - 'tools/android-ocr-scope-spin-probe/**'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ocr-scope-spin-android-art-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  art-x86_64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Require native KVM and sufficient free runner storage before downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          if ! test -c /dev/kvm; then
+            echo "ANDROID_ART_BLOCKED no KVM device; no slow/paid fallback"
+            exit 1
+          fi
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+            echo "ANDROID_ART_BLOCKED inaccessible KVM device"
+            exit 1
+          fi
+          test "$(df -Pk "$RUNNER_TEMP" | awk 'NR==2 {print $4}')" -ge 7340032
+      - name: Install only the verified missing host emulator library if needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          # First run compiled and verified the APK, installed the pinned image,
+          # then qemu failed to load libpulse.so.0 even with guest audio disabled.
+          # Ubuntu noble's signed libpulse0 provides that loader dependency.
+          if ! ldconfig -p | grep -F 'libpulse.so.0'; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          ldconfig -p | grep -F 'libpulse.so.0'
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          # Never save build state from the temporary project containing recorded frames.
+          cache-read-only: true
+      - name: Prepare isolated project and fixed detector candidate (both modes)
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/ocr-scope-spin-android-art"
+          cp -a tools/android-full-ocr-probe "$D"
+          # Replace only standalone fixture entry points in temporary checkout.
+          cp tools/android-ocr-scope-spin-probe/FullOcrArtReplay.kt "$D/src/main/java/com/paddle/ocr/engine/FullOcrArtReplay.kt"
+          cp tools/android-ocr-scope-spin-probe/ProbeInstrumentation.kt "$D/src/main/java/com/chesscoach/fullocrdiagnostic/ProbeInstrumentation.kt"
+          SRC="$D/src/main/java/com/paddle/ocr"
+          mkdir -p "$SRC" "$D/libs" "$D/src/main/assets/models/det" "$D/src/main/assets/models/rec"
+          count=0
+          while IFS= read -r relative; do
+            # Closed source list; never copy app-level capture/gesture/publication.
+            test -n "$relative"
+            [[ "$relative" =~ ^[A-Za-z0-9_/]+[.](kt|java)$ ]]
+            test -f "app/src/main/java/com/paddle/ocr/$relative"
+            mkdir -p "$(dirname "$SRC/$relative")"
+            cp "app/src/main/java/com/paddle/ocr/$relative" "$SRC/$relative"
+            git hash-object "app/src/main/java/com/paddle/ocr/$relative"
+            count=$((count + 1))
+          done < tools/android-full-ocr-probe/sources.txt
+          test "$count" = 29
+          test "$(git hash-object "$SRC/preprocess/RecognitionWidthPlan.kt")" = 83ef06b58d8827175dc1bf987ea0b473d38a6e9f
+          test "$(git hash-object "$SRC/engine/ORTSessionManager.kt")" = befa4d4a30942127b4ae8a4775f50b1187ec0abf
+          test "$(git hash-object "$SRC/postprocess/CTCDecoder.kt")" = feb56d005c20562e101246b642c43453e4102ecf
+          # Exact temporary engine copy only; original source never modified.
+          python3 tools/android-ocr-scope-spin-probe/inject_scope.py "$SRC/engine/OCREngine.kt"
+          python3 tools/android-ocr-scope-spin-probe/inject_options.py "$SRC/engine/ORTSessionManager.kt"
+          # Explicit reviewed config mirror must still match production values.
+          ADAPTER=app/src/main/java/com/chesscoach/PaddleOcrEngine.kt
+          BUDGET=app/src/main/java/com/chesscoach/LiveOcrBudget.kt
+          CFG=app/src/main/java/com/paddle/ocr/PaddleOCRConfig.kt
+          for needle in 'detLimitSideLen = LiveOcrBudget.DETECTOR_LONG_EDGE' 'detLimitType = "max"' 'detMaxSideLimit = 4000' 'detThresh = 0.20f' 'detBoxThresh = 0.45f' 'detUnclipRatio = 1.4f' 'recScoreThresh = 0.0f' 'recBatchSize = 1' 'EngineConfig(numThreads = 4)'; do
+            grep -Fq "$needle" "$ADAPTER"
+          done
+          grep -Fq 'const val DETECTOR_LONG_EDGE = 1088' "$BUDGET"
+          for needle in 'detImgMode: String = "BGR"' 'detMaxCandidates: Int = 3000' 'detUseDilation: Boolean = false' 'detScoreMode: String = "fast"' 'detBoxType: String = "quad"'; do
+            grep -Fq "$needle" "$CFG"
+          done
+          # Pinned public AARs and original dense PP-OCRv6 files only.
+          # No compact graph, full video or production build invocation.
+          curl -fsSL --retry 2 --retry-delay 60 --connect-timeout 30 --max-time 240 \
+            https://repo.maven.apache.org/maven2/com/quickbirdstudios/opencv/4.5.3.0/opencv-4.5.3.0.aar \
+            -o "$D/libs/opencv-4.5.3.0.aar"
+          echo "5736e3c7a23153478b62c60937fd5224eee267c59e077c053957d90c6736469e  $D/libs/opencv-4.5.3.0.aar" | sha256sum -c -
+          curl -fsSL --retry 2 --retry-delay 60 --connect-timeout 30 --max-time 240 \
+            https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.21.1/onnxruntime-android-1.21.1.aar \
+            -o "$D/libs/onnxruntime-android-1.21.1.aar"
+          echo "30e594a4b9246fe3ca25768570e90f71e6d33ceb7b7dd72f92dcd7c267611d3f  $D/libs/onnxruntime-android-1.21.1.aar" | sha256sum -c -
+          M="$D/src/main/assets/models"
+          DET="https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx/resolve/28fe5895c24fd108c19eb3e8479f4ab385fbfc62/inference.onnx"
+          REC="https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/b8f84f0b80c529de40b4fbb3544b84fa7233a513"
+          curl -fsSL --retry 3 --connect-timeout 30 --max-time 180 "$DET" -o "$M/det/inference.onnx"
+          curl -fsSL --retry 3 --connect-timeout 30 --max-time 180 "$REC/inference.onnx" -o "$M/rec/inference.onnx"
+          curl -fsSL --retry 3 --connect-timeout 30 --max-time 120 "$REC/inference.yml" -o "$M/rec/inference.yml"
+          echo "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e  $M/det/inference.onnx" | sha256sum -c -
+          echo "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634  $M/rec/inference.onnx" | sha256sum -c -
+          echo "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1  $M/rec/inference.yml" | sha256sum -c -
+          # Spin config is the only A/B variable; both profiles use the same fixed scope and candidate.
+          python3 -m pip install --only-binary=:all: numpy==2.2.6 onnx==1.17.0 onnxruntime==1.21.1 opencv-python-headless==4.11.0.86 Pillow==13.0.0
+          PYTHONPATH="$GITHUB_WORKSPACE" python3 tools/android-full-det-parity/full_candidate_graph.py "$M/det"
+          cp "$M/det/inference.onnx" "$D/original-det-reference.onnx"
+          mv "$M/det/candidate.onnx" "$M/det/inference.onnx"
+          rm "$M/det/pre.onnx" "$M/det/conditional-tail.onnx"
+          echo "929c56a377baf3c1980a6bdcbf6d5ac0beece38cde287e2823543237e830d4f3  $M/det/inference.onnx" | sha256sum -c -
+          python3 - "$D/src/main/java/com/paddle/ocr/engine/FullOcrArtReplay.kt" <<'PY_MODEL'
+          import sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          old=b"d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e"
+          new=b"929c56a377baf3c1980a6bdcbf6d5ac0beece38cde287e2823543237e830d4f3"
+          raw=p.read_bytes()
+          assert raw.count(old)==1 and raw.count(new)==0
+          updated=raw.replace(old,new,1)
+          assert updated.replace(new,old,1)==raw
+          p.write_bytes(updated)
+          PY_MODEL
+          echo FIXED_CONDITIONAL_DETECTOR_AND_SCOPE_FOR_BOTH_SPIN_PROFILES NO_DEPLOYMENT
+      - name: Stage only three frozen already-authorized native JPEG members
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/ocr-scope-spin-android-art"
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18359981046"
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 60 \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$API" -o "$D/archive-meta.json"
+          python3 - "$D/archive-meta.json" <<'PY'
+          import json, sys
+          a=json.load(open(sys.argv[1]))
+          assert a["id"] == 18359981046 and a["workflow_run"]["id"] == 53036727124
+          assert a["expired"] is False and a["size_in_bytes"] == 40706318
+          assert a["digest"] == "sha256:097fbbea4f3e8b73872258caacfded5fba4c038f1507e49f51bb12e420931edc"
+          PY
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 180 \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$API/zip" -o "$D/recorded-derivative.zip"
+          python3 tools/android-full-ocr-probe/prepare_frames.py "$D/recorded-derivative.zip" --output "$D/src/main/assets/frames"
+          rm -f "$D/recorded-derivative.zip" "$D/archive-meta.json"
+      - name: Compile separate x86_64 headless diagnostic
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/ocr-scope-spin-android-art"
+          test -d "$ANDROID_HOME/platforms/android-35"
+          gradle --no-daemon --no-build-cache -p "$D" assembleDebug
+      - name: Validate isolated APK package, permission-free manifest and exact assets/native hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/ocr-scope-spin-android-art"
+          APK="$(find "$D/build/outputs/apk/debug" -maxdepth 1 -name '*.apk' -type f)"
+          test -f "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify "$APK"
+          "$AAPT" dump badging "$APK" > "$D/badging.txt"
+          grep -F "package: name='com.chesscoach.fullocrdiagnostic.art' versionCode='1' versionName='1.0-diagnostic'" "$D/badging.txt"
+          "$AAPT" dump permissions "$APK" > "$D/permissions.txt"
+          if grep -Eq '(^|[[:space:]])uses-permission' "$D/permissions.txt"; then
+            echo "Unexpected permission in diagnostic APK"; exit 1
+          fi
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$D/manifest.txt"
+          if grep -Eq 'E: (service|receiver|provider|queries|uses-permission|activity|activity-alias)\b' "$D/manifest.txt"; then
+            echo "Unexpected manifest component in diagnostic APK"; exit 1
+          fi
+          test "$(grep -c 'E: instrumentation (' "$D/manifest.txt")" = 1
+          grep -F "com.chesscoach.fullocrdiagnostic.ProbeInstrumentation" "$D/manifest.txt"
+          grep -F "com.chesscoach.fullocrdiagnostic.art" "$D/manifest.txt"
+          python3 - "$APK" <<'PY'
+          import hashlib, struct, sys, zipfile
+          native = {
+              "lib/x86_64/libonnxruntime.so": "66032672c3f62a42c6345e5cf3931c88e3cf9443ba104fee5370e8e3f6640ca8",
+              "lib/x86_64/libonnxruntime4j_jni.so": "cc9fc0591222fc5c90a07ef055d7bacde08e62c49a5ec9e629be2c6b535cf94b",
+              "lib/x86_64/libopencv_java4.so": "9584be69ba3b0d85800dc49b8a28de23a8f1917df5d022a597a0fd5e314deccd",
+              "lib/x86_64/libc++_shared.so": "92ca966d5969b25ff7e263dce5f981c4f92d0343cde94f4a9d5d16f60c839e20",
+          }
+          assets = {
+              "assets/models/det/inference.onnx": "929c56a377baf3c1980a6bdcbf6d5ac0beece38cde287e2823543237e830d4f3",
+              "assets/models/rec/inference.onnx": "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
+              "assets/models/rec/inference.yml": "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1",
+              "assets/frames/frame0.jpg": "cf7f210b66df3aefcea43731483d861d9fc71b9a20a9636871c82ed80902a0a2",
+              "assets/frames/frame1.jpg": "e1424a305c834face8ac711b3d8e16855a31ececc746fefe807aa7405cbdab82",
+              "assets/frames/frame2.jpg": "bc3f1da52093ada0d074ed7beb2f5390b51689295021efd0a4cebb537e6586c2",
+          }
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              names=apk.namelist()
+              assert len(names)==len(set(names))
+              assert {n for n in names if n.startswith("lib/") and n.endswith(".so")} == set(native)
+              assert {n for n in names if n.startswith("assets/") and not n.endswith("/")} == set(assets)
+              for name,digest in native.items():
+                  data=apk.read(name)
+                  assert data[:6]==bytes((127,69,76,70,2,1)) and struct.unpack_from("<H",data,18)[0]==62
+                  assert hashlib.sha256(data).hexdigest()==digest
+              for name,digest in assets.items():
+                  assert hashlib.sha256(apk.read(name)).hexdigest()==digest
+              assert sum(apk.getinfo(n).file_size for n in assets if n.startswith("assets/frames/"))==814496
+          print("CANDIDATE_SCOPE_SPIN_ART_APK_VERIFIED package=com.chesscoach.fullocrdiagnostic.art permissions=0 assets=6 x86_64_native_elfs=4 execution=NOT_RUN")
+          PY
+          sha256sum "$APK"
+      - name: Install official API35 default x86_64 image and verify emulator acceleration
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/ocr-scope-spin-android-art"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          IMAGE="system-images;android-35;default;x86_64"
+          # Runtime download only after KVM gate. The SDK manager validates official packages.
+          # The runner's pre-accepted Android SDK licenses must suffice; no interactive steps.
+          timeout --kill-after=15s 10m "$SDKMANAGER" --install emulator "$IMAGE"
+          PROPS="$ANDROID_HOME/system-images/android-35/default/x86_64/source.properties"
+          grep -Eq '^Pkg.Revision=2([.]0)*$' "$PROPS"
+          grep -E '^(Pkg.Revision|AndroidVersion.ApiLevel|SystemImage.Abi|SystemImage.TagId)=' "$PROPS"
+          "$ANDROID_HOME/emulator/emulator" -version
+          "$ANDROID_HOME/emulator/emulator" -accel-check | tee "$D/accel.txt"
+          grep -Ei 'KVM.*installed and usable' "$D/accel.txt"
+      - name: Boot official emulator and execute only the OCR instrumentation
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/ocr-scope-spin-android-art"
+          export ANDROID_AVD_HOME="$D/avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          AVDMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/avdmanager' -type f | sort -V | tail -n 1)"
+          test -x "$AVDMANAGER"
+          IMAGE="system-images;android-35;default;x86_64"
+          printf 'no\n' | "$AVDMANAGER" create avd --force --name full-ocr-art \
+            --package "$IMAGE" --path "$ANDROID_AVD_HOME/full-ocr-art.avd"
+          EMU="$ANDROID_HOME/emulator/emulator"
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          SERIAL=emulator-5554
+          "$ADB" start-server
+          "$EMU" -avd full-ocr-art -port 5554 -no-window -no-audio -no-boot-anim \
+            -no-snapshot -accel on -gpu swiftshader -memory 4096 -cores 2 > "$D/emulator.log" 2>&1 &
+          EMU_PID=$!
+          cleanup() {
+            timeout 15s "$ADB" -s "$SERIAL" emu kill >/dev/null 2>&1 || true
+            kill "$EMU_PID" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          # Bounded boot. No software fallback.
+          deadline=$((SECONDS + 240))
+          booted=0
+          while (( SECONDS < deadline )); do
+            if ! kill -0 "$EMU_PID" 2>/dev/null; then
+              echo "ANDROID_ART_BLOCKED emulator exited before boot"; exit 1
+            fi
+            boot="$(timeout 8s "$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if test "$boot" = 1 && timeout 8s "$ADB" -s "$SERIAL" shell pm path android >/dev/null 2>&1; then
+              booted=1; break
+            fi
+            sleep 3
+          done
+          test "$booted" = 1 || { echo "ANDROID_ART_BLOCKED emulator boot timeout"; exit 1; }
+          prop() { timeout 10s "$ADB" -s "$SERIAL" shell getprop "$1" | tr -d '\r'; }
+          test "$(prop ro.product.cpu.abi)" = x86_64
+          test "$(prop ro.build.version.sdk)" = 35
+          if test "$(prop ro.kernel.qemu)" != 1 && test "$(prop ro.boot.qemu)" != 1; then
+            echo "ANDROID_ART_BLOCKED not a verified emulator"; exit 1
+          fi
+          APK="$(find "$D/build/outputs/apk/debug" -maxdepth 1 -name '*.apk' -type f)"
+          test -f "$APK"
+          timeout --kill-after=10s 90s "$ADB" -s "$SERIAL" install "$APK"
+          # Installation, native OCR integration, guarded phases, repeated fixture parity and
+          # instrumentation must really succeed. No user phone/test service involved.
+          timeout --kill-after=10s 5m "$ADB" -s "$SERIAL" shell am instrument -w -r \
+            com.chesscoach.fullocrdiagnostic.art/com.chesscoach.fullocrdiagnostic.ProbeInstrumentation \
+            > "$D/instrumentation.txt"
+          python3 tools/android-ocr-scope-spin-probe/parse_report.py "$D/instrumentation.txt"
+      - name: Remove isolated build and ephemeral assets (no artifact publication)
+        if: always()
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/ocr-scope-spin-android-art"
