@@ -51,9 +51,12 @@ def threshold_neighbors(prob):
 
 
 def directed():
-    yield "pixel03",threshold_neighbors(np.float32(.3))
-    # A pixel threshold at .6 is only an additional numeric probe. Actual box score is a mean.
-    yield "numeric06",threshold_neighbors(np.float32(.6))
+    # Live adapter overrides library defaults .3/.6 to .20/.45;
+    # box comparisons here are numerical probes, not actual box means.
+    yield "live_pixel020",threshold_neighbors(np.float32(.20))
+    yield "live_numeric045",threshold_neighbors(np.float32(.45))
+    yield "default_pixel03",threshold_neighbors(np.float32(.3))
+    yield "default_numeric06",threshold_neighbors(np.float32(.6))
     yield "extreme",np.array([0.,-0.,np.finfo(np.float32).tiny,-np.finfo(np.float32).tiny,
         np.nextafter(np.float32(0),np.float32(1)),np.nextafter(np.float32(0),np.float32(-1)),
         -1000.,1000.,-100.,100.,-90.,90.,
@@ -89,6 +92,8 @@ def compare_values(x,old,new):
     # No parity on downstream box means or coordinates is claimed by these comparisons.
     return dict(n=x.size,base_out=int(old_out.sum()),candidate_out=int(new_out.sum()),
                 bit_diff=int(bitdiff.sum()),in_range_bit_diff=int((bitdiff&~old_out).sum()),
+                live_mask020_diff=int(((old>np.float32(.20))!=(new>np.float32(.20))).sum()),
+                live_numeric045_diff=int(((old>=np.float32(.45))!=(new>=np.float32(.45))).sum()),
                 mask03_diff=int(((old>np.float32(.3))!=(new>np.float32(.3))).sum()),
                 numeric06_diff=int(((old>=np.float32(.6))!=(new>=np.float32(.6))).sum()),
                 old_max_abs=float(np.max(abs(old-ref))),new_max_abs=float(np.max(abs(new-ref))))
@@ -117,7 +122,7 @@ def measure():
     print("NO_DEPLOYMENT", "samples",total("n"),"base_out",total("base_out"),
           "candidate_out",total("candidate_out"),"bit_differences",total("bit_diff"),
           "in_range_bit_differences",total("in_range_bit_diff"),
-          "threshold_differences",total("mask03_diff")+total("numeric06_diff"),
+          "threshold_differences",sum(total(k) for k in ("live_mask020_diff","live_numeric045_diff","mask03_diff","numeric06_diff")),
           "STRICT_PARITY_REJECTED" if total("bit_diff") or total("base_out") or total("candidate_out")
           else "SYNTHETIC_PARITY_ONLY",flush=True)
 

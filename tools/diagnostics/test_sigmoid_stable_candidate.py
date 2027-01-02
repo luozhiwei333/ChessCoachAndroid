@@ -23,7 +23,7 @@ class StableCandidateTest(unittest.TestCase):
                 compare_values(x,x,malformed)
 
     def test_directed_neighborhoods_and_prefixes(self):
-        for t in (np.float32(.3),np.float32(.6)):
+        for t in (np.float32(.20),np.float32(.45),np.float32(.3),np.float32(.6)):
             xs=threshold_neighbors(t)
             self.assertEqual(513,xs.size)
             p=1/(1+np.exp(-xs.astype(np.float64)))
