@@ -191,6 +191,22 @@ object BoardGridGeometryVerifier {
                 if (abs(point.x - anchor.x) > draft.detectionToleranceX ||
                     abs(point.y - anchor.y) > draft.detectionToleranceY
                 ) return reject("geometry_not_stable_across_frames")
+                // Tolerance rectangles may overlap. Merely matching the
+                // indexed anchor's rectangle can accept a swapped neighbor.
+                // Require the declared anchor to be uniquely closest among
+                // all eligible board/bench anchors using normalized distance.
+                fun score(other: NormalizedPoint): Float =
+                    abs(point.x - other.x) / draft.detectionToleranceX +
+                        abs(point.y - other.y) / draft.detectionToleranceY
+                val intended = score(anchor)
+                if (anchors.indices.any { otherIndex ->
+                        if (otherIndex == index) false else {
+                            val other = anchors[otherIndex]
+                            abs(point.x - other.x) <= draft.detectionToleranceX &&
+                                abs(point.y - other.y) <= draft.detectionToleranceY &&
+                                score(other) <= intended + 0.000001f
+                        }
+                    }) return reject("ambiguous_or_misindexed_geometry")
             }
         }
         return VerificationResult(draft.copy(verifiedOnDevice = true), "verified_geometry")

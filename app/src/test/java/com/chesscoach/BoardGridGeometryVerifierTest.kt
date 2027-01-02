@@ -185,4 +185,35 @@ class BoardGridGeometryVerifierTest {
         assertEquals(original, original.copy())
         assertFalse(original == original.copy(verifiedOnDevice = false))
     }
+
+    @Test fun overlappingToleranceMustNotAcceptNeighborIndexSwap() {
+        val draft = calibration().copy(detectionToleranceX = 0.12f, detectionToleranceY = 0.12f)
+        val original = sample("f2")
+        val swapped = original.copy(
+            detectedBoardCellCenters = original.detectedBoardCellCenters.toMutableList().apply {
+                val first = this[0]
+                this[0] = this[1]
+                this[1] = first
+            })
+        assertTrue(BoardGridGeometryVerifier.verify(
+            draft, listOf(sample("f1"), original, sample("f3"))
+        ).accepted)
+        assertEquals("ambiguous_or_misindexed_geometry", BoardGridGeometryVerifier.verify(
+            draft, listOf(sample("f1"), swapped, sample("f3"))
+        ).reason)
+    }
+
+    @Test fun equallyCloseLandmarkCannotVerifyEitherCell() {
+        val draft=calibration().copy(detectionToleranceX=0.04f,detectionToleranceY=0.04f)
+        val a=draft.boardCellCenters[0]
+        val b=draft.boardCellCenters[1]
+        val original=sample("f2")
+        val ambiguous=original.copy(
+            detectedBoardCellCenters=original.detectedBoardCellCenters.toMutableList().apply {
+                this[0]=NormalizedPoint((a.x+b.x)*0.5f,a.y)
+            })
+        assertEquals("ambiguous_or_misindexed_geometry", BoardGridGeometryVerifier.verify(
+            draft,listOf(sample("f1"),ambiguous,sample("f3"))
+        ).reason)
+    }
 }
