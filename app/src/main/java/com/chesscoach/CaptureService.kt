@@ -100,7 +100,8 @@ class CaptureService : Service() {
             !ChessCoachAccessibilityService.isTargetGameForeground() ||
             !LatestAgentFrameStore.isCurrent(sample.frame, sample.offer.session)) return null
         if (!visibleTarget(sample.offer) || ChessCoachAccessibilityService.isAutomationEnabled()) return null
-        return gate.hint(sample, SystemClock.elapsedRealtime(), token, target)
+        val now = SystemClock.elapsedRealtime()
+        return gate.hint(sample, now, token, target)?.also { trialQuoteMetrics.hint(sample.captured, now) }
     }
 
     private fun showTrialStatus() {
@@ -627,6 +628,7 @@ class CaptureService : Service() {
     @Volatile private var augmentCatalogWarningLogged = false
     @Volatile private var lastOcrTime = 0L
     private var frameCount = 0
+    private val trialQuoteMetrics = TrialQuoteMetrics()
     private val capturePipelineMetrics = CapturePipelineMetrics()
     private data class ShopFrameAnalysis(
         val candidates: List<ShopChampionDiagnostics.Candidate>,
@@ -923,16 +925,20 @@ class CaptureService : Service() {
                         val frameTrialGate = trial
                         val frameTrialGeneration = frameTrialGate.generation()
                         val probe = probeRequest
+                        val previousOcr = lastOcrTime
+                        var rowExtra = false
                         val shouldRunOcr = if (probe != null) {
                             probeActive(probe) && !probe.claimed.get() && now > probe.clearAfter
-                        } else isOcrDue(lastOcrTime, now, ocrBusy.get()) {
+                        } else isOcrDue(previousOcr, now, ocrBusy.get()) {
                             frameChangeMonitor.shouldAnalyze(image) ||
                                 frameTrialGate.needsFreshFrame(now) ||
                                 (pendingTrial?.let { now - it.completedAt in 0L..5000L } == true) ||
-                                frameTrialGate.needsRowFrame(lastOcrTime, now, sessionId) { selectedToken() }
+                                frameTrialGate.needsRowFrame(previousOcr, now, sessionId) { selectedToken() }
+                                    .also { requested -> rowExtra = requested && previousOcr != 0L && now - previousOcr < 5000L }
                         }
                         if (shouldRunOcr && ocrBusy.compareAndSet(false, true)) {
                             val changedRegions = frameChangeMonitor.changedRegionNames()
+                            if (rowExtra) trialQuoteMetrics.extraStart()
                             capturePipelineMetrics.recordOcrScheduled()
                             lastOcrTime = now
                             if (changedRegions.isNotEmpty()) log("画面关键区域发生变化，触发识别 regions=${changedRegions.joinToString(",")}")
@@ -1751,6 +1757,8 @@ class CaptureService : Service() {
                 }
                 val hadQuote = frameTrialGate.latestSample != null
                 frameTrialGate.publish(trialCandidate, frameTrialGeneration, trialBlocker)
+                if (trialCandidate != null && frameTrialGate.latestSample === trialCandidate)
+                    trialQuoteMetrics.quote(capturedAtElapsedMs)
                 if (hadQuote || trialCandidate != null) mainHandler.post(refreshQuoteHint)
                 if (publicationResult == null && agentFrame != null) {
                     recordAgentDiagnostic(
@@ -2891,6 +2899,10 @@ class CaptureService : Service() {
         log("CAPTURE_PIPELINE_METRICS reason=$reason " + snapshot.toLogFields(System.currentTimeMillis()))
         // At the existing reporting interval, capture only bounded aggregate timings.
         // No frame content, per-frame file writes, or changes to publication gates.
+        trialQuoteMetrics.diagnostic()?.let { code ->
+            recordAgentDiagnostic(AgentDiagnosticEvent.Category.CAPTURE,
+                AgentDiagnosticEvent.Outcome.UNKNOWN, code)
+        }
         snapshot.bitmapDiagnostic()?.let { code ->
             recordAgentDiagnostic(AgentDiagnosticEvent.Category.CAPTURE,
                 AgentDiagnosticEvent.Outcome.UNKNOWN, code)
