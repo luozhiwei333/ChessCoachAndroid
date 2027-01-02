@@ -98,4 +98,46 @@ class BoardUnitTemporalTrackerTest {
         val stable = tracker.observe(listOf(unit(), unit(), neighbor), 1100L)
         assertEquals(neighbor, stable.single().candidate)
     }
+
+    @Test fun malformedPriorGeometryOrConfidenceCannotConfirmValidCurrentBar() {
+        val good = unit()
+        val invalid = listOf(
+            good.copy(left = good.right, right = good.left),
+            good.copy(top = good.bottom, bottom = good.top),
+            good.copy(left = -0.001f, right = 0.921f), // same center, out of bounds
+            good.copy(confidence = Float.NaN),
+            good.copy(confidence = Float.POSITIVE_INFINITY),
+            good.copy(confidence = -0.001f),
+            good.copy(confidence = 1.001f),
+            good.copy(left = Float.NaN)
+        )
+        for (bad in invalid) {
+            val tracker = BoardUnitTemporalTracker()
+            assertTrue(tracker.observe(listOf(bad), 1000L, "bad", "cn", "session").isEmpty())
+            assertTrue(tracker.observe(listOf(good), 1100L, "first", "cn", "session").isEmpty())
+            assertEquals(2, tracker.observe(listOf(good), 1200L, "second", "cn", "session")
+                .single().supportingFrames)
+        }
+    }
+
+    @Test fun malformedMixedObservationInvalidatesExistingTemporalSupport() {
+        val tracker = BoardUnitTemporalTracker()
+        val good = unit()
+        val bad = unit(0.62f).copy(confidence = Float.NaN)
+        tracker.observe(listOf(good), 1000L, "before", "cn", "session")
+        assertTrue(tracker.observe(listOf(good, bad), 1100L, "mixed", "cn", "session").isEmpty())
+        assertTrue(tracker.observe(listOf(good), 1200L, "after", "cn", "session").isEmpty())
+        assertEquals(1, tracker.observe(listOf(good), 1300L, "fresh", "cn", "session").size)
+    }
+
+    @Test fun invalidElapsedClockCannotProvideSupportOrOverflowGap() {
+        val good = unit()
+        for (invalid in listOf(-1L, Long.MIN_VALUE)) {
+            val tracker = BoardUnitTemporalTracker()
+            assertTrue(tracker.observe(listOf(good), invalid, "bad", "cn", "session").isEmpty())
+            assertTrue(tracker.observe(listOf(good), 0L, "first", "cn", "session").isEmpty())
+            assertEquals(2, tracker.observe(listOf(good), 100L, "second", "cn", "session")
+                .single().supportingFrames)
+        }
+    }
 }

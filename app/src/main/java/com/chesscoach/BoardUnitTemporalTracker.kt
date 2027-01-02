@@ -48,6 +48,13 @@ internal class BoardUnitTemporalTracker(
         gameBuild: String = "",
         sessionId: String = ""
     ): List<StableCandidate> {
+        // A malformed historical bar must not lend temporal support to a
+        // valid-looking later bar. The assembler checks the current geometry;
+        // rejecting the whole malformed observation here also protects its history.
+        if (observedAtMs < 0L || candidates.any { !validBar(it) }) {
+            history.clear()
+            return emptyList()
+        }
         val previous = history.lastOrNull()
         if (previous != null && (previous.gameBuild != gameBuild ||
                 previous.sessionId != sessionId || observedAtMs < previous.atMs ||
@@ -86,6 +93,12 @@ internal class BoardUnitTemporalTracker(
     fun reset() {
         history.clear()
     }
+
+    private fun validBar(candidate: BoardUnitVision.UnitCandidate): Boolean =
+        candidate.left in 0f..1f && candidate.top in 0f..1f &&
+            candidate.right in 0f..1f && candidate.bottom in 0f..1f &&
+            candidate.left < candidate.right && candidate.top < candidate.bottom &&
+            candidate.confidence in 0f..1f
 
     private fun sameUnit(
         a: BoardUnitVision.UnitCandidate,
